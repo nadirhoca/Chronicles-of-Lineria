@@ -9,6 +9,7 @@ import { shuffle } from './rng';
 import {
   applyDamageToUnit,
   applyPowerAurasOnEnter,
+  findUnitByInstanceId,
   getUnitCard,
   opponentOf,
   pushLog,
@@ -396,13 +397,17 @@ export function stepTurnDetailed(
 
     if (unit.statuses.burn && unit.statuses.burn > 0) {
       const burnDmg = unit.burnDamage ?? BURN_DAMAGE;
+      const burnCaster = findUnitByInstanceId(state, unit.burnSourceId);
       applyDamageToUnit(ctx, unit, burnDmg, 'pure', 'system', {
+        caster: burnCaster,
         sourceLabel: 'Burn',
       });
     }
 
     if (unit.currentHp > 0 && unit.statuses.poison && unit.statuses.poison > 0) {
+      const poisonCaster = findUnitByInstanceId(state, unit.poisonSourceId);
       applyDamageToUnit(ctx, unit, POISON_DAMAGE, 'pure', 'system', {
+        caster: poisonCaster,
         sourceLabel: 'Poison',
       });
     }
@@ -423,6 +428,9 @@ export function stepTurnDetailed(
           delete unit.statuses[key];
           if (key === 'burn') {
             delete unit.burnDamage;
+            delete unit.burnSourceId;
+          } else if (key === 'poison') {
+            delete unit.poisonSourceId;
           }
         } else {
           unit.statuses[key] = remaining - 1;
@@ -468,14 +476,15 @@ export function stepTurn(
  */
 export function runBattleToEndDetailed(
   inputState: BattleState,
-  maxTurns = 300
+  maxTurns = 300,
+  initialDeploymentOrder?: string[]
 ): StepTurnDetailedResult {
   let state = cloneBattleState(inputState);
   let lastEvents: BattleVisualEvent[] = [];
   let steps = 0;
 
   while (state.winner === null && steps < maxTurns) {
-    const res = stepTurnDetailed(state);
+    const res = stepTurnDetailed(state, steps === 0 ? initialDeploymentOrder : undefined);
     state = res.state;
     lastEvents = res.events;
     steps += 1;
@@ -484,8 +493,12 @@ export function runBattleToEndDetailed(
   return { state, events: lastEvents };
 }
 
-export function runBattleToEnd(inputState: BattleState, maxTurns = 300): BattleState {
-  return runBattleToEndDetailed(inputState, maxTurns).state;
+export function runBattleToEnd(
+  inputState: BattleState,
+  maxTurns = 300,
+  initialDeploymentOrder?: string[]
+): BattleState {
+  return runBattleToEndDetailed(inputState, maxTurns, initialDeploymentOrder).state;
 }
 
 export interface BattleSummary {

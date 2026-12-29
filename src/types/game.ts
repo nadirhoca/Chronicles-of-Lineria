@@ -96,6 +96,8 @@ export interface BattleCardUnit {
     silenced?: number;
   };
   burnDamage?: number; // PURE damage per turn for active burn (50 Fireball, 60 Meteor Storm)
+  burnSourceId?: string;
+  poisonSourceId?: string;
 }
 
 export interface BattlePlayerState {

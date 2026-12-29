@@ -9,6 +9,7 @@ import { SummonScreen } from './screens/SummonScreen';
 import { CollectionScreen } from './screens/CollectionScreen';
 import { BattleScreen } from './screens/BattleScreen';
 import { SettingsModal } from './components/SettingsModal';
+import { MatchupPreviewModal } from './components/MatchupPreviewModal';
 
 const NAV_ITEMS: Array<{ id: Exclude<ScreenId, 'battle' | 'collection'>; label: string }> = [
   { id: 'hub', label: 'Hub' },
@@ -21,17 +22,27 @@ const NAV_ITEMS: Array<{ id: Exclude<ScreenId, 'battle' | 'collection'>; label: 
 export default function App() {
   const [screen, setScreen] = useState<ScreenId>('hub');
   const [activeStageNumber, setActiveStageNumber] = useState<number>(1);
+  const [previewStageNumber, setPreviewStageNumber] = useState<number | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const activeStage = getCampaignStage(activeStageNumber) ?? CAMPAIGN_STAGES[0];
+  const previewStage =
+    previewStageNumber !== null ? getCampaignStage(previewStageNumber) ?? null : null;
 
   const handleNavigate = (target: ScreenId) => {
     setScreen(target);
+    setPreviewStageNumber(null);
+    setMobileMenuOpen(false);
+  };
+
+  const handlePreviewStage = (stageNumber: number) => {
+    setPreviewStageNumber(stageNumber);
     setMobileMenuOpen(false);
   };
 
   const handleStartStage = (stageNumber: number) => {
+    setPreviewStageNumber(null);
     setActiveStageNumber(stageNumber);
     setScreen('battle');
     setMobileMenuOpen(false);
@@ -139,11 +150,11 @@ export default function App() {
       {/* Main Content Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {screen === 'hub' && (
-          <HubScreen onNavigate={handleNavigate} onStartStage={handleStartStage} />
+          <HubScreen onNavigate={handleNavigate} onStartStage={handlePreviewStage} />
         )}
         {screen === 'campaign' && (
           <CampaignScreen
-            onLaunchStage={handleStartStage}
+            onLaunchStage={handlePreviewStage}
             onGoToDeck={() => handleNavigate('deck')}
           />
         )}
@@ -157,10 +168,19 @@ export default function App() {
             stage={activeStage}
             onExitToCampaign={() => handleNavigate('campaign')}
             onExitToDeck={() => handleNavigate('deck')}
-            onNextStage={handleStartStage}
+            onNextStage={handlePreviewStage}
           />
         )}
       </main>
+
+      {previewStage && (
+        <MatchupPreviewModal
+          stage={previewStage}
+          onClose={() => setPreviewStageNumber(null)}
+          onFight={handleStartStage}
+          onEditDeck={() => handleNavigate('deck')}
+        />
+      )}
 
       {settingsOpen && (
         <SettingsModal

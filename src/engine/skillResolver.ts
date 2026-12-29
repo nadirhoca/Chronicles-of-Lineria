@@ -189,7 +189,7 @@ function recordCardStat(
   }
 }
 
-function findUnitByInstanceId(
+export function findUnitByInstanceId(
   state: BattleState,
   instanceId?: string
 ): BattleCardUnit | undefined {
@@ -302,7 +302,8 @@ export function applyStatus(
   status: StatusKey,
   duration: number,
   sourceSide: BattleSide,
-  burnDamage?: number
+  burnDamage?: number,
+  sourceUnit?: BattleCardUnit
 ): boolean {
   if (target.currentHp <= 0) return false;
   const targetCard = getUnitCard(target);
@@ -338,8 +339,18 @@ export function applyStatus(
   const prev = target.statuses[status] ?? 0;
   target.statuses[status] = Math.max(prev, duration);
   if (status === 'burn') {
+    const prevBurn = target.burnDamage ?? 0;
     const incomingBurn = burnDamage ?? 50;
-    target.burnDamage = Math.max(target.burnDamage ?? 0, incomingBurn);
+    if (incomingBurn >= prevBurn) {
+      target.burnDamage = incomingBurn;
+      if (sourceUnit && (incomingBurn > prevBurn || duration >= prev || !target.burnSourceId)) {
+        target.burnSourceId = sourceUnit.instanceId;
+      }
+    }
+  } else if (status === 'poison') {
+    if (sourceUnit && (duration >= prev || !target.poisonSourceId)) {
+      target.poisonSourceId = sourceUnit.instanceId;
+    }
   }
   pushLog(
     ctx,
@@ -820,6 +831,8 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
           if (Object.keys(ally.statuses).length > 0) {
             ally.statuses = {};
             delete ally.burnDamage;
+            delete ally.burnSourceId;
+            delete ally.poisonSourceId;
             cleansedCount += 1;
             ctx.events.push({
               type: 'buff',
@@ -856,7 +869,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
               const burnRoll = rollChance(ctx.state.rngState, 30);
               ctx.state.rngState = burnRoll.nextState;
               if (burnRoll.value) {
-                applyStatus(ctx, target, 'burn', 2, side, 50);
+                applyStatus(ctx, target, 'burn', 2, side, 50, unit);
               }
             }
             resolveDeaths(ctx);
@@ -955,7 +968,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
               sourceLabel: `${unitName} (Toxic Cloud)`,
             });
             if (!res.immune && target.currentHp > 0) {
-              applyStatus(ctx, target, 'poison', 2, side);
+              applyStatus(ctx, target, 'poison', 2, side, undefined, unit);
             }
           }
           resolveDeaths(ctx);
@@ -996,7 +1009,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
               const burnRoll = rollChance(ctx.state.rngState, 30);
               ctx.state.rngState = burnRoll.nextState;
               if (burnRoll.value) {
-                applyStatus(ctx, target, 'burn', 2, side, 60);
+                applyStatus(ctx, target, 'burn', 2, side, 60, unit);
               }
             }
           }
@@ -1296,6 +1309,8 @@ export function resolveDeaths(ctx: BattleContext): void {
                 dead.shield = 0;
                 dead.statuses = {};
                 delete dead.burnDamage;
+                delete dead.burnSourceId;
+                delete dead.poisonSourceId;
                 dead.quickStrikeFired = false;
                 dead.currentCD = cardDef.waitTime;
                 dead.zone = 'hand';
@@ -1321,6 +1336,8 @@ export function resolveDeaths(ctx: BattleContext): void {
         if (isBanished) {
           ctx.banishedIds.delete(dead.instanceId);
           delete dead.burnDamage;
+          delete dead.burnSourceId;
+          delete dead.poisonSourceId;
           dead.zone = 'exile';
           ownerState.exile.push(dead);
           pushLog(ctx, dead.owner, `${cardDef.name} is banished to Exile!`);
@@ -1332,6 +1349,8 @@ export function resolveDeaths(ctx: BattleContext): void {
           });
         } else {
           delete dead.burnDamage;
+          delete dead.burnSourceId;
+          delete dead.poisonSourceId;
           dead.zone = 'cemetery';
           ownerState.cemetery.push(dead);
           pushLog(ctx, dead.owner, `${cardDef.name} falls to the Cemetery.`);

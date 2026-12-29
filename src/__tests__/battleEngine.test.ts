@@ -1081,6 +1081,122 @@ describe('Phase 1 — Battle Readability, Skip-to-Result & Stats', () => {
     expect(forestAuras.some((a) => a.skillId === 'kingdom_guard')).toBe(false);
     expect(forestAuras.some((a) => a.sourceInstanceId === hymnSource.instanceId)).toBe(false);
   });
+
+  it('credits Burn and Poison tick damage in the battle summary to the card that applied it and clears source IDs on expiry', () => {
+    // 1. Burn from Meteor Storm (60/t) attributed to a4_pyrotempest
+    let burnState: BattleState | null = null;
+    let burnCasterId = '';
+    for (let seed = 1; seed <= 80; seed++) {
+      const s = makeManualState({ rngState: seed });
+      const caster = createBattleUnit('player', { cardId: 'a4_pyrotempest', level: 0 }, 0);
+      caster.zone = 'battlefield';
+      caster.statuses.paralyzed = 1;
+      const target = createBattleUnit('enemy', { cardId: 'e4_behemoth', level: 10 }, 0);
+      target.zone = 'battlefield';
+      target.statuses.paralyzed = 1;
+      target.statuses.silenced = 1;
+      s.players.player.battlefield.push(caster);
+      s.players.enemy.battlefield.push(target);
+      s.players.player.deck.push(createBattleUnit('player', { cardId: 'k1_squire', level: 0 }, 1));
+      s.players.enemy.deck.push(createBattleUnit('enemy', { cardId: 'k1_squire', level: 0 }, 1));
+
+      const afterCast = stepTurn(s);
+      const burned = afterCast.players.enemy.battlefield[0];
+      if (burned && (burned.statuses.burn ?? 0) > 0) {
+        burnState = afterCast;
+        burnCasterId = caster.instanceId;
+        break;
+      }
+    }
+    expect(burnState).not.toBeNull();
+    expect(burnState!.players.enemy.battlefield[0].burnSourceId).toBe(burnCasterId);
+    const dmgBeforeBurnTick = burnState!.stats?.[burnCasterId]?.damageDealt ?? 0;
+
+    // Also test Poison from Poison Cloud (40/t) attributed to the poison caster
+    const poisonCardDef = CARDS.find((c) => c.skills[0].skillId === 'poison_cloud')!;
+    const pCaster = createBattleUnit('player', { cardId: poisonCardDef.id, level: 0 }, 1);
+    pCaster.zone = 'battlefield';
+    pCaster.statuses.paralyzed = 1;
+    // Let poison caster apply poison on a fresh state with both casters active on turn 1
+    const sPoison = makeManualState();
+    const targetP = createBattleUnit('enemy', { cardId: 'e4_behemoth', level: 10 }, 0);
+    targetP.zone = 'battlefield';
+    targetP.statuses.paralyzed = 1;
+    targetP.statuses.silenced = 1;
+    sPoison.players.player.battlefield.push(pCaster);
+    sPoison.players.enemy.battlefield.push(targetP);
+    sPoison.players.player.deck.push(createBattleUnit('player', { cardId: 'k1_squire', level: 0 }, 2));
+    sPoison.players.enemy.deck.push(createBattleUnit('enemy', { cardId: 'k1_squire', level: 0 }, 2));
+
+    const afterPoisonCast = stepTurn(sPoison);
+    expect(afterPoisonCast.players.enemy.battlefield[0].poisonSourceId).toBe(pCaster.instanceId);
+    const dmgBeforePoisonTick = afterPoisonCast.stats?.[pCaster.instanceId]?.damageDealt ?? 0;
+
+    // Advance Burn tick (even if caster already died / moved to cemetery!)
+    const deadCaster = burnState!.players.player.battlefield.splice(0, 1)[0];
+    deadCaster.zone = 'cemetery';
+    burnState!.players.player.cemetery.push(deadCaster);
+    const afterBurnTick = stepTurn(burnState!);
+    expect(getBattleSummary(afterBurnTick).playerCards.find((c) => c.instanceId === burnCasterId)?.damageDealt).toBe(
+      dmgBeforeBurnTick + 60
+    );
+
+    // Silence and paralyze poison caster so poison expires cleanly after 2nd tick without a normal attack
+    afterPoisonCast.players.player.battlefield[0].statuses.silenced = 2;
+    afterPoisonCast.players.player.battlefield[0].statuses.paralyzed = 2;
+    const afterPoisonTick1 = stepTurn(afterPoisonCast);
+    expect(
+      getBattleSummary(afterPoisonTick1).playerCards.find((c) => c.instanceId === pCaster.instanceId)
+        ?.damageDealt
+    ).toBe(dmgBeforePoisonTick + 40);
+    const afterPoisonPlayerTurn = stepTurn(afterPoisonTick1);
+    const afterPoisonTick2 = stepTurn(afterPoisonPlayerTurn);
+    expect(
+      getBattleSummary(afterPoisonTick2).playerCards.find((c) => c.instanceId === pCaster.instanceId)
+        ?.damageDealt
+    ).toBe(dmgBeforePoisonTick + 80);
+    expect(afterPoisonTick2.players.enemy.battlefield[0].statuses.poison).toBeUndefined();
+    expect(afterPoisonTick2.players.enemy.battlefield[0].poisonSourceId).toBeUndefined();
+  });
+
+  it('runBattleToEnd respects initialDeploymentOrder on the next turn and matches manual stepping', () => {
+    const s = makeManualState({ rngState: 777 });
+    const cardA = createBattleUnit('player', { cardId: 'k1_squire', level: 0 }, 0);
+    const cardB = createBattleUnit('player', { cardId: 'e1_goblin', level: 0 }, 1);
+    cardA.zone = 'hand';
+    cardA.currentCD = 1; // deploys next turn
+    cardB.zone = 'hand';
+    cardB.currentCD = 1; // deploys next turn
+    s.players.player.hand.push(cardA, cardB);
+    s.players.player.deck.push(createBattleUnit('player', { cardId: 'f1_scout', level: 0 }, 2));
+
+    const enemyCard = createBattleUnit('enemy', { cardId: 'k1_page', level: 0 }, 0);
+    enemyCard.zone = 'battlefield';
+    s.players.enemy.battlefield.push(enemyCard);
+    s.players.enemy.deck.push(createBattleUnit('enemy', { cardId: 'k1_squire', level: 0 }, 1));
+
+    // Reversed manual order: [cardB, cardA] instead of default [cardA, cardB]
+    const manualOrder = [cardB.instanceId, cardA.instanceId];
+
+    // Step turn 1 with manual order, then auto-step to end
+    let stepped = stepTurn(s, manualOrder);
+    expect(stepped.players.player.battlefield[0].instanceId).toBe(cardB.instanceId);
+    expect(stepped.players.player.battlefield[1].instanceId).toBe(cardA.instanceId);
+    let guard = 0;
+    while (!stepped.winner && guard < 300) {
+      stepped = stepTurn(stepped);
+      guard += 1;
+    }
+
+    // Run Skip to Result with initialDeploymentOrder
+    const skippedWithOrder = runBattleToEnd(s, 300, manualOrder);
+    expect(skippedWithOrder).toEqual(stepped);
+
+    // Confirm the deploy order actually mattered (log differs from default [cardA, cardB] order)
+    const skippedDefault = runBattleToEnd(s, 300);
+    expect(skippedWithOrder.log).not.toEqual(skippedDefault.log);
+  });
 });
+
 
 

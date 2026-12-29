@@ -175,11 +175,15 @@ export function BattleScreen({
   const handleSkipToResult = useCallback(() => {
     if (battle.winner) return;
     setAutoBattle(false);
-    const { state: finalState, events } = runBattleToEndDetailed(battle);
+    const orderArg =
+      deployMode === 'manual' && battle.activePlayer === 'player' && manualOrder.length > 0
+        ? manualOrder
+        : undefined;
+    const { state: finalState, events } = runBattleToEndDetailed(battle, 300, orderArg);
     setBattle(finalState);
     setLastEvents(events);
     setAnimKey((k) => k + 1);
-  }, [battle]);
+  }, [battle, deployMode, manualOrder]);
 
   // Claim rewards once when winner is declared
   useEffect(() => {
