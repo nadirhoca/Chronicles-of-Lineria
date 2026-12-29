@@ -1,0 +1,788 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Coins,
+  Copy,
+  Download,
+  FastForward,
+  Pause,
+  Play,
+  RotateCcw,
+  ScrollText,
+  Shield,
+  Skull,
+  SkipForward,
+  Sparkles,
+  Swords,
+  Trophy,
+} from 'lucide-react';
+import type { BattleCardUnit, BattleState, CampaignStage } from '../types/game';
+import { getCard } from '../data';
+import { CAMPAIGN_STAGES } from '../data/campaignStages';
+import {
+  createBattle,
+  getUpcomingReadyCards,
+  stepTurnDetailed,
+  type BattleDeckCardConfig,
+} from '../engine/battleEngine';
+import type { BattleVisualEvent } from '../engine/skillResolver';
+import { getHeroMaxHp } from '../engine/heroProgression';
+import { useGameStore, type VictoryClaimResult } from '../store/useGameStore';
+import { CardBack, CardFace, CardInspectModal } from '../components/CardFace';
+import { BattleUnitTile } from '../components/BattleUnitTile';
+import { playSfx } from '../utils/sfx';
+import {
+  buildBattleLogRecord,
+  copyBattleLog,
+  downloadBattleLog,
+} from '../utils/battleLogExport';
+
+interface BattleScreenProps {
+  stage: CampaignStage;
+  onExitToCampaign: () => void;
+  onExitToDeck: () => void;
+  onNextStage: (nextStageNumber: number) => void;
+}
+
+const SLOTS = [0, 1, 2, 3, 4];
+
+function buildBattleForStage(
+  stage: CampaignStage,
+  seed: number
+): { state: BattleState; playerDeck: BattleDeckCardConfig[] } {
+  const hero = useGameStore.getState().hero;
+  const playerDeck: BattleDeckCardConfig[] = hero.deckInstanceIds
+    .map((id) => hero.ownedCards.find((c) => c.instanceId === id))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c))
+    .map((owned) => ({
+      instanceId: owned.instanceId,
+      cardId: owned.definitionId,
+      level: owned.level,
+    }));
+
+  const state = createBattle(
+    seed,
+    {
+      name: hero.name,
+      level: hero.level,
+      maxHp: getHeroMaxHp(hero.level),
+      deck: playerDeck,
+    },
+    {
+      name: stage.enemyName,
+      level: stage.enemyLevel,
+      maxHp: stage.enemyMaxHp,
+      deck: stage.enemyDeck,
+    }
+  );
+
+  return { state, playerDeck };
+}
+
+export function BattleScreen({
+  stage,
+  onExitToCampaign,
+  onExitToDeck,
+  onNextStage,
+}: BattleScreenProps) {
+  const sfxEnabled = useGameStore((s) => s.sfxEnabled);
+  const claimBattleVictory = useGameStore((s) => s.claimBattleVictory);
+  const saveBattleLog = useGameStore((s) => s.saveBattleLog);
+
+  const initialMatchRef = useRef<{
+    seed: number;
+    playerDeck: BattleDeckCardConfig[];
+    state: BattleState;
+  } | null>(null);
+  if (initialMatchRef.current === null) {
+    const seed = Date.now() & 0x7fffffff;
+    const built = buildBattleForStage(stage, seed);
+    initialMatchRef.current = { seed, playerDeck: built.playerDeck, state: built.state };
+  }
+
+  const [battle, setBattle] = useState<BattleState>(() => initialMatchRef.current!.state);
+  const [matchSeed, setMatchSeed] = useState<number>(() => initialMatchRef.current!.seed);
+  const [startingDeck, setStartingDeck] = useState<BattleDeckCardConfig[]>(
+    () => initialMatchRef.current!.playerDeck
+  );
+  const [lastEvents, setLastEvents] = useState<BattleVisualEvent[]>([]);
+  const [animKey, setAnimKey] = useState(0);
+  const [autoBattle, setAutoBattle] = useState(false);
+  const [speed, setSpeed] = useState<1 | 2>(1);
+  const [deployMode, setDeployMode] = useState<'auto' | 'manual'>('auto');
+  const [manualOrder, setManualOrder] = useState<string[]>([]);
+  const [logOpen, setLogOpen] = useState(false);
+  const [copiedLog, setCopiedLog] = useState(false);
+  const [inspectUnit, setInspectUnit] = useState<BattleCardUnit | null>(null);
+  const [victoryClaim, setVictoryClaim] = useState<VictoryClaimResult | null>(null);
+  const rewardClaimedRef = useRef(false);
+
+  // Persist current battle log snapshot to localStorage so it can always be exported
+  useEffect(() => {
+    saveBattleLog(buildBattleLogRecord(battle, stage, matchSeed, startingDeck));
+  }, [battle, stage, matchSeed, startingDeck, saveBattleLog]);
+
+  const upcomingReadyPlayer = useMemo(() => {
+    if (battle.winner || battle.activePlayer !== 'player') return [];
+    return getUpcomingReadyCards(battle, 'player');
+  }, [battle]);
+
+  // Keep manualOrder synced with currently upcoming ready cards
+  useEffect(() => {
+    const ids = upcomingReadyPlayer.map((u) => u.instanceId);
+    setManualOrder((prev) => {
+      const kept = prev.filter((id) => ids.includes(id));
+      const added = ids.filter((id) => !kept.includes(id));
+      return [...kept, ...added];
+    });
+  }, [upcomingReadyPlayer]);
+
+  // Compute stepTurnDetailed outside React state updater for React.StrictMode safety
+  const executeStep = useCallback(() => {
+    if (battle.winner) return;
+    const orderArg =
+      deployMode === 'manual' && battle.activePlayer === 'player' && manualOrder.length > 0
+        ? manualOrder
+        : undefined;
+    const { state: nextState, events } = stepTurnDetailed(battle, orderArg);
+
+    setBattle(nextState);
+    setLastEvents(events);
+    setAnimKey((k) => k + 1);
+
+    // Subtle synthesized audio feedback when SFX enabled
+    if (events.some((e) => e.type === 'damage' || e.type === 'hero_damage')) {
+      playSfx('hit', sfxEnabled);
+    } else if (events.some((e) => e.type === 'deploy')) {
+      playSfx('deploy', sfxEnabled);
+    } else if (events.some((e) => e.type === 'heal' || e.type === 'hero_heal')) {
+      playSfx('heal', sfxEnabled);
+    }
+  }, [battle, deployMode, manualOrder, sfxEnabled]);
+
+  // Claim rewards once when winner is declared
+  useEffect(() => {
+    if (!battle.winner) return;
+    setAutoBattle(false);
+
+    if (battle.winner === 'player' && !rewardClaimedRef.current) {
+      rewardClaimedRef.current = true;
+      const result = claimBattleVictory(stage.stage, stage.rewardGold, stage.rewardXp);
+      setVictoryClaim(result);
+      playSfx('victory', sfxEnabled);
+    } else if (battle.winner === 'enemy' && !rewardClaimedRef.current) {
+      rewardClaimedRef.current = true;
+      playSfx('defeat', sfxEnabled);
+    }
+  }, [battle.winner, claimBattleVictory, sfxEnabled, stage.rewardGold, stage.rewardXp, stage.stage]);
+
+  // Auto-Battle interval loop
+  useEffect(() => {
+    if (!autoBattle || battle.winner) return;
+    const delayMs = speed === 2 ? 420 : 850;
+    const timer = window.setTimeout(() => {
+      executeStep();
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [autoBattle, battle.winner, battle.turn, battle.activePlayer, speed, executeStep]);
+
+  const handleRematch = () => {
+    const nextSeed = (Date.now() + Math.floor(Math.random() * 10000)) & 0x7fffffff;
+    const built = buildBattleForStage(stage, nextSeed);
+    setMatchSeed(nextSeed);
+    setStartingDeck(built.playerDeck);
+    setBattle(built.state);
+    setLastEvents([]);
+    setAnimKey(0);
+    setAutoBattle(false);
+    setManualOrder([]);
+    setVictoryClaim(null);
+    rewardClaimedRef.current = false;
+  };
+
+  const handleCopyLog = async () => {
+    const record = buildBattleLogRecord(battle, stage, matchSeed, startingDeck);
+    const ok = await copyBattleLog(record, 'txt');
+    if (ok) {
+      setCopiedLog(true);
+      window.setTimeout(() => setCopiedLog(false), 1800);
+    }
+  };
+
+  const handleDownloadLog = (format: 'json' | 'txt') => {
+    const record = buildBattleLogRecord(battle, stage, matchSeed, startingDeck);
+    downloadBattleLog(record, format);
+  };
+
+  const toggleManualPriority = (instanceId: string) => {
+    if (deployMode !== 'manual') return;
+    setManualOrder((prev) => {
+      if (!prev.includes(instanceId)) return [...prev, instanceId];
+      // Move clicked card to the front of deployment priority
+      return [instanceId, ...prev.filter((id) => id !== instanceId)];
+    });
+  };
+
+  const playerState = battle.players.player;
+  const enemyState = battle.players.enemy;
+  const playerHpPct = Math.max(0, Math.min(100, (playerState.currentHp / playerState.maxHp) * 100));
+  const enemyHpPct = Math.max(0, Math.min(100, (enemyState.currentHp / enemyState.maxHp) * 100));
+
+  const enemyHeroEvents = lastEvents.filter(
+    (e) => e.targetSide === 'enemy' && (e.type === 'hero_damage' || e.type === 'hero_heal' || e.type === 'fatigue')
+  );
+  const playerHeroEvents = lastEvents.filter(
+    (e) => e.targetSide === 'player' && (e.type === 'hero_damage' || e.type === 'hero_heal' || e.type === 'fatigue')
+  );
+
+  const nextStageExists = CAMPAIGN_STAGES.some((s) => s.stage === stage.stage + 1);
+
+  return (
+    <div className="space-y-4">
+      {/* Top Arena Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#111827] px-4 py-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onExitToCampaign}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 text-xs font-medium text-slate-300 hover:text-slate-100 transition-colors whitespace-nowrap"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Retreat
+          </button>
+          <div className="min-w-0">
+            <h1 className="font-display text-base sm:text-lg font-bold text-slate-100 truncate">
+              Stage {stage.stage}: {stage.name}
+            </h1>
+            <p className="text-xs text-slate-400 tabular-nums">
+              Turn {battle.turn} ·{' '}
+              <span className={battle.activePlayer === 'player' ? 'text-amber-300 font-semibold' : 'text-rose-300 font-semibold'}>
+                {battle.winner
+                  ? battle.winner === 'player'
+                    ? 'Victory'
+                    : 'Defeat'
+                  : battle.activePlayer === 'player'
+                  ? 'Your Turn Next'
+                  : `${enemyState.name}'s Turn Next`}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        {/* Turn Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDeployMode((m) => (m === 'auto' ? 'manual' : 'auto'))}
+            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+              deployMode === 'manual'
+                ? 'border-amber-500/70 bg-amber-500/15 text-amber-200'
+                : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-slate-100'
+            }`}
+            title="Choose whether ready Waiting Zone cards deploy automatically left-to-right or in your chosen order"
+          >
+            Deploy: {deployMode === 'auto' ? 'Auto' : 'Manual'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSpeed((s) => (s === 1 ? 2 : 1))}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors tabular-nums whitespace-nowrap ${
+              speed === 2
+                ? 'border-sky-400/70 bg-sky-500/15 text-sky-200'
+                : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-slate-100'
+            }`}
+          >
+            <FastForward className="w-3.5 h-3.5" />
+            {speed}x
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(battle.winner)}
+            onClick={() => setAutoBattle((a) => !a)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+              autoBattle
+                ? 'border-emerald-500/70 bg-emerald-500/20 text-emerald-200'
+                : 'border-slate-700 bg-slate-900 hover:border-slate-500 text-slate-200'
+            } disabled:opacity-40`}
+          >
+            {autoBattle ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            {autoBattle ? 'Pause Auto' : 'Auto-Battle'}
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(battle.winner) || autoBattle}
+            onClick={executeStep}
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 text-xs font-bold transition-colors whitespace-nowrap"
+          >
+            <SkipForward className="w-3.5 h-3.5" />
+            Next Turn
+          </button>
+        </div>
+      </div>
+
+      {/* Enemy Hero + Enemy Waiting Zone */}
+      <section className="rounded-xl border border-slate-800 bg-[#111827] p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-lg border border-rose-500/40 bg-rose-950/30 flex items-center justify-center shrink-0">
+              <Skull className="w-5 h-5 text-rose-400" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="font-display font-bold text-slate-100 truncate">
+                  {enemyState.name}
+                </span>
+                <span className="text-xs text-slate-400 tabular-nums">Lv {enemyState.level}</span>
+              </div>
+              <div className="mt-1 flex items-center gap-2">
+                <div className="relative h-2.5 w-44 sm:w-64 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
+                  <div
+                    className="h-full bg-rose-500 transition-all duration-300"
+                    style={{ width: `${enemyHpPct}%` }}
+                  />
+                </div>
+                <span className="text-xs font-mono font-semibold text-rose-300 tabular-nums">
+                  {enemyState.currentHp.toLocaleString()} / {enemyState.maxHp.toLocaleString()} HP
+                </span>
+                {enemyHeroEvents.map((ev, i) => (
+                  <span
+                    key={`${animKey}-eh-${i}`}
+                    className={`text-xs font-mono font-bold ${
+                      ev.type === 'hero_heal' ? 'text-emerald-300' : 'text-rose-400'
+                    }`}
+                  >
+                    {ev.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 text-xs text-slate-400 tabular-nums shrink-0">
+            <span>Deck {enemyState.deck.length}</span>
+            <span aria-hidden="true">·</span>
+            <span>Hand {enemyState.hand.length}/5</span>
+            <span aria-hidden="true">·</span>
+            <span>Cemetery {enemyState.cemetery.length}</span>
+            <span aria-hidden="true">·</span>
+            <span>Exile {enemyState.exile.length}</span>
+          </div>
+        </div>
+
+        {/* Enemy Waiting Zone */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <span className="text-[11px] font-medium text-slate-500 shrink-0 w-20">
+            Enemy Wait
+          </span>
+          {enemyState.hand.length === 0 ? (
+            <span className="text-xs text-slate-500 italic">No cards waiting</span>
+          ) : (
+            enemyState.hand.map((unit) => {
+              const def = getCard(unit.definitionId);
+              return (
+                <button
+                  key={unit.instanceId}
+                  type="button"
+                  onClick={() => setInspectUnit(unit)}
+                  className="relative flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/90 px-2 py-1.5 hover:border-rose-400/60 transition-colors shrink-0 text-left"
+                >
+                  <CardBack className="w-7 h-auto rounded-sm" alt="Enemy waiting card" />
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold text-slate-200 max-w-[100px] truncate">
+                      {def.name}
+                    </div>
+                    <div className="text-[10px] font-mono text-amber-300 tabular-nums">
+                      CD {unit.currentCD} · Lv {unit.level}
+                    </div>
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </section>
+
+      {/* Aligned 5-Slot Battlefield Arena */}
+      <section className="rounded-xl border border-slate-800 bg-[#0d1424] p-4 sm:p-5 space-y-4">
+        {/* Enemy Battlefield Row */}
+        <div>
+          <div className="text-[11px] font-medium text-rose-300/80 mb-2">
+            Enemy Battlefield (Slots 1–5)
+          </div>
+          <div className="grid grid-cols-5 gap-2 sm:gap-3">
+            {SLOTS.map((slotIdx) => {
+              const unit = enemyState.battlefield[slotIdx];
+              return (
+                <div
+                  key={`enemy-slot-${slotIdx}`}
+                  className="min-h-[175px] sm:min-h-[205px] rounded-lg border border-slate-800/90 bg-slate-950/60 p-1.5 flex items-center justify-center relative"
+                >
+                  {unit ? (
+                    <BattleUnitTile
+                      unit={unit}
+                      side="enemy"
+                      slotIndex={slotIdx}
+                      events={lastEvents}
+                      animKey={animKey}
+                      onInspect={setInspectUnit}
+                    />
+                  ) : (
+                    <span className="text-[11px] font-mono text-slate-700 tabular-nums">
+                      Lane {slotIdx + 1}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Center Lane Clash Guide */}
+        <div className="grid grid-cols-5 gap-2 sm:gap-3 items-center py-0.5">
+          {SLOTS.map((slotIdx) => {
+            const pUnit = playerState.battlefield[slotIdx];
+            const eUnit = enemyState.battlefield[slotIdx];
+            const clash = Boolean(pUnit && eUnit);
+            return (
+              <div
+                key={`clash-${slotIdx}`}
+                className="flex items-center justify-center gap-1 text-[10px] font-mono text-slate-600"
+              >
+                <span className="h-px flex-1 bg-slate-800" />
+                <Swords
+                  className={`w-3.5 h-3.5 ${
+                    clash ? 'text-amber-400/80' : 'text-slate-700'
+                  }`}
+                />
+                <span className="h-px flex-1 bg-slate-800" />
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Player Battlefield Row */}
+        <div>
+          <div className="text-[11px] font-medium text-emerald-300/80 mb-2">
+            Your Battlefield (Slots 1–5)
+          </div>
+          <div className="grid grid-cols-5 gap-2 sm:gap-3">
+            {SLOTS.map((slotIdx) => {
+              const unit = playerState.battlefield[slotIdx];
+              return (
+                <div
+                  key={`player-slot-${slotIdx}`}
+                  className="min-h-[175px] sm:min-h-[205px] rounded-lg border border-slate-800/90 bg-slate-950/60 p-1.5 flex items-center justify-center relative"
+                >
+                  {unit ? (
+                    <BattleUnitTile
+                      unit={unit}
+                      side="player"
+                      slotIndex={slotIdx}
+                      events={lastEvents}
+                      animKey={animKey}
+                      onInspect={setInspectUnit}
+                    />
+                  ) : (
+                    <span className="text-[11px] font-mono text-slate-700 tabular-nums">
+                      Lane {slotIdx + 1}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Player Waiting Zone + Player Hero HUD */}
+      <section className="rounded-xl border border-slate-800 bg-[#111827] p-4 space-y-4">
+        {/* Waiting Zone Hand */}
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <span className="text-xs font-semibold text-slate-200">
+              Your Waiting Zone ({playerState.hand.length} / 5)
+            </span>
+            {deployMode === 'manual' && upcomingReadyPlayer.length > 1 && (
+              <span className="text-xs text-amber-300">
+                Manual Deploy: click a ready card to move it to Deploy #1
+              </span>
+            )}
+          </div>
+
+          {playerState.hand.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-800 py-6 text-center text-xs text-slate-500">
+              No cards currently in your Waiting Zone.
+            </div>
+          ) : (
+            <div className="flex items-start gap-3 overflow-x-auto pb-1">
+              {playerState.hand.map((unit) => {
+                const manualIdx = manualOrder.indexOf(unit.instanceId);
+                const isReadyNext = upcomingReadyPlayer.some(
+                  (u) => u.instanceId === unit.instanceId
+                );
+                return (
+                  <div key={unit.instanceId} className="relative shrink-0">
+                    {deployMode === 'manual' && isReadyNext && manualIdx !== -1 && (
+                      <div className="mb-1 text-center text-[10px] font-mono font-bold text-amber-300 tabular-nums">
+                        Deploy #{manualIdx + 1}
+                      </div>
+                    )}
+                    <CardFace
+                      cardId={unit.definitionId}
+                      level={unit.level}
+                      variant="hand"
+                      unit={unit}
+                      selected={deployMode === 'manual' && manualIdx === 0 && upcomingReadyPlayer.length > 1}
+                      onClick={() => {
+                        if (deployMode === 'manual' && isReadyNext && upcomingReadyPlayer.length > 1) {
+                          toggleManualPriority(unit.instanceId);
+                        } else {
+                          setInspectUnit(unit);
+                        }
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Player Hero Bar */}
+        <div className="pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-lg border border-amber-500/40 bg-amber-950/25 flex items-center justify-center shrink-0">
+              <Shield className="w-5 h-5 text-amber-400" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="font-display font-bold text-slate-100 truncate">
+                  {playerState.name}
+                </span>
+                <span className="text-xs text-slate-400 tabular-nums">Lv {playerState.level}</span>
+              </div>
+              <div className="mt-1 flex items-center gap-2">
+                <div className="relative h-2.5 w-44 sm:w-64 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${playerHpPct}%` }}
+                  />
+                </div>
+                <span className="text-xs font-mono font-semibold text-emerald-300 tabular-nums">
+                  {playerState.currentHp.toLocaleString()} / {playerState.maxHp.toLocaleString()} HP
+                </span>
+                {playerHeroEvents.map((ev, i) => (
+                  <span
+                    key={`${animKey}-ph-${i}`}
+                    className={`text-xs font-mono font-bold ${
+                      ev.type === 'hero_heal' ? 'text-emerald-300' : 'text-rose-400'
+                    }`}
+                  >
+                    {ev.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 text-xs text-slate-400 tabular-nums shrink-0">
+            <span>Deck {playerState.deck.length}</span>
+            <span aria-hidden="true">·</span>
+            <span>Cemetery {playerState.cemetery.length}</span>
+            <span aria-hidden="true">·</span>
+            <span>Exile {playerState.exile.length}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Collapsible Combat Log */}
+      <section className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+          <button
+            type="button"
+            onClick={() => setLogOpen((o) => !o)}
+            className="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 hover:text-slate-100 transition-colors"
+          >
+            <ScrollText className="w-4 h-4 text-amber-400" />
+            <span>Combat Log ({battle.log.length} entries)</span>
+            {logOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyLog}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-700 hover:border-slate-500 bg-slate-900 text-[11px] font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+            >
+              {copiedLog ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedLog ? 'Copied' : 'Copy Log'}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDownloadLog('json')}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-700 hover:border-slate-500 bg-slate-900 text-[11px] font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Download JSON
+            </button>
+          </div>
+        </div>
+
+        {logOpen && (
+          <div className="border-t border-slate-800 max-h-64 overflow-y-auto px-4 py-3 space-y-1 font-mono text-xs bg-slate-950/80">
+            {[...battle.log].reverse().map((entry, idx) => (
+              <div
+                key={`${entry.turn}-${idx}`}
+                className={
+                  entry.actor === 'system'
+                    ? 'text-amber-300/90'
+                    : entry.actor === 'player'
+                    ? 'text-emerald-300/90'
+                    : 'text-rose-300/90'
+                }
+              >
+                <span className="text-slate-500 mr-2 tabular-nums">[T{entry.turn}]</span>
+                {entry.message}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Inspect Unit Modal */}
+      {inspectUnit && (
+        <CardInspectModal
+          card={getCard(inspectUnit.definitionId)}
+          level={inspectUnit.level}
+          unit={inspectUnit}
+          onClose={() => setInspectUnit(null)}
+        />
+      )}
+
+      {/* Victory / Defeat Modal */}
+      {battle.winner && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Battle Result"
+        >
+          <div className="w-full max-w-md rounded-xl border border-slate-700 bg-[#101624] p-6 shadow-2xl text-center space-y-5">
+            <div className="mx-auto w-14 h-14 rounded-xl border border-amber-500/40 bg-slate-950 flex items-center justify-center">
+              {battle.winner === 'player' ? (
+                <Trophy className="w-7 h-7 text-amber-400" />
+              ) : (
+                <Skull className="w-7 h-7 text-rose-400" />
+              )}
+            </div>
+
+            <div>
+              <h2
+                className={`font-display text-3xl font-bold ${
+                  battle.winner === 'player' ? 'text-amber-300' : 'text-rose-400'
+                }`}
+              >
+                {battle.winner === 'player' ? 'Victory' : 'Defeat'}
+              </h2>
+              <p className="mt-1 text-sm text-slate-400">
+                Stage {stage.stage}: {stage.name} · Concluded on Turn {battle.turn}
+              </p>
+            </div>
+
+            {battle.winner === 'player' && victoryClaim ? (
+              <div className="rounded-lg border border-slate-800 bg-slate-950/90 p-4 space-y-2.5 text-sm tabular-nums">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">
+                    Gold Earned{victoryClaim.isFirstClear ? ' (3× First Clear)' : ''}
+                  </span>
+                  <span className="font-bold text-amber-300 inline-flex items-center gap-1">
+                    <Coins className="w-4 h-4" />+{victoryClaim.goldAdded.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">
+                    Hero XP Earned{victoryClaim.isFirstClear ? ' (2× First Clear)' : ' (Replay 50%)'}
+                  </span>
+                  <span className="font-bold text-sky-300 inline-flex items-center gap-1">
+                    <Sparkles className="w-4 h-4" />+{victoryClaim.xpAdded.toLocaleString()} XP
+                  </span>
+                </div>
+                {victoryClaim.levelsGained > 0 && (
+                  <div className="pt-2 border-t border-slate-800 text-emerald-300 font-semibold">
+                    Hero Level Up! Lv {victoryClaim.previousLevel} → Lv {victoryClaim.newLevel}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Upgrade your cards at the Card Forge, summon stronger allies, or adjust your War Deck
+                before challenging {stage.enemyName} again.
+              </p>
+            )}
+
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+              {battle.winner === 'player' && nextStageExists && (
+                <button
+                  type="button"
+                  onClick={() => onNextStage(stage.stage + 1)}
+                  className="flex-1 px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm transition-colors whitespace-nowrap"
+                >
+                  Next Stage
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleRematch}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-slate-100 font-semibold text-sm transition-colors whitespace-nowrap"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Rematch
+              </button>
+              {battle.winner === 'enemy' && (
+                <button
+                  type="button"
+                  onClick={onExitToDeck}
+                  className="flex-1 px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm transition-colors whitespace-nowrap"
+                >
+                  Edit Deck
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onExitToCampaign}
+                className="flex-1 px-4 py-2.5 rounded-lg border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-slate-100 font-medium text-sm transition-colors whitespace-nowrap"
+              >
+                Campaign
+              </button>
+            </div>
+
+            <div className="pt-3 border-t border-slate-800 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyLog}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-xs font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+              >
+                {copiedLog ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedLog ? 'Log Copied' : 'Copy Battle Log'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownloadLog('json')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-xs font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download JSON
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

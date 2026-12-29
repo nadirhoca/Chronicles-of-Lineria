@@ -1,0 +1,425 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { CardDefinition, HeroProfile, OwnedCard, StarRating } from '../types/game';
+import { CARDS, CARD_BY_ID, getCard } from '../data';
+import { applyXp } from '../engine/heroProgression';
+import {
+  canSacrificeDuplicate,
+  getSalvageGold,
+  getUpgradeGoldCost,
+  MAX_CARD_LEVEL,
+} from '../engine/stats';
+import { validateDeck } from '../engine/deckValidator';
+import type { BattleLogRecord } from '../utils/battleLogExport';
+
+export type PackType = 'standard' | 'lineria';
+
+export const PACK_CONFIG: Record<
+  PackType,
+  {
+    name: string;
+    cost: number;
+    description: string;
+    rates: Array<{ stars: StarRating; weight: number }>;
+  }
+> = {
+  standard: {
+    name: 'Standard Pack',
+    cost: 150,
+    description:
+      'Summon 1 warrior from the realms. High chance for 1★–2★ recruits with a 10% Rare pull.',
+    rates: [
+      { stars: 1, weight: 55 },
+      { stars: 2, weight: 35 },
+      { stars: 3, weight: 10 },
+    ],
+  },
+  lineria: {
+    name: 'Lineria Pack',
+    cost: 600,
+    description:
+      'Arcane covenant pack guaranteed 2★ or higher, with boosted 4★ Epic and 5★ Legendary odds plus pity protection.',
+    rates: [
+      { stars: 2, weight: 45 },
+      { stars: 3, weight: 33 },
+      { stars: 4, weight: 17 },
+      { stars: 5, weight: 5 },
+    ],
+  },
+};
+
+export interface ActionResult {
+  ok: boolean;
+  reason?: string;
+}
+
+export interface SummonResult extends ActionResult {
+  ownedCard?: OwnedCard;
+  cardDef?: CardDefinition;
+}
+
+export interface SalvageResult extends ActionResult {
+  goldRefunded?: number;
+}
+
+export interface VictoryClaimResult {
+  goldAdded: number;
+  xpAdded: number;
+  levelsGained: number;
+  previousLevel: number;
+  newLevel: number;
+  isFirstClear: boolean;
+}
+
+interface GameStoreState {
+  hero: HeroProfile;
+  clearedStages: number[];
+  sfxEnabled: boolean;
+  nextInstanceSeq: number;
+  lastBattleLog: BattleLogRecord | null;
+  lineriaPullsSince4Plus: number;
+  lineriaPullsSince5: number;
+
+  // Actions
+  setHeroName: (name: string) => void;
+  setSfxEnabled: (enabled: boolean) => void;
+  addCardToDeck: (instanceId: string) => ActionResult;
+  removeCardFromDeck: (instanceId: string) => void;
+  upgradeCardWithGold: (instanceId: string) => ActionResult;
+  upgradeCardWithDuplicate: (targetInstanceId: string, fodderInstanceId: string) => ActionResult;
+  salvageCard: (instanceId: string) => SalvageResult;
+  summonPack: (packType: PackType) => SummonResult;
+  claimBattleVictory: (
+    stageNumber: number | null,
+    rewardGold: number,
+    rewardXp: number
+  ) => VictoryClaimResult;
+  saveBattleLog: (record: BattleLogRecord) => void;
+  resetSave: () => void;
+}
+
+function createInitialState(): Pick<
+  GameStoreState,
+  | 'hero'
+  | 'clearedStages'
+  | 'sfxEnabled'
+  | 'nextInstanceSeq'
+  | 'lastBattleLog'
+  | 'lineriaPullsSince4Plus'
+  | 'lineriaPullsSince5'
+> {
+  // Starter Player State from GAME_SPEC.md §9:
+  // Hero Level 1 (maxDeckCost = 12, maxDeckSlots = 3, maxHp = 1120), 600 Gold, 0 XP
+  // Starting 6 Cards (all Lv 0): k1_squire (2), f1_scout (2), e1_goblin (3), a1_sprite (3), k2_cleric (5), a2_falconer (5)
+  // Default War Deck: k1_squire (2) + e1_goblin (3) + a2_falconer (5) = 10/12 Cost, 3/3 Slots
+  const ownedCards: OwnedCard[] = [
+    { instanceId: 'card_1', definitionId: 'k1_squire', level: 0 },
+    { instanceId: 'card_2', definitionId: 'f1_scout', level: 0 },
+    { instanceId: 'card_3', definitionId: 'e1_goblin', level: 0 },
+    { instanceId: 'card_4', definitionId: 'a1_sprite', level: 0 },
+    { instanceId: 'card_5', definitionId: 'k2_cleric', level: 0 },
+    { instanceId: 'card_6', definitionId: 'a2_falconer', level: 0 },
+  ];
+
+  return {
+    hero: {
+      name: 'Warden of Lineria',
+      level: 1,
+      xp: 0,
+      gold: 600,
+      ownedCards,
+      deckInstanceIds: ['card_1', 'card_3', 'card_6'],
+    },
+    clearedStages: [],
+    sfxEnabled: false,
+    nextInstanceSeq: 7,
+    lastBattleLog: null,
+    lineriaPullsSince4Plus: 0,
+    lineriaPullsSince5: 0,
+  };
+}
+
+function rollStarRating(packType: PackType): StarRating {
+  const rates = PACK_CONFIG[packType].rates;
+  const roll = Math.random() * 100;
+  let cumulative = 0;
+  for (const r of rates) {
+    cumulative += r.weight;
+    if (roll < cumulative) {
+      return r.stars;
+    }
+  }
+  return rates[rates.length - 1].stars;
+}
+
+export const useGameStore = create<GameStoreState>()(
+  persist(
+    (set, get) => ({
+      ...createInitialState(),
+
+      setHeroName: (name) => {
+        const trimmed = name.trim().slice(0, 28);
+        if (!trimmed) return;
+        set((state) => ({
+          hero: { ...state.hero, name: trimmed },
+        }));
+      },
+
+      setSfxEnabled: (enabled) => set({ sfxEnabled: enabled }),
+
+      addCardToDeck: (instanceId) => {
+        const { hero } = get();
+        if (hero.deckInstanceIds.includes(instanceId)) {
+          return { ok: false, reason: 'This card copy is already in your War Deck.' };
+        }
+        const nextDeck = [...hero.deckInstanceIds, instanceId];
+        const validation = validateDeck(hero.level, CARD_BY_ID, hero.ownedCards, nextDeck);
+        if (!validation.valid) {
+          return { ok: false, reason: validation.errors[0] };
+        }
+        set({
+          hero: {
+            ...hero,
+            deckInstanceIds: nextDeck,
+          },
+        });
+        return { ok: true };
+      },
+
+      removeCardFromDeck: (instanceId) => {
+        set((state) => ({
+          hero: {
+            ...state.hero,
+            deckInstanceIds: state.hero.deckInstanceIds.filter((id) => id !== instanceId),
+          },
+        }));
+      },
+
+      upgradeCardWithGold: (instanceId) => {
+        const { hero } = get();
+        const card = hero.ownedCards.find((c) => c.instanceId === instanceId);
+        if (!card) return { ok: false, reason: 'Card not found in collection.' };
+        if (card.level >= MAX_CARD_LEVEL) {
+          return { ok: false, reason: 'Card is already at max Level 10.' };
+        }
+
+        const def = getCard(card.definitionId);
+        const cost = getUpgradeGoldCost(def.stars, card.level);
+        if (hero.gold < cost) {
+          return { ok: false, reason: `Requires ${cost.toLocaleString()} Gold.` };
+        }
+
+        set({
+          hero: {
+            ...hero,
+            gold: hero.gold - cost,
+            ownedCards: hero.ownedCards.map((c) =>
+              c.instanceId === instanceId ? { ...c, level: c.level + 1 } : c
+            ),
+          },
+        });
+        return { ok: true };
+      },
+
+      upgradeCardWithDuplicate: (targetInstanceId, fodderInstanceId) => {
+        const { hero } = get();
+        const target = hero.ownedCards.find((c) => c.instanceId === targetInstanceId);
+        const fodder = hero.ownedCards.find((c) => c.instanceId === fodderInstanceId);
+        if (!target || !fodder) {
+          return { ok: false, reason: 'Target or duplicate card not found.' };
+        }
+        if (!canSacrificeDuplicate(target, fodder)) {
+          return {
+            ok: false,
+            reason: 'Only a duplicate copy of the exact same card can be sacrificed.',
+          };
+        }
+
+        // Prevent leaving the War Deck completely empty if fodder was the only deck card
+        const nextDeckIds = hero.deckInstanceIds.filter((id) => id !== fodderInstanceId);
+
+        set({
+          hero: {
+            ...hero,
+            ownedCards: hero.ownedCards
+              .filter((c) => c.instanceId !== fodderInstanceId)
+              .map((c) =>
+                c.instanceId === targetInstanceId ? { ...c, level: c.level + 1 } : c
+              ),
+            deckInstanceIds: nextDeckIds,
+          },
+        });
+        return { ok: true };
+      },
+
+      salvageCard: (instanceId) => {
+        const { hero } = get();
+        const card = hero.ownedCards.find((c) => c.instanceId === instanceId);
+        if (!card) {
+          return { ok: false, reason: 'Card not found in collection.' };
+        }
+        if (hero.ownedCards.length <= 1) {
+          return { ok: false, reason: 'Cannot salvage your last remaining card.' };
+        }
+        const isInDeck = hero.deckInstanceIds.includes(instanceId);
+        if (isInDeck && hero.deckInstanceIds.length <= 1) {
+          return {
+            ok: false,
+            reason: 'Cannot salvage the last remaining card in your War Deck.',
+          };
+        }
+
+        const def = getCard(card.definitionId);
+        const refund = getSalvageGold(def.stars);
+
+        set({
+          hero: {
+            ...hero,
+            gold: hero.gold + refund,
+            ownedCards: hero.ownedCards.filter((c) => c.instanceId !== instanceId),
+            deckInstanceIds: hero.deckInstanceIds.filter((id) => id !== instanceId),
+          },
+        });
+
+        return { ok: true, goldRefunded: refund };
+      },
+
+      summonPack: (packType) => {
+        const state = get();
+        const { hero, nextInstanceSeq } = state;
+        const cfg = PACK_CONFIG[packType];
+        if (hero.gold < cfg.cost) {
+          return { ok: false, reason: `Requires ${cfg.cost.toLocaleString()} Gold.` };
+        }
+
+        let rolledStars: StarRating;
+        let nextP4 = state.lineriaPullsSince4Plus ?? 0;
+        let nextP5 = state.lineriaPullsSince5 ?? 0;
+
+        if (packType === 'lineria') {
+          const pullCount4 = nextP4 + 1;
+          const pullCount5 = nextP5 + 1;
+
+          if (pullCount5 >= 25) {
+            rolledStars = 5;
+          } else if (pullCount4 >= 10) {
+            rolledStars = Math.random() < 0.8 ? 4 : 5;
+          } else {
+            rolledStars = rollStarRating('lineria');
+          }
+
+          nextP4 = rolledStars >= 4 ? 0 : pullCount4;
+          nextP5 = rolledStars === 5 ? 0 : pullCount5;
+        } else {
+          rolledStars = rollStarRating(packType);
+        }
+
+        const pool = CARDS.filter((c) => c.stars === rolledStars);
+        const pickedDef = pool[Math.floor(Math.random() * pool.length)];
+
+        const newCard: OwnedCard = {
+          instanceId: `card_${nextInstanceSeq}`,
+          definitionId: pickedDef.id,
+          level: 0,
+        };
+
+        set({
+          hero: {
+            ...hero,
+            gold: hero.gold - cfg.cost,
+            ownedCards: [...hero.ownedCards, newCard],
+          },
+          nextInstanceSeq: nextInstanceSeq + 1,
+          lineriaPullsSince4Plus: nextP4,
+          lineriaPullsSince5: nextP5,
+        });
+
+        return { ok: true, ownedCard: newCard, cardDef: pickedDef };
+      },
+
+      claimBattleVictory: (stageNumber, rewardGold, rewardXp) => {
+        const { hero, clearedStages } = get();
+        const isFirstClear = stageNumber !== null && !clearedStages.includes(stageNumber);
+        const actualGold =
+          stageNumber === null ? rewardGold : isFirstClear ? rewardGold * 3 : rewardGold;
+        const actualXp =
+          stageNumber === null
+            ? rewardXp
+            : isFirstClear
+            ? rewardXp * 2
+            : Math.round(rewardXp * 0.5);
+
+        const xpResult = applyXp(hero.level, hero.xp, actualXp);
+        const nextCleared = isFirstClear
+          ? [...clearedStages, stageNumber!].sort((a, b) => a - b)
+          : clearedStages;
+
+        set({
+          hero: {
+            ...hero,
+            level: xpResult.level,
+            xp: xpResult.xp,
+            gold: hero.gold + actualGold,
+          },
+          clearedStages: nextCleared,
+        });
+
+        return {
+          goldAdded: actualGold,
+          xpAdded: actualXp,
+          levelsGained: xpResult.levelsGained,
+          previousLevel: hero.level,
+          newLevel: xpResult.level,
+          isFirstClear,
+        };
+      },
+
+      saveBattleLog: (record) => set({ lastBattleLog: record }),
+
+      resetSave: () => {
+        set(createInitialState());
+      },
+    }),
+    {
+      name: 'chronicles-of-lineria-save-v1',
+      version: 1,
+      migrate: (persistedState: unknown) => {
+        const base = createInitialState();
+        if (!persistedState || typeof persistedState !== 'object') {
+          return base;
+        }
+        const saved = persistedState as Partial<GameStoreState>;
+        const mergedHero: HeroProfile =
+          saved.hero && typeof saved.hero === 'object'
+            ? {
+                ...base.hero,
+                ...saved.hero,
+                ownedCards: Array.isArray(saved.hero.ownedCards)
+                  ? saved.hero.ownedCards
+                  : base.hero.ownedCards,
+                deckInstanceIds: Array.isArray(saved.hero.deckInstanceIds)
+                  ? saved.hero.deckInstanceIds
+                  : base.hero.deckInstanceIds,
+              }
+            : base.hero;
+
+        return {
+          ...base,
+          ...saved,
+          hero: mergedHero,
+          clearedStages: Array.isArray(saved.clearedStages) ? saved.clearedStages : [],
+          sfxEnabled: Boolean(saved.sfxEnabled),
+          nextInstanceSeq:
+            typeof saved.nextInstanceSeq === 'number' && saved.nextInstanceSeq >= 1
+              ? saved.nextInstanceSeq
+              : base.nextInstanceSeq,
+          lastBattleLog: saved.lastBattleLog ?? null,
+          lineriaPullsSince4Plus:
+            typeof saved.lineriaPullsSince4Plus === 'number' ? saved.lineriaPullsSince4Plus : 0,
+          lineriaPullsSince5:
+            typeof saved.lineriaPullsSince5 === 'number' ? saved.lineriaPullsSince5 : 0,
+        };
+      },
+    }
+  )
+);

@@ -1,0 +1,389 @@
+[
+  {
+    "id": "parry",
+    "name": "Parry",
+    "category": "Defense",
+    "condition": "PASSIVE",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Reduces incoming PHYSICAL attack damage by X (minimum 0)."
+  },
+  {
+    "id": "dodge",
+    "name": "Dodge",
+    "category": "Defense",
+    "condition": "PASSIVE",
+    "damageType": null,
+    "valueUnit": "percent",
+    "description": "X% chance to completely evade an incoming PHYSICAL normal attack."
+  },
+  {
+    "id": "magic_shield",
+    "name": "Magic Shield",
+    "category": "Defense",
+    "condition": "PASSIVE",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Caps any single incoming MAGIC damage instance at X (range 60-120; lower cap is stronger)."
+  },
+  {
+    "id": "reflection",
+    "name": "Reflection",
+    "category": "Defense",
+    "condition": "ON_DAMAGED",
+    "damageType": "magic",
+    "valueUnit": "flat",
+    "description": "Deals X MAGIC damage back to the caster whenever damaged by a MAGIC skill."
+  },
+  {
+    "id": "counterattack",
+    "name": "Counterattack",
+    "category": "Defense/Attack",
+    "condition": "ON_DAMAGED",
+    "damageType": "physical",
+    "valueUnit": "flat",
+    "description": "Deals X PHYSICAL damage back to the attacker whenever hit by a normal attack."
+  },
+  {
+    "id": "regeneration",
+    "name": "Regeneration",
+    "category": "Defense",
+    "condition": "ACTIVE",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Restores X HP to self at the start of the card's action (capped at max HP)."
+  },
+  {
+    "id": "healing",
+    "name": "Healing",
+    "category": "Defense",
+    "condition": "ACTIVE",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Restores X HP to the most injured allied card on the Battlefield (capped at max HP)."
+  },
+  {
+    "id": "prayer",
+    "name": "Prayer",
+    "category": "Defense",
+    "condition": "ACTIVE",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Restores X HP to your Hero (capped at Hero max HP)."
+  },
+  {
+    "id": "shield_wall",
+    "name": "Aegis Shield",
+    "category": "Defense",
+    "condition": "QUICK_STRIKE",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Grants a temporary X HP absorb shield to self and adjacent allies (slot +/-1)."
+  },
+  {
+    "id": "fireball",
+    "name": "Fireball",
+    "category": "Attack",
+    "condition": "ACTIVE",
+    "damageType": "magic",
+    "valueUnit": "flat",
+    "description": "Deals X MAGIC damage to a random enemy card; 30% chance to apply Burn (50 PURE dmg/turn for 2 owner turns)."
+  },
+  {
+    "id": "lightning_chain",
+    "name": "Lightning Chain",
+    "category": "Attack",
+    "condition": "ACTIVE",
+    "damageType": "magic",
+    "valueUnit": "flat",
+    "description": "Deals X MAGIC damage to up to 3 enemy cards; 25% chance to apply Paralysis for 1 owner turn."
+  },
+  {
+    "id": "iceball",
+    "name": "Nova Frost",
+    "category": "Attack/Control",
+    "condition": "ACTIVE",
+    "damageType": "magic",
+    "valueUnit": "flat",
+    "description": "Deals X MAGIC damage to the opposing card and adjacent enemies; 35% chance to Freeze for 1 owner turn."
+  },
+  {
+    "id": "snipe",
+    "name": "Snipe",
+    "category": "Attack",
+    "condition": "ACTIVE",
+    "damageType": "pure",
+    "valueUnit": "flat",
+    "description": "Deals X PURE damage to the enemy card with the lowest current HP (ignores Parry and Dodge)."
+  },
+  {
+    "id": "puncture",
+    "name": "Puncture",
+    "category": "Attack",
+    "condition": "ON_NORMAL_ATTACK",
+    "damageType": "pure",
+    "valueUnit": "percent",
+    "description": "When attacking an enemy card, deals X% of actual damage dealt as PURE damage to the enemy Hero."
+  },
+  {
+    "id": "bloodsucker",
+    "name": "Bloodsucker",
+    "category": "Attack/Defense",
+    "condition": "ON_NORMAL_ATTACK",
+    "damageType": null,
+    "valueUnit": "percent",
+    "description": "Heals self for X% of actual normal attack damage dealt (capped at max HP)."
+  },
+  {
+    "id": "craze",
+    "name": "Craze",
+    "category": "Attack",
+    "condition": "ON_DAMAGED",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Permanently increases own ATK by +X each time this card survives damage."
+  },
+  {
+    "id": "poison_cloud",
+    "name": "Toxic Cloud",
+    "category": "Attack/DOT",
+    "condition": "ACTIVE",
+    "damageType": "magic",
+    "valueUnit": "flat",
+    "description": "Deals X MAGIC damage to all enemy cards and applies Poison (40 PURE dmg/turn for 2 owner turns)."
+  },
+  {
+    "id": "weaken",
+    "name": "Weaken",
+    "category": "Control",
+    "condition": "ON_NORMAL_ATTACK",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Reduces target enemy card's ATK by X until it leaves the Battlefield (minimum 0)."
+  },
+  {
+    "id": "curse",
+    "name": "Curse",
+    "category": "Attack",
+    "condition": "ACTIVE",
+    "damageType": "pure",
+    "valueUnit": "flat",
+    "description": "Deals X direct PURE damage to the enemy Hero."
+  },
+  {
+    "id": "trap",
+    "name": "Stone Trap",
+    "category": "Control",
+    "condition": "QUICK_STRIKE",
+    "damageType": null,
+    "valueUnit": "percent",
+    "description": "X% chance to Trap the opposing enemy card for 1 owner turn (cannot act or attack)."
+  },
+  {
+    "id": "cd_haste",
+    "name": "Gale Haste",
+    "category": "Utility",
+    "condition": "QUICK_STRIKE",
+    "damageType": null,
+    "valueUnit": "turns",
+    "description": "Reduces currentCD of 1 random card in your Waiting Zone by X (minimum 0)."
+  },
+  {
+    "id": "cd_delay",
+    "name": "Time Shackles",
+    "category": "Control",
+    "condition": "QUICK_STRIKE",
+    "damageType": null,
+    "valueUnit": "turns",
+    "description": "Increases currentCD of 1 random card in the enemy Waiting Zone by X."
+  },
+  {
+    "id": "resurrection",
+    "name": "Resurrection",
+    "category": "Utility",
+    "condition": "DESPERATION",
+    "damageType": null,
+    "valueUnit": "percent",
+    "description": "X% chance to return to your Waiting Zone with full HP and CD reset to waitTime (once per battle)."
+  },
+  {
+    "id": "desp_blast",
+    "name": "Final Nova",
+    "category": "Attack",
+    "condition": "DESPERATION",
+    "damageType": "magic",
+    "valueUnit": "flat",
+    "description": "On death, deals X MAGIC damage to all enemy cards on the Battlefield."
+  },
+  {
+    "id": "immunity",
+    "name": "Arcane Immunity",
+    "category": "Defense",
+    "condition": "PASSIVE",
+    "damageType": null,
+    "valueUnit": "none",
+    "description": "Immune to all MAGIC damage and to Freeze, Trap, Poison, Burn, Silence, and Paralysis."
+  },
+  {
+    "id": "kingdom_power",
+    "name": "Kingdom Power",
+    "category": "Aura",
+    "condition": "AURA",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Increases ATK of all other allied Kingdom cards on the Battlefield by +X."
+  },
+  {
+    "id": "kingdom_guard",
+    "name": "Kingdom Guard",
+    "category": "Aura",
+    "condition": "AURA",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Increases Max HP and current HP of all other allied Kingdom cards by +X while alive."
+  },
+  {
+    "id": "forest_power",
+    "name": "Forest Power",
+    "category": "Aura",
+    "condition": "AURA",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Increases ATK of all other allied Forest cards on the Battlefield by +X."
+  },
+  {
+    "id": "forest_guard",
+    "name": "Forest Guard",
+    "category": "Aura",
+    "condition": "AURA",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Increases Max HP and current HP of all other allied Forest cards by +X while alive."
+  },
+  {
+    "id": "earth_power",
+    "name": "Earth Power",
+    "category": "Aura",
+    "condition": "AURA",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Increases ATK of all other allied Earth cards on the Battlefield by +X."
+  },
+  {
+    "id": "earth_guard",
+    "name": "Earth Guard",
+    "category": "Aura",
+    "condition": "AURA",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Increases Max HP and current HP of all other allied Earth cards by +X while alive."
+  },
+  {
+    "id": "air_power",
+    "name": "Air Power",
+    "category": "Aura",
+    "condition": "AURA",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Increases ATK of all other allied Air cards on the Battlefield by +X."
+  },
+  {
+    "id": "air_guard",
+    "name": "Air Guard",
+    "category": "Aura",
+    "condition": "AURA",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Increases Max HP and current HP of all other allied Air cards by +X while alive."
+  },
+  {
+    "id": "silence",
+    "name": "Silence",
+    "category": "Control",
+    "condition": "ACTIVE",
+    "damageType": null,
+    "valueUnit": "percent",
+    "description": "X% chance to Silence the opposing card for 1 owner turn (blocks ACTIVE skills only)."
+  },
+  {
+    "id": "banish",
+    "name": "Banish",
+    "category": "Control",
+    "condition": "ON_NORMAL_ATTACK",
+    "damageType": null,
+    "valueUnit": "none",
+    "description": "An enemy card killed by this card's normal attack is sent to Exile instead of the Cemetery."
+  },
+  {
+    "id": "backstab",
+    "name": "Backstab",
+    "category": "Attack",
+    "condition": "ON_NORMAL_ATTACK",
+    "damageType": "pure",
+    "valueUnit": "flat",
+    "description": "Deals +X bonus PURE damage when the opposing enemy card is at full HP."
+  },
+  {
+    "id": "meteor_storm",
+    "name": "Meteor Storm",
+    "category": "Attack",
+    "condition": "ACTIVE",
+    "damageType": "magic",
+    "valueUnit": "flat",
+    "description": "Deals X MAGIC damage to ALL enemy cards; 30% chance to apply Burn (60 PURE dmg/turn for 2 owner turns)."
+  },
+  {
+    "id": "chain_tempest",
+    "name": "Tempest Wrath",
+    "category": "Attack/Control",
+    "condition": "ACTIVE",
+    "damageType": "magic",
+    "valueUnit": "flat",
+    "description": "Deals X MAGIC damage to ALL enemy cards; 30% chance to apply Paralysis for 1 owner turn."
+  },
+  {
+    "id": "mass_heal",
+    "name": "Mass Heal",
+    "category": "Defense",
+    "condition": "ACTIVE",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Restores X HP to ALL allied cards and 50% of X HP to your Hero (capped at max HP)."
+  },
+  {
+    "id": "mass_shield",
+    "name": "Divine Aegis",
+    "category": "Defense",
+    "condition": "QUICK_STRIKE",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Grants a temporary X HP absorb shield to ALL allied cards on the Battlefield."
+  },
+  {
+    "id": "cleanse",
+    "name": "Purify",
+    "category": "Defense/Control",
+    "condition": "ACTIVE",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Removes all negative statuses from ALL allied cards and restores X HP to each."
+  },
+  {
+    "id": "battle_hymn",
+    "name": "Battle Hymn",
+    "category": "Aura",
+    "condition": "AURA",
+    "damageType": null,
+    "valueUnit": "flat",
+    "description": "Increases ATK of ALL other allied cards (any faction!) by +X."
+  },
+  {
+    "id": "cleave",
+    "name": "Cleave",
+    "category": "Attack",
+    "condition": "ON_NORMAL_ATTACK",
+    "damageType": "physical",
+    "valueUnit": "percent",
+    "description": "Deals X% of normal attack damage as PHYSICAL splash to enemies adjacent (slot +/-1) to the target."
+  }
+]

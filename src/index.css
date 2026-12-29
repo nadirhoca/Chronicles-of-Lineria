@@ -1,0 +1,139 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #0b0f1a;
+    color: #f1f5f9;
+  }
+}
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Subtle 4-star & 5-star rarity border glow accents */
+.rarity-glow-4 {
+  box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.45), 0 0 14px rgba(234, 179, 8, 0.22);
+}
+
+.rarity-glow-5 {
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.6), 0 0 18px rgba(56, 189, 248, 0.28),
+    0 0 24px rgba(234, 179, 8, 0.25);
+}
+
+/* Combat animations (compositor-only transform & opacity) */
+@keyframes lunge-up {
+  0% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-16px) scale(1.04);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes lunge-down {
+  0% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(16px) scale(1.04);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes hit-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes float-combat-text {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.85);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.05);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -22px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -32px) scale(0.95);
+  }
+}
+
+.animate-lunge-up {
+  animation: lunge-up 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-lunge-down {
+  animation: lunge-down 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-hit-shake {
+  animation: hit-shake 260ms ease-in-out;
+}
+
+.animate-float-text {
+  animation: float-combat-text 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* 3D Card flip for Summon Altar */
+.flip-perspective {
+  perspective: 1000px;
+}
+
+.flip-card-inner {
+  transform-style: preserve-3d;
+  transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.flip-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-card-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-lunge-up,
+  .animate-lunge-down,
+  .animate-hit-shake,
+  .animate-float-text {
+    animation: none !important;
+  }
+  .flip-card-inner {
+    transition: none !important;
+  }
+}
