@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { BattleCardUnit, CardDefinition, Faction, StarRating } from '../types/game';
 import { CARD_BACK_URL, cardImageUrl, getCard, getSkill, statsAtLevel } from '../data';
+import { getActiveAurasForUnit, type StatusKey } from '../engine/skillResolver';
 
 export const FACTION_META: Record<
   Faction,
@@ -92,16 +93,43 @@ export function CardBack({
   );
 }
 
-interface StatusRowProps {
-  statuses: BattleCardUnit['statuses'];
+export interface StatusInspectInfo {
+  key: StatusKey;
+  label: string;
+  turns: number;
+  description: string;
+  color: string;
 }
 
-export function StatusIconsRow({ statuses }: StatusRowProps) {
-  const items: Array<{ key: string; label: string; color: string; icon: React.ReactNode }> = [];
+export function describeStatus(key: StatusKey, burnDamage = 50): string {
+  switch (key) {
+    case 'burn':
+      return `Deals ${burnDamage} PURE damage at the end of each owner turn.`;
+    case 'poison':
+      return 'Deals 40 PURE damage at the end of each owner turn.';
+    case 'frozen':
+      return 'Skips both ACTIVE skills and Normal Attack on its next turn.';
+    case 'trapped':
+      return 'Skips both ACTIVE skills and Normal Attack on its next turn.';
+    case 'paralyzed':
+      return 'Skips its Normal Attack on its next turn (ACTIVE skills still fire).';
+    case 'silenced':
+      return 'ACTIVE skills are blocked on its next turn (Normal Attack still fires).';
+  }
+}
+
+interface StatusRowProps {
+  statuses: BattleCardUnit['statuses'];
+  burnDamage?: number;
+  onInspectStatus?: (info: StatusInspectInfo) => void;
+}
+
+export function StatusIconsRow({ statuses, burnDamage, onInspectStatus }: StatusRowProps) {
+  const items: Array<{ key: StatusKey; label: string; color: string; icon: React.ReactNode }> = [];
   if (statuses.burn) {
     items.push({
       key: 'burn',
-      label: `Burn (${statuses.burn}t)`,
+      label: 'Burn',
       color: 'text-orange-400 bg-orange-950/90 border-orange-500/50',
       icon: <Flame className="w-3 h-3" />,
     });
@@ -109,7 +137,7 @@ export function StatusIconsRow({ statuses }: StatusRowProps) {
   if (statuses.poison) {
     items.push({
       key: 'poison',
-      label: `Poison (${statuses.poison}t)`,
+      label: 'Poison',
       color: 'text-emerald-400 bg-emerald-950/90 border-emerald-500/50',
       icon: <Skull className="w-3 h-3" />,
     });
@@ -117,7 +145,7 @@ export function StatusIconsRow({ statuses }: StatusRowProps) {
   if (statuses.frozen) {
     items.push({
       key: 'frozen',
-      label: `Frozen (${statuses.frozen}t)`,
+      label: 'Frozen',
       color: 'text-cyan-300 bg-cyan-950/90 border-cyan-400/50',
       icon: <Snowflake className="w-3 h-3" />,
     });
@@ -125,7 +153,7 @@ export function StatusIconsRow({ statuses }: StatusRowProps) {
   if (statuses.trapped) {
     items.push({
       key: 'trapped',
-      label: `Trapped (${statuses.trapped}t)`,
+      label: 'Trapped',
       color: 'text-amber-300 bg-amber-950/90 border-amber-500/50',
       icon: <Lock className="w-3 h-3" />,
     });
@@ -133,7 +161,7 @@ export function StatusIconsRow({ statuses }: StatusRowProps) {
   if (statuses.paralyzed) {
     items.push({
       key: 'paralyzed',
-      label: `Paralyzed (${statuses.paralyzed}t)`,
+      label: 'Paralyzed',
       color: 'text-yellow-300 bg-yellow-950/90 border-yellow-400/50',
       icon: <Zap className="w-3 h-3" />,
     });
@@ -141,7 +169,7 @@ export function StatusIconsRow({ statuses }: StatusRowProps) {
   if (statuses.silenced) {
     items.push({
       key: 'silenced',
-      label: `Silenced (${statuses.silenced}t)`,
+      label: 'Silenced',
       color: 'text-violet-300 bg-violet-950/90 border-violet-400/50',
       icon: <VolumeX className="w-3 h-3" />,
     });
@@ -151,16 +179,44 @@ export function StatusIconsRow({ statuses }: StatusRowProps) {
 
   return (
     <div className="flex flex-wrap gap-1 justify-center">
-      {items.map((item) => (
-        <span
-          key={item.key}
-          title={item.label}
-          className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded border text-[9px] font-mono tabular-nums leading-none ${item.color}`}
-        >
-          {item.icon}
-          <span>{statuses[item.key as keyof BattleCardUnit['statuses']]}</span>
-        </span>
-      ))}
+      {items.map((item) => {
+        const turns = statuses[item.key] ?? 0;
+        const info: StatusInspectInfo = {
+          key: item.key,
+          label: item.label,
+          turns,
+          description: describeStatus(item.key, burnDamage),
+          color: item.color,
+        };
+        if (onInspectStatus) {
+          return (
+            <button
+              key={item.key}
+              type="button"
+              title={`${item.label} (${turns}t) — tap for details`}
+              aria-label={`${item.label} ${turns} turns remaining`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onInspectStatus(info);
+              }}
+              className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded border text-[9px] font-mono tabular-nums leading-none hover:brightness-125 focus:outline-none focus:ring-1 focus:ring-amber-400 ${item.color}`}
+            >
+              {item.icon}
+              <span>{turns}</span>
+            </button>
+          );
+        }
+        return (
+          <span
+            key={item.key}
+            title={`${item.label} (${turns}t)`}
+            className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded border text-[9px] font-mono tabular-nums leading-none ${item.color}`}
+          >
+            {item.icon}
+            <span>{turns}</span>
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -169,6 +225,7 @@ export interface CardInspectModalProps {
   card: CardDefinition;
   level: number;
   unit?: BattleCardUnit;
+  allies?: BattleCardUnit[];
   onClose: () => void;
 }
 
@@ -216,13 +273,15 @@ const STATUS_DISPLAY: Array<{
   },
 ];
 
-export function CardInspectModal({ card, level, unit, onClose }: CardInspectModalProps) {
+export function CardInspectModal({ card, level, unit, allies, onClose }: CardInspectModalProps) {
   const stats = statsAtLevel(card, level);
   const maxStats = statsAtLevel(card, 10);
   const faction = FACTION_META[card.faction];
   const activeStatuses = unit
     ? STATUS_DISPLAY.filter((s) => (unit.statuses[s.key] ?? 0) > 0)
     : [];
+  const activeAuras =
+    unit && unit.zone === 'battlefield' && allies ? getActiveAurasForUnit(unit, allies) : [];
   const liveHpPct =
     unit && unit.maxHp > 0
       ? Math.max(0, Math.min(100, (unit.currentHp / unit.maxHp) * 100))
@@ -344,6 +403,26 @@ export function CardInspectModal({ card, level, unit, onClose }: CardInspectModa
                   </div>
                 </div>
 
+                {activeAuras.length > 0 && (
+                  <div className="rounded-lg border border-amber-500/35 bg-amber-950/20 p-3 space-y-2">
+                    <div className="text-[11px] font-semibold text-amber-300">Active Auras</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeAuras.map((aura) => (
+                        <span
+                          key={`${aura.sourceInstanceId}-${aura.skillId}`}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-amber-500/40 bg-slate-950/70 text-[11px] text-amber-100 tabular-nums"
+                        >
+                          <span className="font-semibold">{aura.auraName}</span>
+                          <span className="text-emerald-300 font-mono">
+                            +{aura.value} {aura.stat}
+                          </span>
+                          <span className="text-slate-400">({aura.sourceName})</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {activeStatuses.length > 0 ? (
                   <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 space-y-2">
                     <div className="text-[11px] font-semibold text-slate-300">Active Statuses</div>
@@ -357,16 +436,21 @@ export function CardInspectModal({ card, level, unit, onClose }: CardInspectModa
                             ? '40 dmg/t'
                             : null;
                         return (
-                          <span
+                          <div
                             key={s.key}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-xs font-mono tabular-nums ${s.color}`}
+                            className={`rounded-md border px-2.5 py-1.5 text-xs ${s.color}`}
                           >
-                            {s.icon('w-3.5 h-3.5')}
-                            <span className="font-sans font-semibold">{s.label}</span>
-                            <span>
-                              {turns}t{detail ? ` · ${detail}` : ''}
-                            </span>
-                          </span>
+                            <div className="inline-flex items-center gap-1 font-mono tabular-nums">
+                              {s.icon('w-3.5 h-3.5')}
+                              <span className="font-sans font-semibold">{s.label}</span>
+                              <span>
+                                {turns}t{detail ? ` · ${detail}` : ''}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[10px] opacity-85">
+                              {describeStatus(s.key as StatusKey, unit.burnDamage)}
+                            </p>
+                          </div>
                         );
                       })}
                     </div>
@@ -435,6 +519,7 @@ export interface CardFaceProps {
   selected?: boolean;
   dimmed?: boolean;
   onClick?: () => void;
+  onInspectStatus?: (info: StatusInspectInfo) => void;
   className?: string;
 }
 
@@ -447,6 +532,7 @@ export function CardFace({
   selected = false,
   dimmed = false,
   onClick,
+  onInspectStatus,
   className = '',
 }: CardFaceProps) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -658,8 +744,12 @@ export function CardFace({
 
           {/* Status row overlay */}
           {unit && Object.keys(unit.statuses).length > 0 && (
-            <div className="absolute inset-x-1 bottom-1">
-              <StatusIconsRow statuses={unit.statuses} />
+            <div className="absolute inset-x-1 bottom-1 z-10">
+              <StatusIconsRow
+                statuses={unit.statuses}
+                burnDamage={unit.burnDamage}
+                onInspectStatus={onInspectStatus}
+              />
             </div>
           )}
         </div>

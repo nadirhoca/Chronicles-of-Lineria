@@ -117,6 +117,14 @@ export interface BattleLogEntry {
   message: string;
 }
 
+export interface BattleCardStats {
+  instanceId: string;
+  definitionId: string;
+  owner: 'player' | 'enemy';
+  damageDealt: number;
+  healingDone: number;
+}
+
 export interface BattleState {
   turn: number;
   activePlayer: 'player' | 'enemy';
@@ -127,4 +135,5 @@ export interface BattleState {
   };
   log: BattleLogEntry[];
   winner: 'player' | 'enemy' | null;
+  stats?: Record<string, BattleCardStats>;
 }

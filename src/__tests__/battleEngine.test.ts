@@ -19,9 +19,12 @@ import { validateDeck } from '../engine/deckValidator';
 import {
   createBattle,
   createBattleUnit,
+  getBattleSummary,
+  runBattleToEnd,
   stepTurn,
   stepTurnDetailed,
 } from '../engine/battleEngine';
+import { getActiveAurasForUnit } from '../engine/skillResolver';
 import { PACK_CONFIG } from '../store/useGameStore';
 import type { BattleState, Faction, OwnedCard, StarRating } from '../types/game';
 
@@ -119,7 +122,7 @@ describe('GAME_SPEC.md §12 — Database, Hero Progression & Deck Rules', () => 
 
   it('computes upgrade gold costs & salvage refunds accurately and enforces duplicate sacrifice rules', () => {
     expect(TIER_UPGRADE_TOTAL).toEqual({ 1: 600, 2: 1500, 3: 3500, 4: 8500, 5: 18000 });
-    expect(SALVAGE_GOLD_REFUND).toEqual({ 1: 30, 2: 80, 3: 220, 4: 600, 5: 1500 });
+    expect(SALVAGE_GOLD_REFUND).toEqual({ 1: 10, 2: 30, 3: 80, 4: 600, 5: 1500 });
 
     for (const star of [1, 2, 3, 4, 5] as StarRating[]) {
       expect(getSalvageGold(star)).toBe(SALVAGE_GOLD_REFUND[star]);
@@ -938,4 +941,146 @@ describe('Balance Patch v2 — New Mass Skills & Legendary Resolve', () => {
     }
   });
 });
+
+describe('Phase 1 — Battle Readability, Skip-to-Result & Stats', () => {
+  it('runBattleToEnd yields the exact same winner, turn, stats, and log as stepping turn-by-turn', () => {
+    const playerCfg = {
+      name: 'Commander',
+      level: 5,
+      maxHp: getHeroMaxHp(5),
+      deck: [
+        { cardId: 'k1_squire', level: 5 },
+        { cardId: 'k4_oracle', level: 0 },
+        { cardId: 'e1_goblin', level: 3 },
+      ],
+    };
+    const stage3 = CAMPAIGN_STAGES[2];
+    const enemyCfg = {
+      name: stage3.enemyName,
+      level: stage3.enemyLevel,
+      maxHp: stage3.enemyMaxHp,
+      deck: stage3.enemyDeck,
+    };
+
+    const initial = createBattle(987654, playerCfg, enemyCfg);
+    let stepped = createBattle(987654, playerCfg, enemyCfg);
+    let guard = 0;
+    while (!stepped.winner && guard < 300) {
+      stepped = stepTurn(stepped);
+      guard += 1;
+    }
+
+    const skipped = runBattleToEnd(initial, 300);
+
+    expect(skipped.winner).not.toBeNull();
+    expect(skipped.winner).toBe(stepped.winner);
+    expect(skipped.turn).toBe(stepped.turn);
+    expect(skipped.log).toEqual(stepped.log);
+    expect(skipped.stats).toEqual(stepped.stats);
+    expect(skipped).toEqual(stepped);
+  });
+
+  it('aggregates per-card damage (unit + hero), healing (unit + hero), totals, and MVP in getBattleSummary', () => {
+    const s = makeManualState();
+    s.players.player.currentHp = 1500;
+
+    // Slot 0: healer (mass_heal 160 -> unit heal + 80 hero heal) blocked by durable enemy
+    const healer = createBattleUnit('player', { cardId: 'k4_oracle', level: 0 }, 0);
+    healer.zone = 'battlefield';
+    healer.currentHp -= 100;
+    healer.statuses.paralyzed = 1; // isolate mass_heal (no attack)
+    // Slot 1: unblocked attacker hitting enemy Hero
+    const striker = createBattleUnit('player', { cardId: 'k1_page', level: 0 }, 1); // ATK 90
+    striker.zone = 'battlefield';
+
+    s.players.player.battlefield = [healer, striker];
+    const enemy0 = createBattleUnit('enemy', { cardId: 'e4_behemoth', level: 0 }, 0);
+    enemy0.zone = 'battlefield';
+    s.players.enemy.battlefield = [enemy0];
+    s.players.player.deck.push(createBattleUnit('player', { cardId: 'k1_squire', level: 0 }, 2));
+    s.players.enemy.deck.push(createBattleUnit('enemy', { cardId: 'k1_squire', level: 0 }, 2));
+
+    const afterTurn1 = stepTurn(s);
+    const summary1 = getBattleSummary(afterTurn1);
+
+    // Healer (slot 0) healed itself (+100) and Hero (+80) = 180 total healing
+    const healerStat = summary1.playerCards.find((c) => c.instanceId === healer.instanceId)!;
+    expect(healerStat.healingDone).toBe(180);
+    expect(healerStat.damageDealt).toBe(0);
+
+    // Striker (k1_page, slot 1) casts Prayer (+55 Hero HP) and strikes unblocked (90 Hero dmg)
+    const strikerStat = summary1.playerCards.find((c) => c.instanceId === striker.instanceId)!;
+    expect(strikerStat.damageDealt).toBe(90);
+    expect(strikerStat.healingDone).toBe(55);
+
+    // Sorted descending by damage + healing -> healer (180) is MVP ahead of striker (145)
+    expect(summary1.topPlayerCard?.instanceId).toBe(healer.instanceId);
+    expect(summary1.totalPlayerHealing).toBe(235);
+    expect(summary1.totalPlayerDamage).toBe(90);
+
+    // Enemy unit damage check via a second turn where enemy0 attacks healer
+    const s2 = makeManualState();
+    const attacker = createBattleUnit('enemy', { cardId: 'k1_page', level: 0 }, 0); // ATK 90
+    attacker.zone = 'battlefield';
+    const target = createBattleUnit('player', { cardId: 'e4_behemoth', level: 0 }, 0);
+    target.zone = 'battlefield';
+    s2.activePlayer = 'enemy';
+    s2.players.enemy.battlefield = [attacker];
+    s2.players.player.battlefield = [target];
+    s2.players.enemy.deck.push(createBattleUnit('enemy', { cardId: 'k1_squire', level: 0 }, 1));
+
+    const afterTurn2 = stepTurn(s2);
+    const summary2 = getBattleSummary(afterTurn2);
+    expect(summary2.topEnemyCard?.instanceId).toBe(attacker.instanceId);
+    expect(summary2.totalEnemyDamage).toBe(90);
+    expect(summary2.totalEnemyHealing).toBe(0);
+  });
+
+  it('reports active faction *_power, battle_hymn, and *_guard auras while excluding self and dead allies', () => {
+    const target = createBattleUnit('player', { cardId: 'k1_page', level: 0 }, 0); // kingdom
+    const powerSource = createBattleUnit('player', { cardId: 'k1_page', level: 10 }, 1); // kingdom_power 25 at Lv 10
+    const guardSource = createBattleUnit('player', { cardId: 'k1_squire', level: 10 }, 2); // kingdom_guard 40 at Lv 10
+    const hymnSource = createBattleUnit('player', { cardId: 'f4_sylvanqueen', level: 0 }, 3); // battle_hymn 125 at Lv 0
+    const deadGuard = createBattleUnit('player', { cardId: 'k1_squire', level: 10 }, 4);
+    deadGuard.currentHp = 0;
+
+    const allies = [target, powerSource, guardSource, hymnSource, deadGuard];
+    const targetAuras = getActiveAurasForUnit(target, allies);
+
+    expect(targetAuras).toHaveLength(3);
+    expect(
+      targetAuras.find((a) => a.skillId === 'kingdom_power' && a.sourceInstanceId === powerSource.instanceId)
+    ).toMatchObject({
+      auraName: 'Kingdom Power',
+      stat: 'ATK',
+      value: 25,
+    });
+    expect(
+      targetAuras.find((a) => a.skillId === 'kingdom_guard' && a.sourceInstanceId === guardSource.instanceId)
+    ).toMatchObject({
+      auraName: 'Kingdom Guard',
+      stat: 'MAX HP',
+      value: 40,
+    });
+    expect(
+      targetAuras.find((a) => a.skillId === 'battle_hymn' && a.sourceInstanceId === hymnSource.instanceId)
+    ).toMatchObject({
+      auraName: 'Battle Hymn',
+      stat: 'ATK',
+      value: 125,
+    });
+
+    // Dead guard must be excluded
+    expect(targetAuras.some((a) => a.sourceInstanceId === deadGuard.instanceId)).toBe(false);
+    // Self must be excluded
+    expect(targetAuras.some((a) => a.sourceInstanceId === target.instanceId)).toBe(false);
+
+    // Forest ally (hymnSource) receives NO kingdom-only auras from powerSource/guardSource, and excludes itself
+    const forestAuras = getActiveAurasForUnit(hymnSource, allies);
+    expect(forestAuras.some((a) => a.skillId === 'kingdom_power')).toBe(false);
+    expect(forestAuras.some((a) => a.skillId === 'kingdom_guard')).toBe(false);
+    expect(forestAuras.some((a) => a.sourceInstanceId === hymnSource.instanceId)).toBe(false);
+  });
+});
+
 

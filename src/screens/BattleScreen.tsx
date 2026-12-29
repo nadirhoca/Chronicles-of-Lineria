@@ -20,18 +20,25 @@ import {
   Trophy,
 } from 'lucide-react';
 import type { BattleCardUnit, BattleState, CampaignStage } from '../types/game';
-import { getCard } from '../data';
+import { getCard, cardImageUrl } from '../data';
 import { CAMPAIGN_STAGES } from '../data/campaignStages';
 import {
   createBattle,
+  getBattleSummary,
   getUpcomingReadyCards,
+  runBattleToEndDetailed,
   stepTurnDetailed,
   type BattleDeckCardConfig,
 } from '../engine/battleEngine';
 import type { BattleVisualEvent } from '../engine/skillResolver';
 import { getHeroMaxHp } from '../engine/heroProgression';
 import { useGameStore, type VictoryClaimResult } from '../store/useGameStore';
-import { CardBack, CardFace, CardInspectModal } from '../components/CardFace';
+import {
+  CardBack,
+  CardFace,
+  CardInspectModal,
+  type StatusInspectInfo,
+} from '../components/CardFace';
 import { BattleUnitTile } from '../components/BattleUnitTile';
 import { playSfx } from '../utils/sfx';
 import {
@@ -117,6 +124,8 @@ export function BattleScreen({
   const [logOpen, setLogOpen] = useState(false);
   const [copiedLog, setCopiedLog] = useState(false);
   const [inspectUnit, setInspectUnit] = useState<BattleCardUnit | null>(null);
+  const [inspectStatus, setInspectStatus] = useState<StatusInspectInfo | null>(null);
+  const [summaryTab, setSummaryTab] = useState<'player' | 'enemy'>('player');
   const [victoryClaim, setVictoryClaim] = useState<VictoryClaimResult | null>(null);
   const rewardClaimedRef = useRef(false);
 
@@ -162,6 +171,15 @@ export function BattleScreen({
       playSfx('heal', sfxEnabled);
     }
   }, [battle, deployMode, manualOrder, sfxEnabled]);
+
+  const handleSkipToResult = useCallback(() => {
+    if (battle.winner) return;
+    setAutoBattle(false);
+    const { state: finalState, events } = runBattleToEndDetailed(battle);
+    setBattle(finalState);
+    setLastEvents(events);
+    setAnimKey((k) => k + 1);
+  }, [battle]);
 
   // Claim rewards once when winner is declared
   useEffect(() => {
@@ -239,6 +257,10 @@ export function BattleScreen({
   );
 
   const nextStageExists = CAMPAIGN_STAGES.some((s) => s.stage === stage.stage + 1);
+  const battleSummary = useMemo(
+    () => (battle.winner ? getBattleSummary(battle) : null),
+    [battle]
+  );
 
   return (
     <div className="space-y-4">
@@ -312,6 +334,16 @@ export function BattleScreen({
           >
             {autoBattle ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {autoBattle ? 'Pause Auto' : 'Auto-Battle'}
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(battle.winner)}
+            onClick={handleSkipToResult}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:border-amber-500/60 hover:text-amber-200 disabled:opacity-40 text-xs font-semibold text-slate-200 transition-colors whitespace-nowrap"
+          >
+            <FastForward className="w-3.5 h-3.5" />
+            Skip to Result
           </button>
 
           <button
@@ -431,6 +463,7 @@ export function BattleScreen({
                       events={lastEvents}
                       animKey={animKey}
                       onInspect={setInspectUnit}
+                      onInspectStatus={setInspectStatus}
                     />
                   ) : (
                     <span className="text-[11px] font-mono text-slate-700 tabular-nums">
@@ -487,6 +520,7 @@ export function BattleScreen({
                       events={lastEvents}
                       animKey={animKey}
                       onInspect={setInspectUnit}
+                      onInspectStatus={setInspectStatus}
                     />
                   ) : (
                     <span className="text-[11px] font-mono text-slate-700 tabular-nums">
@@ -655,12 +689,47 @@ export function BattleScreen({
         )}
       </section>
 
+      {/* Status Explanation Popover */}
+      {inspectStatus && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setInspectStatus(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${inspectStatus.label} status details`}
+        >
+          <div
+            className="w-full max-w-xs rounded-xl border border-slate-700 bg-[#101624] p-4 shadow-2xl space-y-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-xs font-semibold ${inspectStatus.color}`}
+              >
+                {inspectStatus.label} · {inspectStatus.turns}t left
+              </span>
+              <button
+                type="button"
+                onClick={() => setInspectStatus(null)}
+                className="text-xs text-slate-400 hover:text-white px-2 py-1"
+              >
+                Close
+              </button>
+            </div>
+            <p className="text-xs text-slate-200 leading-relaxed">{inspectStatus.description}</p>
+          </div>
+        </div>
+      )}
+
       {/* Inspect Unit Modal */}
       {inspectUnit && (
         <CardInspectModal
           card={getCard(inspectUnit.definitionId)}
           level={inspectUnit.level}
           unit={inspectUnit}
+          allies={
+            inspectUnit.owner === 'player' ? playerState.battlefield : enemyState.battlefield
+          }
           onClose={() => setInspectUnit(null)}
         />
       )}
@@ -673,7 +742,7 @@ export function BattleScreen({
           aria-modal="true"
           aria-label="Battle Result"
         >
-          <div className="w-full max-w-md rounded-xl border border-slate-700 bg-[#101624] p-6 shadow-2xl text-center space-y-5">
+          <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-xl border border-slate-700 bg-[#101624] p-5 sm:p-6 shadow-2xl text-center space-y-4">
             <div className="mx-auto w-14 h-14 rounded-xl border border-amber-500/40 bg-slate-950 flex items-center justify-center">
               {battle.winner === 'player' ? (
                 <Trophy className="w-7 h-7 text-amber-400" />
@@ -724,6 +793,131 @@ export function BattleScreen({
                 Upgrade your cards at the Card Forge, summon stronger allies, or adjust your War Deck
                 before challenging {stage.enemyName} again.
               </p>
+            )}
+
+            {/* Post-Battle Summary */}
+            {battleSummary && (
+              <div className="rounded-lg border border-slate-800 bg-slate-950/80 p-3.5 text-left space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-200">Battle Summary</span>
+                  <div className="inline-flex rounded-md border border-slate-800 overflow-hidden text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setSummaryTab('player')}
+                      className={`px-2.5 py-1 font-medium transition-colors ${
+                        summaryTab === 'player'
+                          ? 'bg-emerald-600/30 text-emerald-200'
+                          : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Your Cards
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSummaryTab('enemy')}
+                      className={`px-2.5 py-1 font-medium transition-colors ${
+                        summaryTab === 'enemy'
+                          ? 'bg-rose-600/30 text-rose-200'
+                          : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Enemy Cards
+                    </button>
+                  </div>
+                </div>
+
+                {(() => {
+                  const rows =
+                    summaryTab === 'player' ? battleSummary.playerCards : battleSummary.enemyCards;
+                  const top =
+                    summaryTab === 'player'
+                      ? battleSummary.topPlayerCard
+                      : battleSummary.topEnemyCard;
+                  const totalDmg =
+                    summaryTab === 'player'
+                      ? battleSummary.totalPlayerDamage
+                      : battleSummary.totalEnemyDamage;
+                  const totalHeal =
+                    summaryTab === 'player'
+                      ? battleSummary.totalPlayerHealing
+                      : battleSummary.totalEnemyHealing;
+
+                  if (rows.length === 0) {
+                    return (
+                      <div className="text-xs text-slate-500 italic py-2 text-center">
+                        No direct card damage or healing recorded.
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <>
+                      {top && (
+                        <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/40 bg-amber-950/20 p-2">
+                          <img
+                            src={cardImageUrl(top.definitionId)}
+                            alt={getCard(top.definitionId).name}
+                            className="pixelated w-8 h-11 object-cover rounded-sm shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                              Top Card (MVP)
+                            </div>
+                            <div className="text-xs font-semibold text-slate-100 truncate">
+                              {getCard(top.definitionId).name}
+                            </div>
+                          </div>
+                          <div className="text-right font-mono text-[11px] tabular-nums shrink-0">
+                            <div className="text-rose-300">{top.damageDealt.toLocaleString()} DMG</div>
+                            {top.healingDone > 0 && (
+                              <div className="text-emerald-300">
+                                {top.healingDone.toLocaleString()} HEAL
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                        {rows.map((row) => {
+                          const def = getCard(row.definitionId);
+                          return (
+                            <div
+                              key={row.instanceId}
+                              className="flex items-center justify-between gap-2 text-xs tabular-nums"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <img
+                                  src={cardImageUrl(row.definitionId)}
+                                  alt={def.name}
+                                  className="pixelated w-6 h-8 object-cover rounded-sm shrink-0"
+                                />
+                                <span className="text-slate-200 truncate">{def.name}</span>
+                              </div>
+                              <div className="flex items-center gap-2.5 font-mono text-[11px] shrink-0">
+                                <span className="text-rose-300">
+                                  {row.damageDealt.toLocaleString()} DMG
+                                </span>
+                                <span className="text-emerald-300">
+                                  {row.healingDone.toLocaleString()} HEAL
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] font-mono text-slate-400 tabular-nums">
+                        <span>Total</span>
+                        <span className="flex items-center gap-2.5">
+                          <span className="text-rose-300">{totalDmg.toLocaleString()} DMG</span>
+                          <span className="text-emerald-300">{totalHeal.toLocaleString()} HEAL</span>
+                        </span>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
             )}
 
             <div className="flex flex-col sm:flex-row gap-2.5 pt-1">

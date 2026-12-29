@@ -1,6 +1,6 @@
 import type { BattleCardUnit } from '../types/game';
 import type { BattleVisualEvent } from '../engine/skillResolver';
-import { CardFace } from './CardFace';
+import { CardFace, type StatusInspectInfo } from './CardFace';
 
 interface BattleUnitTileProps {
   unit: BattleCardUnit;
@@ -9,6 +9,7 @@ interface BattleUnitTileProps {
   events: BattleVisualEvent[];
   animKey: number;
   onInspect: (unit: BattleCardUnit) => void;
+  onInspectStatus?: (info: StatusInspectInfo) => void;
 }
 
 function eventColorClass(ev: BattleVisualEvent): string {
@@ -43,6 +44,7 @@ export function BattleUnitTile({
   events,
   animKey,
   onInspect,
+  onInspectStatus,
 }: BattleUnitTileProps) {
   const didAttack = events.some(
     (e) =>
@@ -91,6 +93,7 @@ export function BattleUnitTile({
         variant="tile"
         unit={unit}
         onClick={() => onInspect(unit)}
+        onInspectStatus={onInspectStatus}
       />
 
       {/* Floating combat callouts */}

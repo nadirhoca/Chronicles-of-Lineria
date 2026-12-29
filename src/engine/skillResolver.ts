@@ -98,6 +98,112 @@ export function recalcAtk(unit: BattleCardUnit): void {
   unit.currentAtk = Math.max(0, unit.baseAtk + unit.atkModifier);
 }
 
+export interface ActiveAuraInfo {
+  skillId: string;
+  auraName: string;
+  sourceInstanceId: string;
+  sourceName: string;
+  stat: 'ATK' | 'MAX HP';
+  value: number;
+}
+
+/**
+ * Pure helper returning all active faction *_power, cross-faction battle_hymn,
+ * and faction *_guard auras currently affecting `unit` from its living allies.
+ */
+export function getActiveAurasForUnit(
+  unit: BattleCardUnit,
+  allies: BattleCardUnit[]
+): ActiveAuraInfo[] {
+  const faction = getUnitCard(unit).faction;
+  const powerSkillId = powerSkillForFaction(faction);
+  const guardSkillId = guardSkillForFaction(faction);
+  const factionLabel = faction.charAt(0).toUpperCase() + faction.slice(1);
+  const result: ActiveAuraInfo[] = [];
+
+  for (const ally of allies) {
+    if (ally.instanceId === unit.instanceId || ally.currentHp <= 0) continue;
+    const allyName = getUnitCard(ally).name;
+
+    const powerVal = getSkillValue(ally, powerSkillId);
+    if (powerVal > 0) {
+      result.push({
+        skillId: powerSkillId,
+        auraName: `${factionLabel} Power`,
+        sourceInstanceId: ally.instanceId,
+        sourceName: allyName,
+        stat: 'ATK',
+        value: powerVal,
+      });
+    }
+
+    const hymnVal = getSkillValue(ally, 'battle_hymn');
+    if (hymnVal > 0) {
+      result.push({
+        skillId: 'battle_hymn',
+        auraName: 'Battle Hymn',
+        sourceInstanceId: ally.instanceId,
+        sourceName: allyName,
+        stat: 'ATK',
+        value: hymnVal,
+      });
+    }
+
+    const guardVal = getSkillValue(ally, guardSkillId);
+    if (guardVal > 0) {
+      result.push({
+        skillId: guardSkillId,
+        auraName: `${factionLabel} Guard`,
+        sourceInstanceId: ally.instanceId,
+        sourceName: allyName,
+        stat: 'MAX HP',
+        value: guardVal,
+      });
+    }
+  }
+
+  return result;
+}
+
+function recordCardStat(
+  state: BattleState,
+  sourceUnit: BattleCardUnit | undefined,
+  damageDelta: number,
+  healDelta: number
+): void {
+  if (!sourceUnit) return;
+  if (damageDelta <= 0 && healDelta <= 0) return;
+  if (!state.stats) state.stats = {};
+  const existing = state.stats[sourceUnit.instanceId];
+  if (existing) {
+    existing.damageDealt += damageDelta;
+    existing.healingDone += healDelta;
+  } else {
+    state.stats[sourceUnit.instanceId] = {
+      instanceId: sourceUnit.instanceId,
+      definitionId: sourceUnit.definitionId,
+      owner: sourceUnit.owner,
+      damageDealt: damageDelta,
+      healingDone: healDelta,
+    };
+  }
+}
+
+function findUnitByInstanceId(
+  state: BattleState,
+  instanceId?: string
+): BattleCardUnit | undefined {
+  if (!instanceId) return undefined;
+  for (const side of ['player', 'enemy'] as const) {
+    const ps = state.players[side];
+    for (const zone of [ps.battlefield, ps.hand, ps.cemetery, ps.exile, ps.deck]) {
+      const found = zone.find((u) => u.instanceId === instanceId);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Applies faction *_power and cross-faction battle_hymn ATK aura bonuses when `enteringUnit` enters `side.battlefield`.
  */
@@ -256,13 +362,15 @@ export function healUnit(
   target: BattleCardUnit,
   amount: number,
   actorSide: BattleSide,
-  sourceLabel?: string
+  sourceLabel?: string,
+  sourceUnit?: BattleCardUnit
 ): number {
   if (target.currentHp <= 0 || amount <= 0) return 0;
   const before = target.currentHp;
   target.currentHp = Math.min(target.maxHp, target.currentHp + amount);
   const healed = target.currentHp - before;
   if (healed > 0) {
+    recordCardStat(ctx.state, sourceUnit, 0, healed);
     const name = getUnitCard(target).name;
     pushLog(
       ctx,
@@ -274,6 +382,7 @@ export function healUnit(
     ctx.events.push({
       type: 'heal',
       actorSide,
+      sourceInstanceId: sourceUnit?.instanceId,
       targetInstanceId: target.instanceId,
       label: `+${healed}`,
       amount: healed,
@@ -296,6 +405,9 @@ export function damageHero(
   const before = hero.currentHp;
   hero.currentHp = Math.max(0, hero.currentHp - amount);
   const actual = before - hero.currentHp;
+  if (actual > 0 && sourceInstanceId) {
+    recordCardStat(ctx.state, findUnitByInstanceId(ctx.state, sourceInstanceId), actual, 0);
+  }
 
   pushLog(
     ctx,
@@ -399,6 +511,9 @@ export function applyDamageToUnit(
   const beforeHp = defender.currentHp;
   defender.currentHp = Math.max(0, defender.currentHp - remaining);
   const hpDamage = beforeHp - defender.currentHp;
+  if (hpDamage > 0 && options.caster) {
+    recordCardStat(ctx.state, options.caster, hpDamage, 0);
+  }
 
   const labelText =
     hpDamage > 0
@@ -624,7 +739,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
 
     switch (slot.skillId) {
       case 'regeneration': {
-        healUnit(ctx, unit, slot.value, side, `${unitName} (Regeneration)`);
+        healUnit(ctx, unit, slot.value, side, `${unitName} (Regeneration)`, unit);
         break;
       }
 
@@ -641,7 +756,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
             }
           }
           if (maxMissing > 0) {
-            healUnit(ctx, target, slot.value, side, `${unitName} (Healing)`);
+            healUnit(ctx, target, slot.value, side, `${unitName} (Healing)`, unit);
           }
         }
         break;
@@ -652,6 +767,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
         myState.currentHp = Math.min(myState.maxHp, myState.currentHp + slot.value);
         const healed = myState.currentHp - before;
         if (healed > 0) {
+          recordCardStat(ctx.state, unit, 0, healed);
           pushLog(
             ctx,
             side,
@@ -672,13 +788,14 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
       case 'mass_heal': {
         const livingAllies = myState.battlefield.filter((u) => u.currentHp > 0);
         for (const ally of livingAllies) {
-          healUnit(ctx, ally, slot.value, side, `${unitName} (Mass Heal)`);
+          healUnit(ctx, ally, slot.value, side, `${unitName} (Mass Heal)`, unit);
         }
         const heroHealAmt = Math.round(slot.value / 2);
         const before = myState.currentHp;
         myState.currentHp = Math.min(myState.maxHp, myState.currentHp + heroHealAmt);
         const healed = myState.currentHp - before;
         if (healed > 0) {
+          recordCardStat(ctx.state, unit, 0, healed);
           pushLog(
             ctx,
             side,
@@ -712,7 +829,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
               label: 'CLEANSE',
             });
           }
-          healUnit(ctx, ally, slot.value, side, `${unitName} (Purify)`);
+          healUnit(ctx, ally, slot.value, side, `${unitName} (Purify)`, unit);
         }
         if (cleansedCount > 0) {
           pushLog(
@@ -957,7 +1074,7 @@ export function resolveNormalAttack(ctx: BattleContext, attacker: BattleCardUnit
     const bloodsuckerPct = getSkillValue(attacker, 'bloodsucker');
     if (bloodsuckerPct > 0 && dmgDealt > 0) {
       const healAmt = Math.round((dmgDealt * bloodsuckerPct) / 100);
-      healUnit(ctx, attacker, healAmt, side, `${attackerName} (Bloodsucker)`);
+      healUnit(ctx, attacker, healAmt, side, `${attackerName} (Bloodsucker)`, attacker);
     }
     return;
   }
@@ -1003,7 +1120,7 @@ export function resolveNormalAttack(ctx: BattleContext, attacker: BattleCardUnit
   const bloodsuckerPct = getSkillValue(attacker, 'bloodsucker');
   if (bloodsuckerPct > 0 && totalHpDmg > 0) {
     const healAmt = Math.round((totalHpDmg * bloodsuckerPct) / 100);
-    healUnit(ctx, attacker, healAmt, side, `${attackerName} (Bloodsucker)`);
+    healUnit(ctx, attacker, healAmt, side, `${attackerName} (Bloodsucker)`, attacker);
   }
 
   const puncturePct = getSkillValue(attacker, 'puncture');

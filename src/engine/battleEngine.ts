@@ -1,4 +1,5 @@
 import type {
+  BattleCardStats,
   BattleCardUnit,
   BattlePlayerState,
   BattleState,
@@ -96,6 +97,12 @@ function clonePlayerState(ps: BattlePlayerState): BattlePlayerState {
 }
 
 export function cloneBattleState(state: BattleState): BattleState {
+  const clonedStats: Record<string, BattleCardStats> = {};
+  if (state.stats) {
+    for (const [k, v] of Object.entries(state.stats)) {
+      clonedStats[k] = { ...v };
+    }
+  }
   return {
     ...state,
     players: {
@@ -103,6 +110,7 @@ export function cloneBattleState(state: BattleState): BattleState {
       enemy: clonePlayerState(state.players.enemy),
     },
     log: state.log.map((entry) => ({ ...entry })),
+    stats: clonedStats,
   };
 }
 
@@ -190,6 +198,7 @@ export function createBattle(
       },
     ],
     winner: null,
+    stats: {},
   };
 }
 
@@ -450,4 +459,70 @@ export function stepTurn(
   deploymentOrder?: string[]
 ): BattleState {
   return stepTurnDetailed(state, deploymentOrder).state;
+}
+
+/**
+ * Runs the pure battle engine deterministically until a winner is decided
+ * (or `maxTurns` steps elapse as a safety guard). Produces the exact same
+ * winner, state, and combat log as stepping through manually with the same seed.
+ */
+export function runBattleToEndDetailed(
+  inputState: BattleState,
+  maxTurns = 300
+): StepTurnDetailedResult {
+  let state = cloneBattleState(inputState);
+  let lastEvents: BattleVisualEvent[] = [];
+  let steps = 0;
+
+  while (state.winner === null && steps < maxTurns) {
+    const res = stepTurnDetailed(state);
+    state = res.state;
+    lastEvents = res.events;
+    steps += 1;
+  }
+
+  return { state, events: lastEvents };
+}
+
+export function runBattleToEnd(inputState: BattleState, maxTurns = 300): BattleState {
+  return runBattleToEndDetailed(inputState, maxTurns).state;
+}
+
+export interface BattleSummary {
+  playerCards: BattleCardStats[];
+  enemyCards: BattleCardStats[];
+  topPlayerCard: BattleCardStats | null;
+  topEnemyCard: BattleCardStats | null;
+  totalPlayerDamage: number;
+  totalPlayerHealing: number;
+  totalEnemyDamage: number;
+  totalEnemyHealing: number;
+}
+
+/**
+ * Aggregates per-card damage dealt and healing done for post-battle summary UI.
+ */
+export function getBattleSummary(state: BattleState): BattleSummary {
+  const allStats = Object.values(state.stats ?? {});
+  const byImpactDesc = (a: BattleCardStats, b: BattleCardStats) =>
+    b.damageDealt + b.healingDone - (a.damageDealt + a.healingDone) ||
+    b.damageDealt - a.damageDealt;
+
+  const playerCards = allStats
+    .filter((s) => s.owner === 'player' && (s.damageDealt > 0 || s.healingDone > 0))
+    .sort(byImpactDesc);
+  const enemyCards = allStats
+    .filter((s) => s.owner === 'enemy' && (s.damageDealt > 0 || s.healingDone > 0))
+    .sort(byImpactDesc);
+
+  return {
+    playerCards,
+    enemyCards,
+    topPlayerCard: playerCards[0] ?? null,
+    topEnemyCard: enemyCards[0] ?? null,
+    totalPlayerDamage: playerCards.reduce((sum, s) => sum + s.damageDealt, 0),
+    totalPlayerHealing: playerCards.reduce((sum, s) => sum + s.healingDone, 0),
+    totalEnemyDamage: enemyCards.reduce((sum, s) => sum + s.damageDealt, 0),
+    totalEnemyHealing: enemyCards.reduce((sum, s) => sum + s.healingDone, 0),
+  };
 }

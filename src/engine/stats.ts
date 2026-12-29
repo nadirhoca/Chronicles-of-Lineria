@@ -18,9 +18,9 @@ export const TIER_UPGRADE_TOTAL: Record<StarRating, number> = {
  * Gold refunded when salvaging an unwanted card by Star Tier (Balance Patch v2).
  */
 export const SALVAGE_GOLD_REFUND: Record<StarRating, number> = {
-  1: 30,
-  2: 80,
-  3: 220,
+  1: 10,
+  2: 30,
+  3: 80,
   4: 600,
   5: 1500,
 };

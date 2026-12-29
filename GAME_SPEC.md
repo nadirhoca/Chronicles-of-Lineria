@@ -462,6 +462,14 @@ export interface BattleLogEntry {
   message: string;
 }
 
+export interface BattleCardStats {
+  instanceId: string;
+  definitionId: string;
+  owner: 'player' | 'enemy';
+  damageDealt: number;
+  healingDone: number;
+}
+
 export interface BattleState {
   turn: number;
   activePlayer: 'player' | 'enemy';
@@ -472,6 +480,7 @@ export interface BattleState {
   };
   log: BattleLogEntry[];
   winner: 'player' | 'enemy' | null;
+  stats?: Record<string, BattleCardStats>; // per-card damage & healing for post-battle summary
 }
 ```
 
@@ -480,26 +489,24 @@ export interface BattleState {
 ## 11. Project Directory Structure
 
 ```text
-d:\loa_game\
 ├── GAME_SPEC.md                # This specification
-├── CARD_DATABASE.md            # Human-readable 100-card DB with thumbnails
-├── card_gallery.html           # Interactive self-contained card gallery
-├── docs/
-│   └── original_spec.md        # Archived original draft
-├── data/
-│   ├── skills.json             # 36 skill definitions
-│   ├── cards.json              # Source of truth: 100 cards
-│   └── cards.csv               # Flat CSV database export
-├── assets/
-│   ├── portraits/              # Raw 1:1 pixel art portraits ({cardId}.png)
-│   └── cards/                  # Composed 480×672 pixel card faces + _back.png
-├── tools/
-│   ├── fonts/                  # PressStart2P-Regular.ttf + OFL.txt
-│   ├── validate_cards.py       # Schema, balance, and image validator
-│   ├── build_card_faces.py     # Pillow pixel card face renderer
-│   └── build_database_docs.py  # Generates cards.csv, CARD_DATABASE.md, gallery
-└── src/                        # (Future React 18.3 + Vite 5 game client)
+├── FEATURE_ROADMAP.md          # Phased roadmap (Phase 1 complete)
+├── public/assets/cards/        # 100 WebP card faces (q85) + _back.webp (resolved via BASE_URL)
+├── src/
+│   ├── data/                   # cards.json, skills.json, campaignStages.ts, index.ts
+│   ├── engine/                 # Pure TS: battleEngine.ts, skillResolver.ts, stats.ts, rng.ts, ...
+│   ├── store/                  # Zustand persisted state (useGameStore.ts) with version & migrate
+│   ├── components/             # CardFace.tsx, BattleUnitTile.tsx, ...
+│   ├── screens/                # CampaignScreen.tsx, BattleScreen.tsx, ...
+│   └── __tests__/              # Vitest automated rule & determinism tests
 ```
+
+### Phase 1 — Battle Readability Features
+- **Live Unit Inspector:** Tapping any unit in battle shows live `HP / maxHP`, `ATK` (with aura/buff delta), `Shield`, `CD`, resurrected flag, active **status durations & rule descriptions** (including burn dmg/turn: `50` Fireball / `60` Meteor Storm), and **active auras** (`*_power`, `battle_hymn`, `*_guard`) via pure helper `getActiveAurasForUnit(unit, allies)`.
+- **Battlefield Status Tooltips:** Status icons on battlefield tiles are tap-to-read buttons opening a concise mobile-friendly rule explanation.
+- **Pre-Battle Matchup Preview:** Campaign stages open a side-by-side preview of the player's War Deck vs. the enemy War Deck (responsive single-column stack at `375px` width), showing Hero Lv/HP/Cost/Slots and tap-to-inspect cards before fighting.
+- **Skip to Result:** `runBattleToEnd(state)` / `runBattleToEndDetailed(state)` execute the exact same pure turn loop until a winner is decided, guaranteeing identical `winner`, `turn`, `stats`, and `log` as manual stepping with the same seed.
+- **Post-Battle Summary:** `getBattleSummary(state)` aggregates per-card damage dealt (unit + hero) and healing done (unit + hero), highlights the **Top Card (MVP)**, and displays totals in the Victory/Defeat modal.
 
 ---
 
@@ -508,7 +515,8 @@ d:\loa_game\
 Before completing the database or game build, verify all of the following:
 1. **Roster Completeness:** Exactly **100 cards** total, **25 per faction**, **5 per (faction, star)** pair, with unique `id` and unique `name`.
 2. **Fixed Cost & Stat Bounds:** Every card's `cost`, `waitTime`, `Lv 0` HP/ATK, and `Lv 10` HP/ATK fall strictly inside its star tier matrix, and `cost` never changes on upgrade. `e4_behemoth` Lv 10 HP equals exactly `2,150`.
-3. **Skill Integrity:** Every card has unlock levels exactly `[0, 5, 10]`, all 3 skills are distinct, every `skillId` exists in `data/skills.json`, all values are `> 0`, and `immunity` appears only as a Lv 10 skill on `4★`/`5★` cards.
-4. **Hero Cost Cap (Lv 0–10):** `getMaxDeckCost(level)` returns `10` for every integer `level` from `0` through `10`, and `validateDeck` rejects any deck exceeding `maxDeckCost` or `maxDeckSlots`.
-5. **Card Face Rendering:** All 100 card faces plus `_back.png` exist in `assets/cards/`, measure `480×672`, render crisp pixel text with zero overflow, and differentiate rarity frames across `1★–5★`.
-6. **Combat Engine Rules (when React client is built):** Deterministic `mulberry32` replay, every-turn CD tick, lane compaction, damage types (`physical`/`magic`/`pure`), status expiry, once-per-battle Resurrection, fatigue/empty-board loss, and Hero `0` HP defeat.
+3. **Skill Integrity:** Every card has unlock levels exactly `[0, 5, 10]`, all 3 skills are distinct, every `skillId` exists in `src/data/skills.json`, all values are `> 0`, and `immunity` appears only as a Lv 10 skill on `4★`/`5★` cards.
+4. **Hero Cost Cap (Lv 0–10):** `getMaxDeckCost(level)` follows the smoothed curve, and `validateDeck` rejects any deck exceeding `maxDeckCost` or `maxDeckSlots`.
+5. **Card Face Rendering:** All 100 card faces plus `_back.webp` exist in `public/assets/cards/` as WebP assets loaded via `import.meta.env.BASE_URL` (with `base: './'` in `vite.config.ts`).
+6. **Combat Engine Rules:** Deterministic `mulberry32` replay, every-turn CD tick, lane compaction, damage types (`physical`/`magic`/`pure`), status expiry (including per-source burn damage), banish-blocks-resurrection, once-per-battle Resurrection, fatigue/empty-board loss, Hero `0` HP defeat, salvage EV ≤ 50% of pack price, and `runBattleToEnd` parity with turn-by-turn stepping.
+

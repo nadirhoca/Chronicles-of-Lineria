@@ -25,7 +25,7 @@ export const PACK_CONFIG: Record<
 > = {
   standard: {
     name: 'Standard Pack',
-    cost: 150,
+    cost: 50,
     description:
       'Summon 1 warrior from the realms. High chance for 1★–2★ recruits with a 10% Rare pull.',
     rates: [
