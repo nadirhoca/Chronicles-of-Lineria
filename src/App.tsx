@@ -10,6 +10,10 @@ import { CollectionScreen } from './screens/CollectionScreen';
 import { BattleScreen } from './screens/BattleScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { MatchupPreviewModal } from './components/MatchupPreviewModal';
+import { ThiefEncounterModal } from './components/ThiefEncounterModal';
+import type { ThiefEncounter } from './engine/thiefHunt';
+import type { CampaignStage } from './types/game';
+import { useGameStore } from './store/useGameStore';
 
 const NAV_ITEMS: Array<{ id: Exclude<ScreenId, 'battle' | 'collection'>; label: string }> = [
   { id: 'hub', label: 'Hub' },
@@ -21,8 +25,11 @@ const NAV_ITEMS: Array<{ id: Exclude<ScreenId, 'battle' | 'collection'>; label: 
 
 export default function App() {
   const [screen, setScreen] = useState<ScreenId>('hub');
+  const startThiefChase = useGameStore((s) => s.startThiefChase);
   const [activeStageNumber, setActiveStageNumber] = useState<number>(1);
   const [previewStageNumber, setPreviewStageNumber] = useState<number | null>(null);
+  const [pendingThief, setPendingThief] = useState<ThiefEncounter | null>(null);
+  const [activeThief, setActiveThief] = useState<ThiefEncounter | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -30,9 +37,24 @@ export default function App() {
   const previewStage =
     previewStageNumber !== null ? getCampaignStage(previewStageNumber) ?? null : null;
 
+  const thiefAsStage: CampaignStage | null = activeThief
+    ? {
+        stage: 0,
+        name: activeThief.enemyName,
+        enemyName: activeThief.enemyName,
+        enemyLevel: activeThief.enemyLevel,
+        enemyMaxHp: activeThief.enemyMaxHp,
+        enemyDeck: activeThief.enemyDeck.map(({ cardId, level }) => ({ cardId, level })),
+        rewardGold: 0,
+        rewardXp: 0,
+      }
+    : null;
+
   const handleNavigate = (target: ScreenId) => {
     setScreen(target);
     setPreviewStageNumber(null);
+    setActiveThief(null);
+    setPendingThief(null);
     setMobileMenuOpen(false);
   };
 
@@ -43,9 +65,25 @@ export default function App() {
 
   const handleStartStage = (stageNumber: number) => {
     setPreviewStageNumber(null);
+    setActiveThief(null);
+    setPendingThief(null);
     setActiveStageNumber(stageNumber);
     setScreen('battle');
     setMobileMenuOpen(false);
+  };
+
+  const handleCatchThief = () => {
+    if (!pendingThief) return;
+    const takenGold = startThiefChase();
+    setActiveThief({ ...pendingThief, stakeGold: takenGold });
+    setPendingThief(null);
+    setPreviewStageNumber(null);
+    setScreen('battle');
+    setMobileMenuOpen(false);
+  };
+
+  const handleLetThiefGo = () => {
+    setPendingThief(null);
   };
 
   return (
@@ -164,8 +202,10 @@ export default function App() {
         {screen === 'collection' && <CollectionScreen />}
         {screen === 'battle' && (
           <BattleScreen
-            key={activeStage.stage}
-            stage={activeStage}
+            key={activeThief ? `thief-${activeThief.id}` : `stage-${activeStage.stage}`}
+            stage={thiefAsStage ?? activeStage}
+            thiefEncounter={activeThief}
+            onThiefEncounter={(encounter) => setPendingThief(encounter)}
             onExitToCampaign={() => handleNavigate('campaign')}
             onExitToDeck={() => handleNavigate('deck')}
             onNextStage={handlePreviewStage}
@@ -179,6 +219,14 @@ export default function App() {
           onClose={() => setPreviewStageNumber(null)}
           onFight={handleStartStage}
           onEditDeck={() => handleNavigate('deck')}
+        />
+      )}
+
+      {pendingThief && (
+        <ThiefEncounterModal
+          encounter={pendingThief}
+          onCatch={handleCatchThief}
+          onLetGo={handleLetThiefGo}
         />
       )}
 

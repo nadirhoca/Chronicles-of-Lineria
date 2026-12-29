@@ -20,8 +20,9 @@ import {
   Trophy,
 } from 'lucide-react';
 import type { BattleCardUnit, BattleState, CampaignStage } from '../types/game';
-import { getCard, cardImageUrl } from '../data';
+import { THIEF_IMAGE_URL, getCard, cardImageUrl } from '../data';
 import { CAMPAIGN_STAGES } from '../data/campaignStages';
+import type { ThiefEncounter } from '../engine/thiefHunt';
 import {
   createBattle,
   getBattleSummary,
@@ -32,7 +33,11 @@ import {
 } from '../engine/battleEngine';
 import type { BattleVisualEvent } from '../engine/skillResolver';
 import { getHeroMaxHp } from '../engine/heroProgression';
-import { useGameStore, type VictoryClaimResult } from '../store/useGameStore';
+import {
+  useGameStore,
+  type ThiefVictoryClaimResult,
+  type VictoryClaimResult,
+} from '../store/useGameStore';
 import {
   CardBack,
   CardFace,
@@ -49,6 +54,8 @@ import {
 
 interface BattleScreenProps {
   stage: CampaignStage;
+  thiefEncounter?: ThiefEncounter | null;
+  onThiefEncounter?: (encounter: ThiefEncounter) => void;
   onExitToCampaign: () => void;
   onExitToDeck: () => void;
   onNextStage: (nextStageNumber: number) => void;
@@ -58,7 +65,8 @@ const SLOTS = [0, 1, 2, 3, 4];
 
 function buildBattleForStage(
   stage: CampaignStage,
-  seed: number
+  seed: number,
+  thiefEncounter?: ThiefEncounter | null
 ): { state: BattleState; playerDeck: BattleDeckCardConfig[] } {
   const hero = useGameStore.getState().hero;
   const playerDeck: BattleDeckCardConfig[] = hero.deckInstanceIds
@@ -78,12 +86,19 @@ function buildBattleForStage(
       maxHp: getHeroMaxHp(hero.level),
       deck: playerDeck,
     },
-    {
-      name: stage.enemyName,
-      level: stage.enemyLevel,
-      maxHp: stage.enemyMaxHp,
-      deck: stage.enemyDeck,
-    }
+    thiefEncounter
+      ? {
+          name: thiefEncounter.enemyName,
+          level: thiefEncounter.enemyLevel,
+          maxHp: thiefEncounter.enemyMaxHp,
+          deck: thiefEncounter.enemyDeck,
+        }
+      : {
+          name: stage.enemyName,
+          level: stage.enemyLevel,
+          maxHp: stage.enemyMaxHp,
+          deck: stage.enemyDeck,
+        }
   );
 
   return { state, playerDeck };
@@ -91,12 +106,16 @@ function buildBattleForStage(
 
 export function BattleScreen({
   stage,
+  thiefEncounter = null,
+  onThiefEncounter,
   onExitToCampaign,
   onExitToDeck,
   onNextStage,
 }: BattleScreenProps) {
+  const isThief = Boolean(thiefEncounter);
   const sfxEnabled = useGameStore((s) => s.sfxEnabled);
   const claimBattleVictory = useGameStore((s) => s.claimBattleVictory);
+  const claimThiefVictory = useGameStore((s) => s.claimThiefVictory);
   const saveBattleLog = useGameStore((s) => s.saveBattleLog);
 
   const initialMatchRef = useRef<{
@@ -105,8 +124,8 @@ export function BattleScreen({
     state: BattleState;
   } | null>(null);
   if (initialMatchRef.current === null) {
-    const seed = Date.now() & 0x7fffffff;
-    const built = buildBattleForStage(stage, seed);
+    const seed = thiefEncounter ? thiefEncounter.seed : Date.now() & 0x7fffffff;
+    const built = buildBattleForStage(stage, seed, thiefEncounter);
     initialMatchRef.current = { seed, playerDeck: built.playerDeck, state: built.state };
   }
 
@@ -127,6 +146,8 @@ export function BattleScreen({
   const [inspectStatus, setInspectStatus] = useState<StatusInspectInfo | null>(null);
   const [summaryTab, setSummaryTab] = useState<'player' | 'enemy'>('player');
   const [victoryClaim, setVictoryClaim] = useState<VictoryClaimResult | null>(null);
+  const [thiefClaim, setThiefClaim] = useState<ThiefVictoryClaimResult | null>(null);
+  const [confirmRetreatOpen, setConfirmRetreatOpen] = useState(false);
   const rewardClaimedRef = useRef(false);
 
   // Persist current battle log snapshot to localStorage so it can always be exported
@@ -192,14 +213,37 @@ export function BattleScreen({
 
     if (battle.winner === 'player' && !rewardClaimedRef.current) {
       rewardClaimedRef.current = true;
-      const result = claimBattleVictory(stage.stage, stage.rewardGold, stage.rewardXp);
-      setVictoryClaim(result);
+      if (thiefEncounter) {
+        const result = claimThiefVictory(
+          thiefEncounter.tier,
+          thiefEncounter.stakeGold,
+          (matchSeed ^ 0x5f3759df) & 0x7fffffff
+        );
+        setThiefClaim(result);
+      } else {
+        const result = claimBattleVictory(stage.stage, stage.rewardGold, stage.rewardXp);
+        setVictoryClaim(result);
+        if (result.thiefEncounter && onThiefEncounter) {
+          onThiefEncounter(result.thiefEncounter);
+        }
+      }
       playSfx('victory', sfxEnabled);
     } else if (battle.winner === 'enemy' && !rewardClaimedRef.current) {
       rewardClaimedRef.current = true;
       playSfx('defeat', sfxEnabled);
     }
-  }, [battle.winner, claimBattleVictory, sfxEnabled, stage.rewardGold, stage.rewardXp, stage.stage]);
+  }, [
+    battle.winner,
+    claimBattleVictory,
+    claimThiefVictory,
+    matchSeed,
+    onThiefEncounter,
+    sfxEnabled,
+    stage.rewardGold,
+    stage.rewardXp,
+    stage.stage,
+    thiefEncounter,
+  ]);
 
   // Auto-Battle interval loop
   useEffect(() => {
@@ -273,7 +317,14 @@ export function BattleScreen({
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
-            onClick={onExitToCampaign}
+            onClick={() => {
+              if (isThief && !battle.winner) {
+                setAutoBattle(false);
+                setConfirmRetreatOpen(true);
+              } else {
+                onExitToCampaign();
+              }
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 text-xs font-medium text-slate-300 hover:text-slate-100 transition-colors whitespace-nowrap"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -281,10 +332,20 @@ export function BattleScreen({
           </button>
           <div className="min-w-0">
             <h1 className="font-display text-base sm:text-lg font-bold text-slate-100 truncate">
-              Stage {stage.stage}: {stage.name}
+              {thiefEncounter
+                ? `Thief Hunt: ${thiefEncounter.enemyName}`
+                : `Stage ${stage.stage}: ${stage.name}`}
             </h1>
             <p className="text-xs text-slate-400 tabular-nums">
               Turn {battle.turn} ·{' '}
+              {thiefEncounter && (
+                <>
+                  <span className="text-amber-300 font-semibold">
+                    {thiefEncounter.stakeGold.toLocaleString()}G at stake
+                  </span>
+                  {' · '}
+                </>
+              )}
               <span className={battle.activePlayer === 'player' ? 'text-amber-300 font-semibold' : 'text-rose-300 font-semibold'}>
                 {battle.winner
                   ? battle.winner === 'player'
@@ -738,17 +799,65 @@ export function BattleScreen({
         />
       )}
 
+      {/* Thief Retreat Confirmation Modal */}
+      {confirmRetreatOpen && thiefEncounter && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm retreat from Thief Hunt"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-rose-500/50 bg-[#101624] p-5 shadow-2xl space-y-4">
+            <div className="space-y-1.5">
+              <h2 className="font-display text-lg font-bold text-rose-300">
+                Let the Thief escape?
+              </h2>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                If you retreat now, <strong>{thiefEncounter.enemyName}</strong> escapes with your{' '}
+                <strong>{thiefEncounter.stakeGold.toLocaleString()} Gold</strong>. There is no
+                rematch.
+              </p>
+            </div>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmRetreatOpen(false)}
+                className="flex-1 px-3 py-2 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-xs font-semibold text-slate-200"
+              >
+                Keep Fighting
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmRetreatOpen(false);
+                  onExitToCampaign();
+                }}
+                className="flex-1 px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white"
+              >
+                Retreat
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Victory / Defeat Modal */}
       {battle.winner && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Battle Result"
         >
           <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-xl border border-slate-700 bg-[#101624] p-5 sm:p-6 shadow-2xl text-center space-y-4">
-            <div className="mx-auto w-14 h-14 rounded-xl border border-amber-500/40 bg-slate-950 flex items-center justify-center">
-              {battle.winner === 'player' ? (
+            <div className="mx-auto w-14 h-14 rounded-xl border border-amber-500/40 bg-slate-950 flex items-center justify-center overflow-hidden">
+              {thiefEncounter ? (
+                <img
+                  src={THIEF_IMAGE_URL}
+                  alt={thiefEncounter.enemyName}
+                  className="pixelated w-full h-full object-cover"
+                />
+              ) : battle.winner === 'player' ? (
                 <Trophy className="w-7 h-7 text-amber-400" />
               ) : (
                 <Skull className="w-7 h-7 text-rose-400" />
@@ -761,14 +870,57 @@ export function BattleScreen({
                   battle.winner === 'player' ? 'text-amber-300' : 'text-rose-400'
                 }`}
               >
-                {battle.winner === 'player' ? 'Victory' : 'Defeat'}
+                {thiefEncounter
+                  ? battle.winner === 'player'
+                    ? 'Thief Caught!'
+                    : 'Thief Escaped'
+                  : battle.winner === 'player'
+                  ? 'Victory'
+                  : 'Defeat'}
               </h2>
               <p className="mt-1 text-sm text-slate-400">
-                Stage {stage.stage}: {stage.name} · Concluded on Turn {battle.turn}
+                {thiefEncounter
+                  ? `${thiefEncounter.enemyName} · Concluded on Turn ${battle.turn}`
+                  : `Stage ${stage.stage}: ${stage.name} · Concluded on Turn ${battle.turn}`}
               </p>
             </div>
 
-            {battle.winner === 'player' && victoryClaim ? (
+            {thiefEncounter ? (
+              battle.winner === 'player' && thiefClaim ? (
+                <div className="rounded-lg border border-amber-500/35 bg-slate-950/90 p-4 space-y-3 text-sm tabular-nums">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">Gold Returned</span>
+                    <span className="font-bold text-amber-300 inline-flex items-center gap-1">
+                      <Coins className="w-4 h-4" />+{thiefClaim.goldReturned.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="pt-2.5 border-t border-slate-800 flex items-center gap-3 text-left">
+                    <img
+                      src={cardImageUrl(thiefClaim.cardDef.id)}
+                      alt={thiefClaim.cardDef.name}
+                      className="pixelated w-12 h-16 object-cover rounded border border-amber-500/40 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                        Card Recovered{thiefClaim.usedPity ? ' (Pity Guarantee)' : ''}
+                      </div>
+                      <div className="font-display text-base font-bold text-slate-100 truncate">
+                        {thiefClaim.cardDef.name}
+                      </div>
+                      <div className="text-xs text-amber-300">
+                        {'★'.repeat(thiefClaim.cardDef.stars)} · Lv 0
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-rose-500/35 bg-rose-950/25 p-3.5 text-xs text-rose-200 leading-relaxed">
+                  <strong>{thiefEncounter.enemyName}</strong> escaped with your{' '}
+                  <strong>{thiefEncounter.stakeGold.toLocaleString()} Gold</strong>. No rematch is
+                  available.
+                </div>
+              )
+            ) : battle.winner === 'player' && victoryClaim ? (
               <div className="rounded-lg border border-slate-800 bg-slate-950/90 p-4 space-y-2.5 text-sm tabular-nums">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">
@@ -925,7 +1077,7 @@ export function BattleScreen({
             )}
 
             <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-              {battle.winner === 'player' && nextStageExists && (
+              {!isThief && battle.winner === 'player' && nextStageExists && (
                 <button
                   type="button"
                   onClick={() => onNextStage(stage.stage + 1)}
@@ -934,14 +1086,16 @@ export function BattleScreen({
                   Next Stage
                 </button>
               )}
-              <button
-                type="button"
-                onClick={handleRematch}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-slate-100 font-semibold text-sm transition-colors whitespace-nowrap"
-              >
-                <RotateCcw className="w-4 h-4" />
-                Rematch
-              </button>
+              {!isThief && (
+                <button
+                  type="button"
+                  onClick={handleRematch}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-slate-100 font-semibold text-sm transition-colors whitespace-nowrap"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Rematch
+                </button>
+              )}
               {battle.winner === 'enemy' && (
                 <button
                   type="button"
@@ -954,9 +1108,13 @@ export function BattleScreen({
               <button
                 type="button"
                 onClick={onExitToCampaign}
-                className="flex-1 px-4 py-2.5 rounded-lg border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-slate-100 font-medium text-sm transition-colors whitespace-nowrap"
+                className={`flex-1 px-4 py-2.5 rounded-lg text-sm transition-colors whitespace-nowrap ${
+                  isThief && battle.winner === 'player'
+                    ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold'
+                    : 'border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-slate-100 font-medium'
+                }`}
               >
-                Campaign
+                {isThief ? 'Back to Campaign' : 'Campaign'}
               </button>
             </div>
 

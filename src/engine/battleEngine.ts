@@ -29,6 +29,7 @@ export interface BattleDeckCardConfig {
   instanceId?: string;
   cardId: string;
   level: number;
+  statMultiplier?: number;
 }
 
 export interface BattlePlayerConfig {
@@ -57,6 +58,9 @@ export function createBattleUnit(
   const def = getCard(config.cardId);
   const clampedLevel = Math.max(0, Math.min(10, Math.floor(config.level)));
   const stats = statsAtLevel(def, clampedLevel);
+  const mult = config.statMultiplier;
+  const maxHp = mult !== undefined ? Math.max(1, Math.round(stats.hp * mult)) : stats.hp;
+  const baseAtk = mult !== undefined ? Math.max(1, Math.round(stats.atk * mult)) : stats.atk;
 
   return {
     instanceId: config.instanceId ?? `${owner}_${config.cardId}_${index}`,
@@ -64,10 +68,10 @@ export function createBattleUnit(
     owner,
     zone: 'deck',
     level: clampedLevel,
-    maxHp: stats.hp,
-    currentHp: stats.hp,
-    baseAtk: stats.atk,
-    currentAtk: stats.atk,
+    maxHp,
+    currentHp: maxHp,
+    baseAtk,
+    currentAtk: baseAtk,
     atkModifier: 0,
     hpModifier: 0,
     currentCD: def.waitTime,
@@ -75,6 +79,7 @@ export function createBattleUnit(
     resurrected: false,
     quickStrikeFired: false,
     statuses: {},
+    ...(mult !== undefined ? { statMultiplier: mult } : {}),
   };
 }
 

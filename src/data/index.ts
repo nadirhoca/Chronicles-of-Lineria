@@ -34,6 +34,7 @@ export function cardImageUrl(id: string): string {
 }
 
 export const CARD_BACK_URL = `${import.meta.env.BASE_URL}assets/cards/_back.webp?v=lineria`;
+export const THIEF_IMAGE_URL = `${import.meta.env.BASE_URL}assets/thief.png`;
 
 export function statsAtLevel(card: CardDefinition, level: number): { hp: number; atk: number } {
   const clamped = Math.max(0, Math.min(10, Math.floor(level)));

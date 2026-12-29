@@ -10,6 +10,14 @@ import {
   MAX_CARD_LEVEL,
 } from '../engine/stats';
 import { validateDeck } from '../engine/deckValidator';
+import {
+  computeThiefStakeGold,
+  generateThiefEncounter,
+  rollThiefReward,
+  rollThiefSpawn,
+  type ThiefEncounter,
+  type ThiefTier,
+} from '../engine/thiefHunt';
 import type { BattleLogRecord } from '../utils/battleLogExport';
 
 export type PackType = 'standard' | 'lineria';
@@ -69,6 +77,15 @@ export interface VictoryClaimResult {
   previousLevel: number;
   newLevel: number;
   isFirstClear: boolean;
+  thiefEncounter: ThiefEncounter | null;
+}
+
+export interface ThiefVictoryClaimResult {
+  goldReturned: number;
+  ownedCard: OwnedCard;
+  cardDef: CardDefinition;
+  usedPity: boolean;
+  newWinsWithout4Plus: number;
 }
 
 interface GameStoreState {
@@ -79,6 +96,8 @@ interface GameStoreState {
   lastBattleLog: BattleLogRecord | null;
   lineriaPullsSince4Plus: number;
   lineriaPullsSince5: number;
+  thiefWinsWithoutSpawn: number;
+  thiefWinsWithout4Plus: number;
 
   // Actions
   setHeroName: (name: string) => void;
@@ -92,8 +111,15 @@ interface GameStoreState {
   claimBattleVictory: (
     stageNumber: number | null,
     rewardGold: number,
-    rewardXp: number
+    rewardXp: number,
+    thiefRngSeed?: number
   ) => VictoryClaimResult;
+  startThiefChase: () => number;
+  claimThiefVictory: (
+    tier: ThiefTier,
+    stakeGold: number,
+    rngSeed?: number
+  ) => ThiefVictoryClaimResult;
   saveBattleLog: (record: BattleLogRecord) => void;
   resetSave: () => void;
 }
@@ -107,6 +133,8 @@ function createInitialState(): Pick<
   | 'lastBattleLog'
   | 'lineriaPullsSince4Plus'
   | 'lineriaPullsSince5'
+  | 'thiefWinsWithoutSpawn'
+  | 'thiefWinsWithout4Plus'
 > {
   // Starter Player State from GAME_SPEC.md §9:
   // Hero Level 1 (maxDeckCost = 12, maxDeckSlots = 3, maxHp = 1120), 600 Gold, 0 XP
@@ -136,6 +164,8 @@ function createInitialState(): Pick<
     lastBattleLog: null,
     lineriaPullsSince4Plus: 0,
     lineriaPullsSince5: 0,
+    thiefWinsWithoutSpawn: 0,
+    thiefWinsWithout4Plus: 0,
   };
 }
 
@@ -337,8 +367,8 @@ export const useGameStore = create<GameStoreState>()(
         return { ok: true, ownedCard: newCard, cardDef: pickedDef };
       },
 
-      claimBattleVictory: (stageNumber, rewardGold, rewardXp) => {
-        const { hero, clearedStages } = get();
+      claimBattleVictory: (stageNumber, rewardGold, rewardXp, thiefRngSeed) => {
+        const { hero, clearedStages, thiefWinsWithoutSpawn } = get();
         const isFirstClear = stageNumber !== null && !clearedStages.includes(stageNumber);
         const actualGold =
           stageNumber === null ? rewardGold : isFirstClear ? rewardGold * 3 : rewardGold;
@@ -350,18 +380,46 @@ export const useGameStore = create<GameStoreState>()(
             : Math.round(rewardXp * 0.5);
 
         const xpResult = applyXp(hero.level, hero.xp, actualXp);
+        const nextGold = hero.gold + actualGold;
         const nextCleared = isFirstClear
           ? [...clearedStages, stageNumber!].sort((a, b) => a - b)
           : clearedStages;
+
+        let nextThiefWinsWithoutSpawn = thiefWinsWithoutSpawn ?? 0;
+        let thiefEncounter: ThiefEncounter | null = null;
+
+        if (stageNumber !== null) {
+          const seed =
+            thiefRngSeed !== undefined
+              ? thiefRngSeed
+              : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) & 0x7fffffff;
+          const spawn = rollThiefSpawn(nextThiefWinsWithoutSpawn, seed);
+          nextThiefWinsWithoutSpawn = spawn.nextWinsWithoutSpawn;
+
+          if (spawn.spawned) {
+            const playerDeck = hero.deckInstanceIds
+              .map((id) => hero.ownedCards.find((c) => c.instanceId === id))
+              .filter((c): c is NonNullable<typeof c> => Boolean(c))
+              .map((owned) => ({ cardId: owned.definitionId, level: owned.level }));
+            const gen = generateThiefEncounter(
+              xpResult.level,
+              nextGold,
+              playerDeck,
+              spawn.nextRngState
+            );
+            thiefEncounter = gen.encounter;
+          }
+        }
 
         set({
           hero: {
             ...hero,
             level: xpResult.level,
             xp: xpResult.xp,
-            gold: hero.gold + actualGold,
+            gold: nextGold,
           },
           clearedStages: nextCleared,
+          thiefWinsWithoutSpawn: nextThiefWinsWithoutSpawn,
         });
 
         return {
@@ -371,6 +429,53 @@ export const useGameStore = create<GameStoreState>()(
           previousLevel: hero.level,
           newLevel: xpResult.level,
           isFirstClear,
+          thiefEncounter,
+        };
+      },
+
+      startThiefChase: () => {
+        const { hero } = get();
+        const stake = computeThiefStakeGold(hero.gold);
+        set({
+          hero: {
+            ...hero,
+            gold: Math.max(0, hero.gold - stake),
+          },
+        });
+        return stake;
+      },
+
+      claimThiefVictory: (tier, stakeGold, rngSeed) => {
+        const { hero, nextInstanceSeq, thiefWinsWithout4Plus } = get();
+        const safeStake = Math.max(0, Math.floor(stakeGold));
+        const seed =
+          rngSeed !== undefined
+            ? rngSeed
+            : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) & 0x7fffffff;
+
+        const reward = rollThiefReward(tier, thiefWinsWithout4Plus ?? 0, seed);
+        const newCard: OwnedCard = {
+          instanceId: `card_${nextInstanceSeq}`,
+          definitionId: reward.cardDef.id,
+          level: 0,
+        };
+
+        set({
+          hero: {
+            ...hero,
+            gold: hero.gold + safeStake,
+            ownedCards: [...hero.ownedCards, newCard],
+          },
+          nextInstanceSeq: nextInstanceSeq + 1,
+          thiefWinsWithout4Plus: reward.nextWinsWithout4Plus,
+        });
+
+        return {
+          goldReturned: safeStake,
+          ownedCard: newCard,
+          cardDef: reward.cardDef,
+          usedPity: reward.usedPity,
+          newWinsWithout4Plus: reward.nextWinsWithout4Plus,
         };
       },
 
@@ -382,44 +487,54 @@ export const useGameStore = create<GameStoreState>()(
     }),
     {
       name: 'chronicles-of-lineria-save-v1',
-      version: 1,
-      migrate: (persistedState: unknown) => {
-        const base = createInitialState();
-        if (!persistedState || typeof persistedState !== 'object') {
-          return base;
-        }
-        const saved = persistedState as Partial<GameStoreState>;
-        const mergedHero: HeroProfile =
-          saved.hero && typeof saved.hero === 'object'
-            ? {
-                ...base.hero,
-                ...saved.hero,
-                ownedCards: Array.isArray(saved.hero.ownedCards)
-                  ? saved.hero.ownedCards
-                  : base.hero.ownedCards,
-                deckInstanceIds: Array.isArray(saved.hero.deckInstanceIds)
-                  ? saved.hero.deckInstanceIds
-                  : base.hero.deckInstanceIds,
-              }
-            : base.hero;
-
-        return {
-          ...base,
-          ...saved,
-          hero: mergedHero,
-          clearedStages: Array.isArray(saved.clearedStages) ? saved.clearedStages : [],
-          sfxEnabled: Boolean(saved.sfxEnabled),
-          nextInstanceSeq:
-            typeof saved.nextInstanceSeq === 'number' && saved.nextInstanceSeq >= 1
-              ? saved.nextInstanceSeq
-              : base.nextInstanceSeq,
-          lastBattleLog: saved.lastBattleLog ?? null,
-          lineriaPullsSince4Plus:
-            typeof saved.lineriaPullsSince4Plus === 'number' ? saved.lineriaPullsSince4Plus : 0,
-          lineriaPullsSince5:
-            typeof saved.lineriaPullsSince5 === 'number' ? saved.lineriaPullsSince5 : 0,
-        };
-      },
+      version: 2,
+      migrate: (persistedState: unknown) => migrateGameState(persistedState),
     }
   )
 );
+
+export function migrateGameState(persistedState: unknown) {
+  const base = createInitialState();
+  if (!persistedState || typeof persistedState !== 'object') {
+    return base;
+  }
+  const saved = persistedState as Partial<GameStoreState>;
+  const mergedHero: HeroProfile =
+    saved.hero && typeof saved.hero === 'object'
+      ? {
+          ...base.hero,
+          ...saved.hero,
+          ownedCards: Array.isArray(saved.hero.ownedCards)
+            ? saved.hero.ownedCards
+            : base.hero.ownedCards,
+          deckInstanceIds: Array.isArray(saved.hero.deckInstanceIds)
+            ? saved.hero.deckInstanceIds
+            : base.hero.deckInstanceIds,
+        }
+      : base.hero;
+
+  return {
+    ...base,
+    ...saved,
+    hero: mergedHero,
+    clearedStages: Array.isArray(saved.clearedStages) ? saved.clearedStages : [],
+    sfxEnabled: Boolean(saved.sfxEnabled),
+    nextInstanceSeq:
+      typeof saved.nextInstanceSeq === 'number' && saved.nextInstanceSeq >= 1
+        ? saved.nextInstanceSeq
+        : base.nextInstanceSeq,
+    lastBattleLog: saved.lastBattleLog ?? null,
+    lineriaPullsSince4Plus:
+      typeof saved.lineriaPullsSince4Plus === 'number' ? saved.lineriaPullsSince4Plus : 0,
+    lineriaPullsSince5:
+      typeof saved.lineriaPullsSince5 === 'number' ? saved.lineriaPullsSince5 : 0,
+    thiefWinsWithoutSpawn:
+      typeof saved.thiefWinsWithoutSpawn === 'number' && saved.thiefWinsWithoutSpawn >= 0
+        ? Math.floor(saved.thiefWinsWithoutSpawn)
+        : 0,
+    thiefWinsWithout4Plus:
+      typeof saved.thiefWinsWithout4Plus === 'number' && saved.thiefWinsWithout4Plus >= 0
+        ? Math.floor(saved.thiefWinsWithout4Plus)
+        : 0,
+  };
+}

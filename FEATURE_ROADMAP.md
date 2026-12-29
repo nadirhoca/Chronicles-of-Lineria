@@ -69,7 +69,7 @@ Runes are equipped to the deck, not to a card. Each triggers on its own when its
 
 Build these one at a time.
 
-**A. Thief hunt.** After a campaign win, a 15% chance to reveal a Thief: a stronger one-off enemy with a shard reward. It expires after 24 hours. Only one can be active, with at most 3 per day.
+**A. Thief hunt.** After each campaign win, a 20% chance (guaranteed on the 5th win without one) reveals a Thief popup immediately (`public/assets/thief.png`) showing tier (Rookie -20%..0% 45%, Veteran 0%..+20% 45%, Elite +20%..+40% 10%), scaled deck, and risk. Letting him go or closing the app costs nothing. Choosing "Catch him" takes 200 Gold immediately (or all Gold if less); winning returns the Gold and awards 1 card (50/25/15/7/3, Elite 20/30/30/14/6; 4★+ pity after 11 non-4★+ wins). Losing, retreating, or leaving forfeits the Gold with no rematch. Thief wins do not clear a stage or spawn another Thief. Only the two pity counters are saved.
 
 **B. Demon Invasion (solo).** One huge boss per day, chosen from the date. 3 attempts of up to 20 turns each. Total damage fills reward tiers that can each be claimed once per day.
 

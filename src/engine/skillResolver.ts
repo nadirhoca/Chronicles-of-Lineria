@@ -1299,11 +1299,16 @@ export function resolveDeaths(ctx: BattleContext): void {
               if (roll.value) {
                 didResurrect = true;
                 const baseStats = statsAtLevel(cardDef, dead.level);
+                const mult = dead.statMultiplier;
+                const scaledHp =
+                  mult !== undefined ? Math.max(1, Math.round(baseStats.hp * mult)) : baseStats.hp;
+                const scaledAtk =
+                  mult !== undefined ? Math.max(1, Math.round(baseStats.atk * mult)) : baseStats.atk;
                 dead.resurrected = true;
-                dead.maxHp = baseStats.hp;
-                dead.currentHp = baseStats.hp;
-                dead.baseAtk = baseStats.atk;
-                dead.currentAtk = baseStats.atk;
+                dead.maxHp = scaledHp;
+                dead.currentHp = scaledHp;
+                dead.baseAtk = scaledAtk;
+                dead.currentAtk = scaledAtk;
                 dead.atkModifier = 0;
                 dead.hpModifier = 0;
                 dead.shield = 0;
