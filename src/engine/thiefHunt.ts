@@ -43,9 +43,9 @@ export const THIEF_ENTRY_GOLD = 200;
 export const THIEF_REWARD_PITY_WINS = 11;
 
 export const THIEF_TIERS: ThiefTierConfig[] = [
-  { tier: 'rookie', label: 'Rookie', weight: 45, minMultiplier: 0.8, maxMultiplier: 1.0 },
-  { tier: 'veteran', label: 'Veteran', weight: 45, minMultiplier: 1.0, maxMultiplier: 1.2 },
-  { tier: 'elite', label: 'Elite', weight: 10, minMultiplier: 1.2, maxMultiplier: 1.4 },
+  { tier: 'rookie', label: 'Rookie', weight: 45, minMultiplier: 0.75, maxMultiplier: 0.85 },
+  { tier: 'veteran', label: 'Veteran', weight: 45, minMultiplier: 0.85, maxMultiplier: 0.95 },
+  { tier: 'elite', label: 'Elite', weight: 10, minMultiplier: 0.95, maxMultiplier: 1.05 },
 ];
 
 export const THIEF_STANDARD_REWARD_RATES: ThiefRateEntry[] = [
@@ -135,22 +135,13 @@ export function generateThiefEncounter(
   const strengthMultiplier = Math.round(rawMult * 100) / 100;
 
   const maxSlots = getMaxDeckSlots(playerLevel);
-  const deckSize = Math.max(1, Math.min(maxSlots, playerDeck.length || 1));
+  const matchedSourceCards =
+    playerDeck.length > 0 ? playerDeck.slice(0, maxSlots) : [{ cardId: 'k1_squire', level: 0 }];
 
   const enemyDeck: ThiefEncounterCard[] = [];
-  for (let i = 0; i < deckSize; i++) {
-    const refRoll = pickRandom(playerDeck, state);
-    state = refRoll.nextState;
-    const refEntry = refRoll.value ?? { cardId: 'k1_squire', level: 0 };
+  for (const refEntry of matchedSourceCards) {
     const refCard = getCard(refEntry.cardId);
-
-    // Keep star rating close to the player's deck: 20% -1, 60% same, 20% +1
-    const shiftRoll = nextFloat(state);
-    state = shiftRoll.nextState;
-    const delta = shiftRoll.value < 0.2 ? -1 : shiftRoll.value >= 0.8 ? 1 : 0;
-    const targetStars = Math.max(1, Math.min(5, refCard.stars + delta)) as StarRating;
-
-    const pool = CARDS.filter((c) => c.stars === targetStars);
+    const pool = CARDS.filter((c) => c.stars === refCard.stars && c.cost === refCard.cost);
     const pick = pickRandom(pool, state);
     state = pick.nextState;
     const chosenCard = pick.value ?? refCard;

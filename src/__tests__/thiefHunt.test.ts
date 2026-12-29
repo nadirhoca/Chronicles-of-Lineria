@@ -78,13 +78,16 @@ describe('Phase 4A — Thief Hunt Engine Rules', () => {
         Math.max(100, Math.round(getHeroMaxHp(5) * encounter.strengthMultiplier))
       );
 
-      // Verify stars stay within ±1 of player deck stars (1★..2★ -> 1★..3★)
-      for (const c of encounter.enemyDeck) {
+      // Verify exact 1-to-1 match of stars, cost, and level against each player card
+      expect(encounter.enemyDeck).toHaveLength(playerDeck.length);
+      encounter.enemyDeck.forEach((c, idx) => {
+        const refDef = getCard(playerDeck[idx].cardId);
         const def = getCard(c.cardId);
-        expect(def.stars).toBeGreaterThanOrEqual(1);
-        expect(def.stars).toBeLessThanOrEqual(3);
+        expect(def.stars).toBe(refDef.stars);
+        expect(def.cost).toBe(refDef.cost);
+        expect(c.level).toBe(playerDeck[idx].level);
         expect(c.statMultiplier).toBe(encounter.strengthMultiplier);
-      }
+      });
     }
 
     expect(counts.rookie / trials).toBeGreaterThan(0.42);

@@ -510,9 +510,9 @@ export interface BattleState {
 
 ### Phase 4A — Thief Hunt
 - **Spawning:** After each campaign win, `rollThiefSpawn` gives a **20%** chance to reveal a Thief, guaranteed on the **5th win** without one (`thiefWinsWithoutSpawn` resets to `0`). The encounter itself is **not saved**.
-- **Encounter Popup:** Displayed immediately using `public/assets/thief.png` (loaded via `import.meta.env.BASE_URL`), showing tier, scaled deck (random cards within player deck slots, star levels close to the player's deck), reward odds, and risk with **"Catch him"** or **"Let him go"**. Letting him go or closing the app at this popup costs nothing.
+- **Encounter Popup:** Displayed immediately using `public/assets/thief.png` (loaded via `import.meta.env.BASE_URL`), showing tier, scaled deck (each player card matched with a random card of the same stars, cost, and level), reward odds, and risk with **"Catch him"** or **"Let him go"**. Letting him go or closing the app at this popup costs nothing.
 - **Chase & Stake:** Clicking **"Catch him"** deducts `min(200, gold)` immediately via `startThiefChase()` and persists it. Winning returns the exact stake plus **1 card**. Losing, retreating (with confirmation modal), or leaving forfeits the Gold with **no rematch**.
-- **Strength Tiers (card stats + Hero HP, preserved across Resurrection):** `Rookie` `-20%..0%` (`45%`), `Veteran` `0%..+20%` (`45%`), `Elite` `+20%..+40%` (`10%`).
+- **Strength Tiers (card stats + Hero HP, preserved across Resurrection):** `Rookie` `-25%..-15%` (`45%`), `Veteran` `-15%..-5%` (`45%`), `Elite` `-5%..+5%` (`10%`).
 - **Reward Odds & Pity (1 card, paid once):** Standard `1★ 50% / 2★ 25% / 3★ 15% / 4★ 7% / 5★ 3%`; Elite `1★ 20% / 2★ 30% / 3★ 30% / 4★ 14% / 5★ 6%`. After **11 Thief wins** without a `4★+`, the next Thief win guarantees `4★` or `5★` (`thiefWinsWithout4Plus` resets to `0`).
 - **Isolation & Persistence:** Beating a Thief never clears a stage, awards XP, or spawns another Thief. Only the two pity counters (`thiefWinsWithoutSpawn`, `thiefWinsWithout4Plus`) are persisted (`persist` `version: 2`).
 
