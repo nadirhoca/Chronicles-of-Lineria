@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Menu, Settings, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Menu, Music, Settings, VolumeX, X } from 'lucide-react';
 import { CAMPAIGN_STAGES, getCampaignStage } from './data/campaignStages';
 import { HubScreen, type ScreenId } from './screens/HubScreen';
 import { DeckBuilderScreen } from './screens/DeckBuilderScreen';
@@ -15,6 +15,8 @@ import { WelcomeScreen } from './components/WelcomeScreen';
 import type { ThiefEncounter } from './engine/thiefHunt';
 import type { CampaignStage } from './types/game';
 import { useGameStore } from './store/useGameStore';
+import { bgMusic } from './utils/bgMusic';
+import { playSfx } from './utils/sfx';
 
 const NAV_ITEMS: Array<{ id: Exclude<ScreenId, 'battle' | 'collection'>; label: string }> = [
   { id: 'hub', label: 'Hub' },
@@ -28,6 +30,10 @@ export default function App() {
   const [showWelcome, setShowWelcome] = useState(true);
   const [screen, setScreen] = useState<ScreenId>('hub');
   const startThiefChase = useGameStore((s) => s.startThiefChase);
+  const musicEnabled = useGameStore((s) => s.musicEnabled);
+  const musicVolume = useGameStore((s) => s.musicVolume);
+  const sfxEnabled = useGameStore((s) => s.sfxEnabled);
+  const setMusicEnabled = useGameStore((s) => s.setMusicEnabled);
   const [activeStageNumber, setActiveStageNumber] = useState<number>(1);
   const [previewStageNumber, setPreviewStageNumber] = useState<number | null>(null);
   const [pendingThief, setPendingThief] = useState<ThiefEncounter | null>(null);
@@ -36,6 +42,14 @@ export default function App() {
   const [pendingNavTarget, setPendingNavTarget] = useState<ScreenId | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    bgMusic.sync({
+      mode: showWelcome ? 'intro' : 'gameplay',
+      enabled: musicEnabled,
+      volume: musicVolume,
+    });
+  }, [showWelcome, musicEnabled, musicVolume]);
 
   const activeStage = getCampaignStage(activeStageNumber) ?? CAMPAIGN_STAGES[0];
   const previewStage =
@@ -168,11 +182,29 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => {
+                setMusicEnabled(!musicEnabled);
+                playSfx('click', sfxEnabled);
+              }}
+              aria-pressed={musicEnabled}
+              aria-label={musicEnabled ? 'Mute background music' : 'Unmute background music'}
+              title={musicEnabled ? 'Music On (click to mute)' : 'Music Off (click to play)'}
+              className={`p-2 rounded-lg border transition-colors shrink-0 ${
+                musicEnabled
+                  ? 'border-amber-500/45 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                  : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 hover:border-slate-500'
+              }`}
+            >
+              {musicEnabled ? <Music className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setSettingsOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-xs font-semibold text-slate-200 hover:text-white transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-xs font-semibold text-slate-200 hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               <Settings className="w-3.5 h-3.5" />
-              Settings
+              <span className="hidden sm:inline">Settings</span>
             </button>
 
             <button

@@ -92,6 +92,8 @@ interface GameStoreState {
   hero: HeroProfile;
   clearedStages: number[];
   sfxEnabled: boolean;
+  musicEnabled: boolean;
+  musicVolume: number;
   nextInstanceSeq: number;
   lastBattleLog: BattleLogRecord | null;
   lineriaPullsSince4Plus: number;
@@ -102,6 +104,8 @@ interface GameStoreState {
   // Actions
   setHeroName: (name: string) => void;
   setSfxEnabled: (enabled: boolean) => void;
+  setMusicEnabled: (enabled: boolean) => void;
+  setMusicVolume: (volume: number) => void;
   addCardToDeck: (instanceId: string) => ActionResult;
   removeCardFromDeck: (instanceId: string) => void;
   upgradeCardWithGold: (instanceId: string) => ActionResult;
@@ -129,6 +133,8 @@ function createInitialState(): Pick<
   | 'hero'
   | 'clearedStages'
   | 'sfxEnabled'
+  | 'musicEnabled'
+  | 'musicVolume'
   | 'nextInstanceSeq'
   | 'lastBattleLog'
   | 'lineriaPullsSince4Plus'
@@ -159,7 +165,9 @@ function createInitialState(): Pick<
       deckInstanceIds: ['card_1', 'card_3', 'card_6'],
     },
     clearedStages: [],
-    sfxEnabled: false,
+    sfxEnabled: true,
+    musicEnabled: true,
+    musicVolume: 0.35,
     nextInstanceSeq: 7,
     lastBattleLog: null,
     lineriaPullsSince4Plus: 0,
@@ -196,6 +204,13 @@ export const useGameStore = create<GameStoreState>()(
       },
 
       setSfxEnabled: (enabled) => set({ sfxEnabled: enabled }),
+
+      setMusicEnabled: (enabled) => set({ musicEnabled: enabled }),
+
+      setMusicVolume: (volume) => {
+        const clamped = Math.min(1, Math.max(0, Number.isFinite(volume) ? volume : 0.35));
+        set({ musicVolume: clamped });
+      },
 
       addCardToDeck: (instanceId) => {
         const { hero } = get();
@@ -493,13 +508,14 @@ export const useGameStore = create<GameStoreState>()(
     }),
     {
       name: 'chronicles-of-lineria-save-v1',
-      version: 2,
-      migrate: (persistedState: unknown) => migrateGameState(persistedState),
+      version: 3,
+      migrate: (persistedState: unknown, version: number) =>
+        migrateGameState(persistedState, version),
     }
   )
 );
 
-export function migrateGameState(persistedState: unknown) {
+export function migrateGameState(persistedState: unknown, version = 0) {
   const base = createInitialState();
   if (!persistedState || typeof persistedState !== 'object') {
     return base;
@@ -519,12 +535,24 @@ export function migrateGameState(persistedState: unknown) {
         }
       : base.hero;
 
+  const isPreAudioDefaultMigration = version < 3 && typeof saved.musicEnabled !== 'boolean';
+
   return {
     ...base,
     ...saved,
     hero: mergedHero,
     clearedStages: Array.isArray(saved.clearedStages) ? saved.clearedStages : [],
-    sfxEnabled: Boolean(saved.sfxEnabled),
+    sfxEnabled: isPreAudioDefaultMigration
+      ? true
+      : typeof saved.sfxEnabled === 'boolean'
+      ? saved.sfxEnabled
+      : base.sfxEnabled,
+    musicEnabled:
+      typeof saved.musicEnabled === 'boolean' ? saved.musicEnabled : base.musicEnabled,
+    musicVolume:
+      typeof saved.musicVolume === 'number' && Number.isFinite(saved.musicVolume)
+        ? Math.min(1, Math.max(0, saved.musicVolume))
+        : base.musicVolume,
     nextInstanceSeq:
       typeof saved.nextInstanceSeq === 'number' && saved.nextInstanceSeq >= 1
         ? saved.nextInstanceSeq

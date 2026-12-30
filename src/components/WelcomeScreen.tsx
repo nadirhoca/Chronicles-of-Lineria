@@ -1,9 +1,20 @@
 import { useState } from 'react';
-import { ArrowRight, Coins, Compass, Layers, Shield, Sparkles, Swords } from 'lucide-react';
+import {
+  ArrowRight,
+  Coins,
+  Compass,
+  Layers,
+  Music,
+  Shield,
+  Sparkles,
+  Swords,
+  VolumeX,
+} from 'lucide-react';
 import { CARDS, cardImageUrl, getCard } from '../data';
 import { CAMPAIGN_STAGES } from '../data/campaignStages';
 import { useGameStore } from '../store/useGameStore';
 import { rarityGlowClass } from './CardFace';
+import { playSfx } from '../utils/sfx';
 
 interface WelcomeScreenProps {
   onEnterHub: () => void;
@@ -21,6 +32,9 @@ export function WelcomeScreen({ onEnterHub, onQuickBattle }: WelcomeScreenProps)
   const hero = useGameStore((s) => s.hero);
   const clearedStages = useGameStore((s) => s.clearedStages);
   const setHeroName = useGameStore((s) => s.setHeroName);
+  const musicEnabled = useGameStore((s) => s.musicEnabled);
+  const sfxEnabled = useGameStore((s) => s.sfxEnabled);
+  const setMusicEnabled = useGameStore((s) => s.setMusicEnabled);
 
   const isReturning =
     clearedStages.length > 0 || hero.level > 1 || hero.ownedCards.length > 6;
@@ -67,6 +81,27 @@ export function WelcomeScreen({ onEnterHub, onQuickBattle }: WelcomeScreenProps)
         aria-hidden="true"
         className="pointer-events-none absolute bottom-0 right-1/4 w-[440px] h-[300px] rounded-full bg-emerald-500/8 blur-[110px]"
       />
+
+      {/* Top-right Intro Music Toggle */}
+      <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
+        <button
+          type="button"
+          onClick={() => {
+            setMusicEnabled(!musicEnabled);
+            playSfx('click', sfxEnabled);
+          }}
+          aria-pressed={musicEnabled}
+          aria-label={musicEnabled ? 'Mute background music' : 'Unmute background music'}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold backdrop-blur-md transition-colors whitespace-nowrap ${
+            musicEnabled
+              ? 'border-amber-500/45 bg-amber-950/35 text-amber-200 hover:bg-amber-950/55'
+              : 'border-slate-700/80 bg-slate-900/80 text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          {musicEnabled ? <Music className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+          <span>{musicEnabled ? 'Music On' : 'Music Off'}</span>
+        </button>
+      </div>
 
       <div className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col items-center justify-center text-center">
         {/* Emblem & Eyebrow */}

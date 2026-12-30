@@ -1,7 +1,19 @@
-import { useState } from 'react';
-import { AlertTriangle, Check, Copy, Download, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
+import { useState, useSyncExternalStore } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Download,
+  Music,
+  RotateCcw,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 import { playSfx } from '../utils/sfx';
+import { bgMusic } from '../utils/bgMusic';
 import { copyBattleLog, downloadBattleLog } from '../utils/battleLogExport';
 
 interface SettingsModalProps {
@@ -12,10 +24,16 @@ interface SettingsModalProps {
 export function SettingsModal({ onClose, onResetComplete }: SettingsModalProps) {
   const heroName = useGameStore((s) => s.hero.name);
   const sfxEnabled = useGameStore((s) => s.sfxEnabled);
+  const musicEnabled = useGameStore((s) => s.musicEnabled);
+  const musicVolume = useGameStore((s) => s.musicVolume);
   const lastBattleLog = useGameStore((s) => s.lastBattleLog);
   const setHeroName = useGameStore((s) => s.setHeroName);
   const setSfxEnabled = useGameStore((s) => s.setSfxEnabled);
+  const setMusicEnabled = useGameStore((s) => s.setMusicEnabled);
+  const setMusicVolume = useGameStore((s) => s.setMusicVolume);
   const resetSave = useGameStore((s) => s.resetSave);
+
+  const musicState = useSyncExternalStore(bgMusic.subscribe, bgMusic.getSnapshot);
 
   const [nameInput, setNameInput] = useState(heroName);
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -53,7 +71,7 @@ export function SettingsModal({ onClose, onResetComplete }: SettingsModalProps) 
       aria-label="Game Settings"
     >
       <div
-        className="w-full max-w-md rounded-xl border border-slate-700 bg-[#101624] p-6 shadow-2xl space-y-6"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl border border-slate-700 bg-[#101624] p-6 shadow-2xl space-y-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-800 pb-4">
@@ -91,12 +109,80 @@ export function SettingsModal({ onClose, onResetComplete }: SettingsModalProps) 
           </div>
         </form>
 
-        {/* Web Audio SFX Toggle (Default OFF) */}
+        {/* Background Music Controls */}
+        <div className="space-y-3 py-3 border-t border-slate-800">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <div className="text-sm font-semibold text-slate-100">Background Music</div>
+              <div className="text-xs text-slate-400">
+                Medieval soundtrack (random rotation during play).
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMusicEnabled(!musicEnabled);
+                playSfx('click', sfxEnabled);
+              }}
+              aria-pressed={musicEnabled}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                musicEnabled
+                  ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
+                  : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {musicEnabled ? <Music className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              {musicEnabled ? 'On' : 'Off'}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <label htmlFor="music-volume-slider" className="text-[11px] font-medium text-slate-400 w-14 shrink-0">
+              Volume
+            </label>
+            <input
+              id="music-volume-slider"
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(musicVolume * 100)}
+              onChange={(e) => setMusicVolume(Number(e.target.value) / 100)}
+              disabled={!musicEnabled}
+              className="flex-1 accent-amber-400 cursor-pointer disabled:opacity-40"
+            />
+            <span className="text-[11px] text-slate-300 tabular-nums w-9 text-right shrink-0">
+              {Math.round(musicVolume * 100)}%
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-slate-400 truncate">
+              {musicState.currentTrack
+                ? `Now playing: ${musicState.currentTrack.label} (${musicState.currentTrack.id})`
+                : 'Ready to play medieval tracks'}
+            </span>
+            <button
+              type="button"
+              disabled={!musicEnabled}
+              onClick={() => {
+                bgMusic.skipTrack();
+                playSfx('click', sfxEnabled);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-700 hover:border-slate-500 bg-slate-900 text-[11px] font-semibold text-slate-200 disabled:opacity-40 transition-colors whitespace-nowrap shrink-0"
+            >
+              <SkipForward className="w-3.5 h-3.5" />
+              Next Track
+            </button>
+          </div>
+        </div>
+
+        {/* Web Audio SFX Toggle */}
         <div className="flex items-center justify-between gap-4 py-3 border-y border-slate-800">
           <div>
             <div className="text-sm font-semibold text-slate-100">Sound Effects</div>
             <div className="text-xs text-slate-400">
-              Synthesized battle hits, card flips, and forge chimes (off by default).
+              Synthesized battle hits, card flips, and forge chimes.
             </div>
           </div>
           <button
