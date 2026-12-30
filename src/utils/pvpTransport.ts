@@ -351,6 +351,7 @@ export class PvpRoomTransport {
       channel.onMessage((payload, ctx) => {
         if (this.closed) return;
         if (!this.peerLock.acceptMessage(ctx.peerId)) return;
+        this.lockedConnected = true;
         try {
           const parsed = JSON.parse(payload) as PvpMessage;
           if (parsed && typeof parsed.type === 'string') {
@@ -393,10 +394,17 @@ export class PvpRoomTransport {
   }
 
   send(msg: PvpMessage): void {
-    if (this.closed || !this.sendRaw) return;
+    if (this.closed || !this.sendRaw || !this.lockedConnected) return;
+    const lockedPeer = this.peerLock.getLockedPeerId();
+    if (!lockedPeer) return;
     try {
-      const lockedPeer = this.peerLock.getLockedPeerId();
-      void this.sendRaw(JSON.stringify(msg), lockedPeer ?? undefined);
+      const activePeers = this.room?.getPeers?.();
+      if (activePeers && !(lockedPeer in activePeers)) {
+        return;
+      }
+      void Promise.resolve(this.sendRaw(JSON.stringify(msg), lockedPeer)).catch(() => {
+        // Ignore transient disconnect/inactive-peer rejections during P2P send
+      });
     } catch {
       // Best-effort P2P send
     }
@@ -409,7 +417,9 @@ export class PvpRoomTransport {
     this.peerLock.reset();
     if (this.room) {
       try {
-        void this.room.leave();
+        void Promise.resolve(this.room.leave()).catch(() => {
+          // Ignore async cleanup errors
+        });
       } catch {
         // Ignore cleanup errors
       }
