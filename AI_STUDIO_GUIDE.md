@@ -46,5 +46,5 @@ Always access game data and static assets through `src/data/index.ts` and `impor
 ## 4. Best Practices in AI Studio
 
 - **One phase per prompt:** Keep changes focused and verifiable. Use AI Studio's checkpoint/revert if an edit introduces regressions.
-- **Protect existing saves:** Whenever adding persisted fields to `useGameStore.ts`, increment `persist` `version` (currently `version: 3` → next is `version: 4`), populate safe defaults in `migrateGameState`, and add a Vitest migration test.
+- **Protect existing saves:** Whenever adding persisted fields to `useGameStore.ts`, increment `persist` `version` (currently `version: 4` → next is `version: 5`), populate safe defaults in `migrateGameState`, and add a Vitest migration test.
 - **Keep `src/engine/` pure:** Never allow `Math.random()`, `Date.now()`, or React imports inside `src/engine/`; all battle randomness must advance `BattleState.rngState` via `src/engine/rng.ts`.

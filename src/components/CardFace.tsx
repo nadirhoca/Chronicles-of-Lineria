@@ -557,9 +557,13 @@ export function CardFace({
       <>
         <div
           onClick={handleClick}
-          className={`group relative inline-block rounded-lg transition-transform duration-150 ${
+          className={`group relative inline-block rounded-lg overflow-hidden transition-transform duration-150 ${
             onClick || enableZoom ? 'cursor-pointer hover:-translate-y-0.5' : ''
-          } ${selected ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-[#0b0f1a]' : ''} ${
+          } ${
+            selected
+              ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-[#0b0f1a]'
+              : rarityGlowClass(card.stars)
+          } ${
             dimmed ? 'opacity-50 grayscale-[35%]' : ''
           } ${className}`}
         >
@@ -586,9 +590,14 @@ export function CardFace({
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}
               loading="lazy"
-              className={`pixelated w-full h-auto rounded-lg block select-none ${rarityGlowClass(
-                card.stars
-              )}`}
+              className="pixelated w-full h-auto rounded-lg block select-none"
+            />
+          )}
+
+          {card.stars === 5 && (
+            <div
+              aria-hidden="true"
+              className="legendary-foil-sheen pointer-events-none absolute inset-0 rounded-lg"
             />
           )}
 
@@ -732,6 +741,13 @@ export function CardFace({
             <div className="w-full h-full flex items-center justify-center text-xs text-slate-400">
               {card.name}
             </div>
+          )}
+
+          {card.stars === 5 && (
+            <div
+              aria-hidden="true"
+              className="legendary-foil-sheen pointer-events-none absolute inset-0 rounded-lg"
+            />
           )}
 
           {/* Shield overlay badge */}

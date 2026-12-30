@@ -16,7 +16,9 @@ A tactical, 100% client-side dark-fantasy lane card battler built with **React 1
 - **Pure, Deterministic Seeded Combat Engine (`src/engine/`):**
   - Zero React/DOM dependencies; powered by a seeded `mulberry32` PRNG stored inside `BattleState`.
   - **Skip to Result** (`runBattleToEnd`) runs the exact same turn loop to completion with 100% bit-for-bit parity against manual turn stepping.
-  - **Live Unit, Aura & Status Inspection:** Tap any unit or status badge during battle to view live HP/ATK deltas, shield, cooldown, active aura sources (`*_power`, `*_guard`, `battle_hymn`), and remaining status turns.
+    - **Live Unit, Aura, Status & Combat VFX System:**
+    - Tap any unit or status badge during battle to view live HP/ATK deltas, shield, cooldown, active aura sources (`*_power`, `*_guard`, `battle_hymn`), and remaining status turns.
+    - Battlefield skill & hit VFX overlays (physical sword-slash arcs, elemental fire/lightning/frost/poison magic bursts, pure pierce beams, hexagonal Aegis shield ripples, rising heal motes, persistent status rims, Hero hit shake + crimson flash, and `520ms` lane ghost outros for **Death**, **Exile**, and **Resurrection**).
   - **Post-Battle MVP Summary & Log Export:** Per-card damage dealt and healing done (including attributed Burn `50`/`60` and Poison `40` DOT ticks), MVP highlight, and full JSON/TXT battle log export.
 - **10-Stage Progressive Campaign:**
   - Pre-battle side-by-side **Matchup Preview** comparing your War Deck against the enemy commander's deck.
@@ -29,11 +31,12 @@ A tactical, 100% client-side dark-fantasy lane card battler built with **React 1
   - Hero Level `0 → 100` scaling War Deck Cost (`10 → 210`), Deck Slots (`3 → 10`), and Hero Max HP (`1,000 → 20,800`).
   - Upgrade cards from `Lv 0 → Lv 10` using Gold or **Duplicate Sacrifice** (`+1` free level, unlocking new skills at `Lv 5` and `Lv 10` while keeping card Deck Cost permanently fixed), or salvage extras for Gold.
   - **Standard Pack (`50` Gold)** for `1★–3★` recruits & duplicate fusion fodder, and **Lineria Pack (`600` Gold)** for `2★–5★` pulls with **10-pull `4★+`** and **25-pull `5★`** pity protection.
-- **Medieval Soundtrack, Web Audio SFX & Welcome Screen:**
+- **Medieval Soundtrack, 28-Cue Web Audio RPG SFX & UI Animations:**
   - Personalized Welcome Screen (`Name Your Warden` for new players, quick stage continuation for returning saves).
-  - 5-track medieval soundtrack (`bgmusic01.mp3` intro theme + non-repeating random gameplay rotation across `bgmusic02`–`bgmusic05`) with navbar mute toggle, volume slider, track skip, and synthesized Web Audio combat SFX.
+  - 5-track medieval soundtrack (`bgmusic01.mp3` intro theme + non-repeating random gameplay rotation across `bgmusic02`–`bgmusic05`) with navbar mute toggle, independent music & SFX volume sliders, and track skip.
+  - Procedural `0 KB` Web Audio RPG SFX synthesizer (`28` layered oscillator + filtered-noise cues with staggered multi-cue turn choreography `playBattleTurnSfx`), `5★` holographic foil sheen, `4★`/`5★` Summon anticipation & shockwave bursts, Card Forge anvil strike sparks, and Thief ambush stings.
 - **Versioned Local Saves (`localStorage`):**
-  - Zustand `persist` store (`version: 3`) with automatic non-destructive migrations (`v1 → v2 → v3`) and one-click save reset confirmation in Settings.
+  - Zustand `persist` store (`version: 4` with headless `safeStorage` fallback) and automatic non-destructive migrations (`v1 → v2 → v3 → v4`) plus confirmed save reset in Settings.
 
 ---
 

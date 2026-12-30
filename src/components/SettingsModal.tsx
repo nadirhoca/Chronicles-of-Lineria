@@ -24,11 +24,13 @@ interface SettingsModalProps {
 export function SettingsModal({ onClose, onResetComplete }: SettingsModalProps) {
   const heroName = useGameStore((s) => s.hero.name);
   const sfxEnabled = useGameStore((s) => s.sfxEnabled);
+  const sfxVolume = useGameStore((s) => s.sfxVolume);
   const musicEnabled = useGameStore((s) => s.musicEnabled);
   const musicVolume = useGameStore((s) => s.musicVolume);
   const lastBattleLog = useGameStore((s) => s.lastBattleLog);
   const setHeroName = useGameStore((s) => s.setHeroName);
   const setSfxEnabled = useGameStore((s) => s.setSfxEnabled);
+  const setSfxVolume = useGameStore((s) => s.setSfxVolume);
   const setMusicEnabled = useGameStore((s) => s.setMusicEnabled);
   const setMusicVolume = useGameStore((s) => s.setMusicVolume);
   const resetSave = useGameStore((s) => s.resetSave);
@@ -177,27 +179,49 @@ export function SettingsModal({ onClose, onResetComplete }: SettingsModalProps) 
           </div>
         </div>
 
-        {/* Web Audio SFX Toggle */}
-        <div className="flex items-center justify-between gap-4 py-3 border-y border-slate-800">
-          <div>
-            <div className="text-sm font-semibold text-slate-100">Sound Effects</div>
-            <div className="text-xs text-slate-400">
-              Synthesized battle hits, card flips, and forge chimes.
+        {/* Web Audio SFX Controls */}
+        <div className="space-y-3 py-3 border-y border-slate-800">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <div className="text-sm font-semibold text-slate-100">Sound Effects</div>
+              <div className="text-xs text-slate-400">
+                Synthesized battle hits, card flips, and forge chimes.
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={handleToggleSfx}
+              aria-pressed={sfxEnabled}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                sfxEnabled
+                  ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
+                  : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {sfxEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              {sfxEnabled ? 'On' : 'Off'}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleToggleSfx}
-            aria-pressed={sfxEnabled}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-              sfxEnabled
-                ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
-                : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {sfxEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            {sfxEnabled ? 'On' : 'Off'}
-          </button>
+
+          <div className="flex items-center gap-3">
+            <label htmlFor="sfx-volume-slider" className="text-[11px] font-medium text-slate-400 w-14 shrink-0">
+              Volume
+            </label>
+            <input
+              id="sfx-volume-slider"
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(sfxVolume * 100)}
+              onChange={(e) => setSfxVolume(Number(e.target.value) / 100)}
+              disabled={!sfxEnabled}
+              className="flex-1 accent-amber-400 cursor-pointer disabled:opacity-40"
+            />
+            <span className="text-[11px] text-slate-300 tabular-nums w-9 text-right shrink-0">
+              {Math.round(sfxVolume * 100)}%
+            </span>
+          </div>
         </div>
 
         {/* Last Battle Log Export */}

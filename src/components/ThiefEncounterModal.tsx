@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Coins, Shield, Sparkles, Swords } from 'lucide-react';
 import { THIEF_IMAGE_URL, cardImageUrl, getCard, statsAtLevel } from '../data';
 import { getThiefRewardRates, type ThiefEncounter } from '../engine/thiefHunt';
 import { useGameStore } from '../store/useGameStore';
+import { playSfx } from '../utils/sfx';
 import { CardInspectModal } from './CardFace';
 
 interface ThiefEncounterModalProps {
@@ -18,7 +19,15 @@ export function ThiefEncounterModal({
 }: ThiefEncounterModalProps) {
   const currentGold = useGameStore((s) => s.hero.gold);
   const winsWithout4Plus = useGameStore((s) => s.thiefWinsWithout4Plus);
+  const sfxEnabled = useGameStore((s) => s.sfxEnabled);
   const [inspectCard, setInspectCard] = useState<{ cardId: string; level: number } | null>(null);
+  const playedRef = useRef(false);
+
+  useEffect(() => {
+    if (playedRef.current) return;
+    playedRef.current = true;
+    playSfx('thief_alert', sfxEnabled);
+  }, [sfxEnabled]);
 
   const liveStake = Math.max(0, Math.min(200, Math.floor(currentGold)));
   const pctDelta = Math.round((encounter.strengthMultiplier - 1) * 100);
@@ -40,7 +49,7 @@ export function ThiefEncounterModal({
         aria-modal="true"
         aria-label={`${encounter.enemyName} encountered`}
       >
-        <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-xl border border-amber-500/50 bg-[#101624] p-4 sm:p-6 shadow-2xl space-y-4">
+        <div className="animate-thief-ambush w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-xl border border-amber-500/50 bg-[#101624] p-4 sm:p-6 shadow-2xl space-y-4">
           {/* Header + Picture */}
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <img

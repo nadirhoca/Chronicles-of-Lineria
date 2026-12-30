@@ -16,7 +16,7 @@ import type { ThiefEncounter } from './engine/thiefHunt';
 import type { CampaignStage } from './types/game';
 import { useGameStore } from './store/useGameStore';
 import { bgMusic } from './utils/bgMusic';
-import { playSfx } from './utils/sfx';
+import { playSfx, setGlobalSfxVolume } from './utils/sfx';
 
 const NAV_ITEMS: Array<{ id: Exclude<ScreenId, 'battle' | 'collection'>; label: string }> = [
   { id: 'hub', label: 'Hub' },
@@ -33,6 +33,7 @@ export default function App() {
   const musicEnabled = useGameStore((s) => s.musicEnabled);
   const musicVolume = useGameStore((s) => s.musicVolume);
   const sfxEnabled = useGameStore((s) => s.sfxEnabled);
+  const sfxVolume = useGameStore((s) => s.sfxVolume);
   const setMusicEnabled = useGameStore((s) => s.setMusicEnabled);
   const [activeStageNumber, setActiveStageNumber] = useState<number>(1);
   const [previewStageNumber, setPreviewStageNumber] = useState<number | null>(null);
@@ -50,6 +51,10 @@ export default function App() {
       volume: musicVolume,
     });
   }, [showWelcome, musicEnabled, musicVolume]);
+
+  useEffect(() => {
+    setGlobalSfxVolume(sfxVolume);
+  }, [sfxVolume]);
 
   const activeStage = getCampaignStage(activeStageNumber) ?? CAMPAIGN_STAGES[0];
   const previewStage =

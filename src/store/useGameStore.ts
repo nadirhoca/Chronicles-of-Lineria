@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import type { CardDefinition, HeroProfile, OwnedCard, StarRating } from '../types/game';
 import { CARDS, CARD_BY_ID, getCard } from '../data';
 import { applyXp } from '../engine/heroProgression';
@@ -19,6 +19,47 @@ import {
   type ThiefTier,
 } from '../engine/thiefHunt';
 import type { BattleLogRecord } from '../utils/battleLogExport';
+import { setGlobalSfxVolume } from '../utils/sfx';
+
+const memoryStorage = new Map<string, string>();
+
+function getNativeLocalStorage(): Storage | null {
+  try {
+    if (
+      typeof localStorage !== 'undefined' &&
+      typeof localStorage.getItem === 'function' &&
+      typeof localStorage.setItem === 'function'
+    ) {
+      return localStorage;
+    }
+  } catch {
+    // Ignore environments where accessing localStorage throws
+  }
+  return null;
+}
+
+const safeStorage: StateStorage = {
+  getItem: (name) => {
+    const ls = getNativeLocalStorage();
+    return ls ? ls.getItem(name) : (memoryStorage.get(name) ?? null);
+  },
+  setItem: (name, value) => {
+    const ls = getNativeLocalStorage();
+    if (ls) {
+      ls.setItem(name, value);
+    } else {
+      memoryStorage.set(name, value);
+    }
+  },
+  removeItem: (name) => {
+    const ls = getNativeLocalStorage();
+    if (ls) {
+      ls.removeItem(name);
+    } else {
+      memoryStorage.delete(name);
+    }
+  },
+};
 
 export type PackType = 'standard' | 'lineria';
 
@@ -92,6 +133,7 @@ interface GameStoreState {
   hero: HeroProfile;
   clearedStages: number[];
   sfxEnabled: boolean;
+  sfxVolume: number;
   musicEnabled: boolean;
   musicVolume: number;
   nextInstanceSeq: number;
@@ -104,6 +146,7 @@ interface GameStoreState {
   // Actions
   setHeroName: (name: string) => void;
   setSfxEnabled: (enabled: boolean) => void;
+  setSfxVolume: (volume: number) => void;
   setMusicEnabled: (enabled: boolean) => void;
   setMusicVolume: (volume: number) => void;
   addCardToDeck: (instanceId: string) => ActionResult;
@@ -133,6 +176,7 @@ function createInitialState(): Pick<
   | 'hero'
   | 'clearedStages'
   | 'sfxEnabled'
+  | 'sfxVolume'
   | 'musicEnabled'
   | 'musicVolume'
   | 'nextInstanceSeq'
@@ -166,6 +210,7 @@ function createInitialState(): Pick<
     },
     clearedStages: [],
     sfxEnabled: true,
+    sfxVolume: 0.7,
     musicEnabled: true,
     musicVolume: 0.35,
     nextInstanceSeq: 7,
@@ -204,6 +249,12 @@ export const useGameStore = create<GameStoreState>()(
       },
 
       setSfxEnabled: (enabled) => set({ sfxEnabled: enabled }),
+
+      setSfxVolume: (volume) => {
+        const clamped = Math.min(1, Math.max(0, Number.isFinite(volume) ? volume : 0.7));
+        set({ sfxVolume: clamped });
+        setGlobalSfxVolume(clamped);
+      },
 
       setMusicEnabled: (enabled) => set({ musicEnabled: enabled }),
 
@@ -503,12 +554,15 @@ export const useGameStore = create<GameStoreState>()(
       saveBattleLog: (record) => set({ lastBattleLog: record }),
 
       resetSave: () => {
-        set(createInitialState());
+        const initial = createInitialState();
+        set(initial);
+        setGlobalSfxVolume(initial.sfxVolume);
       },
     }),
     {
       name: 'chronicles-of-lineria-save-v1',
-      version: 3,
+      version: 4,
+      storage: createJSONStorage(() => safeStorage),
       migrate: (persistedState: unknown, version: number) =>
         migrateGameState(persistedState, version),
     }
@@ -547,6 +601,10 @@ export function migrateGameState(persistedState: unknown, version = 0) {
       : typeof saved.sfxEnabled === 'boolean'
       ? saved.sfxEnabled
       : base.sfxEnabled,
+    sfxVolume:
+      typeof saved.sfxVolume === 'number' && Number.isFinite(saved.sfxVolume)
+        ? Math.min(1, Math.max(0, saved.sfxVolume))
+        : base.sfxVolume,
     musicEnabled:
       typeof saved.musicEnabled === 'boolean' ? saved.musicEnabled : base.musicEnabled,
     musicVolume:

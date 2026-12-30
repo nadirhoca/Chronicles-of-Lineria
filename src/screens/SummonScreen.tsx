@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Coins, Sparkles } from 'lucide-react';
 import type { CardDefinition } from '../types/game';
 import { cardImageUrl, getSkill } from '../data';
@@ -28,9 +28,29 @@ export function SummonScreen() {
   const [revealedCard, setRevealedCard] = useState<CardDefinition | null>(null);
   const [isFlipped, setIsFlipped] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
+  const [chargeTier, setChargeTier] = useState<0 | 1 | 4 | 5>(0);
+  const [burstKey, setBurstKey] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [history, setHistory] = useState<PullHistoryItem[]>([]);
   const [inspectCard, setInspectCard] = useState<CardDefinition | null>(null);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const id of timersRef.current) {
+        window.clearTimeout(id);
+      }
+      timersRef.current = [];
+    };
+  }, []);
+
+  const scheduleTimer = (fn: () => void, delayMs: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, delayMs);
+    timersRef.current.push(id);
+  };
 
   const handleSummon = (packType: PackType) => {
     if (isAnimating) return;
@@ -43,21 +63,34 @@ export function SummonScreen() {
 
     const pulled = result.cardDef;
     const pullId = result.ownedCard.instanceId;
+    const tier: 1 | 4 | 5 = pulled.stars === 5 ? 5 : pulled.stars === 4 ? 4 : 1;
+    const chargeDelay = tier === 5 ? 560 : tier === 4 ? 420 : 240;
+
     setIsAnimating(true);
     setIsFlipped(false);
+    setChargeTier(tier);
     setRevealedCard(pulled);
 
-    // Brief suspense before flipping from CardBack to pulled card face
-    window.setTimeout(() => {
+    // Rarity-scaled suspense before flipping from CardBack to pulled card face
+    scheduleTimer(() => {
+      setChargeTier(0);
       setIsFlipped(true);
-      playSfx('flip', sfxEnabled);
+      if (tier === 5) {
+        setBurstKey((k) => k + 1);
+        playSfx('summon_legendary', sfxEnabled);
+      } else if (tier === 4) {
+        setBurstKey((k) => k + 1);
+        playSfx('summon_epic', sfxEnabled);
+      } else {
+        playSfx('flip', sfxEnabled);
+      }
       setHistory((prev) =>
         [{ id: pullId, card: pulled, packName: PACK_CONFIG[packType].name }, ...prev].slice(0, 12)
       );
-      window.setTimeout(() => {
+      scheduleTimer(() => {
         setIsAnimating(false);
       }, 450);
-    }, 240);
+    }, chargeDelay);
   };
 
   return (
@@ -181,8 +214,54 @@ export function SummonScreen() {
         </div>
 
         {/* Interactive Flip-Reveal Stage */}
-        <section className="rounded-xl border border-slate-800 bg-[#111827] p-6 flex flex-col items-center justify-center text-center">
-          <div className="flip-perspective w-[210px] h-[294px]">
+        <section className="relative overflow-hidden rounded-xl border border-slate-800 bg-[#111827] p-6 flex flex-col items-center justify-center text-center">
+          {/* Anticipation backdrop glow */}
+          {chargeTier === 4 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.22),transparent_68%)] animate-pulse"
+            />
+          )}
+          {chargeTier === 5 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(251,191,36,0.26),rgba(56,189,248,0.18)_42%,rgba(168,85,247,0.16)_66%,transparent_80%)] animate-pulse"
+            />
+          )}
+
+          <div
+            className={`relative flip-perspective w-[210px] h-[294px] ${
+              chargeTier === 4
+                ? 'animate-summon-charge-4'
+                : chargeTier === 5
+                ? 'animate-summon-charge-5'
+                : ''
+            }`}
+          >
+            {/* 4★ / 5★ Shockwave Burst Rings */}
+            {burstKey > 0 && isFlipped && revealedCard?.stars === 4 && (
+              <div
+                key={`burst-4-${burstKey}`}
+                aria-hidden="true"
+                className="animate-summon-burst pointer-events-none absolute inset-0 rounded-xl border-2 border-amber-400/85 shadow-[0_0_28px_rgba(245,158,11,0.55)]"
+              />
+            )}
+            {burstKey > 0 && isFlipped && revealedCard?.stars === 5 && (
+              <>
+                <div
+                  key={`burst-5a-${burstKey}`}
+                  aria-hidden="true"
+                  className="animate-summon-burst pointer-events-none absolute inset-0 rounded-xl border-2 border-amber-300/90 shadow-[0_0_34px_rgba(251,191,36,0.65)]"
+                />
+                <div
+                  key={`burst-5b-${burstKey}`}
+                  aria-hidden="true"
+                  style={{ animationDelay: '90ms' }}
+                  className="animate-summon-burst pointer-events-none absolute -inset-3 rounded-2xl border-2 border-sky-400/85 shadow-[0_0_36px_rgba(56,189,248,0.55)]"
+                />
+              </>
+            )}
+
             <div className={`flip-card-inner relative w-full h-full ${isFlipped ? 'is-flipped' : ''}`}>
               {/* Front: Card Back */}
               <div className="flip-card-face absolute inset-0 flex items-center justify-center">
@@ -195,7 +274,7 @@ export function SummonScreen() {
                   <button
                     type="button"
                     onClick={() => setInspectCard(revealedCard)}
-                    className="w-full h-full rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                    className="relative overflow-hidden w-full h-full rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                     title="Click to inspect pulled card"
                   >
                     <img
@@ -206,6 +285,12 @@ export function SummonScreen() {
                         revealedCard.stars
                       )}`}
                     />
+                    {revealedCard.stars === 5 && (
+                      <div
+                        aria-hidden="true"
+                        className="legendary-foil-sheen pointer-events-none absolute inset-0 rounded-lg"
+                      />
+                    )}
                   </button>
                 )}
               </div>
@@ -213,7 +298,19 @@ export function SummonScreen() {
           </div>
 
           {revealedCard && isFlipped ? (
-            <div className="mt-4 space-y-1">
+            <div className="relative mt-4 space-y-1.5">
+              {revealedCard.stars === 4 && (
+                <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-amber-400/60 bg-amber-500/20 text-[11px] font-bold tracking-wider text-amber-300 shadow-sm">
+                  <Sparkles className="w-3 h-3" />
+                  EPIC 4★!
+                </div>
+              )}
+              {revealedCard.stars === 5 && (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-amber-300/70 bg-gradient-to-r from-amber-500/25 via-sky-500/25 to-violet-500/25 text-xs font-extrabold tracking-widest text-amber-200 shadow-[0_0_18px_rgba(251,191,36,0.35)]">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                  LEGENDARY 5★!
+                </div>
+              )}
               <div className="font-display text-lg font-bold text-slate-100">
                 {revealedCard.name}
               </div>
@@ -231,8 +328,20 @@ export function SummonScreen() {
                 {getSkill(revealedCard.skills[0].skillId).category}
               </div>
             </div>
+          ) : chargeTier === 5 ? (
+            <p className="relative mt-4 text-xs font-semibold text-amber-200 animate-pulse max-w-[230px]">
+              Prismatic energy surges from the altar...
+            </p>
+          ) : chargeTier === 4 ? (
+            <p className="relative mt-4 text-xs font-semibold text-amber-300 animate-pulse max-w-[230px]">
+              A golden aura gathers around the seal...
+            </p>
+          ) : chargeTier === 1 ? (
+            <p className="relative mt-4 text-xs text-slate-300 max-w-[230px]">
+              Breaking the summon seal...
+            </p>
           ) : (
-            <p className="mt-4 text-xs text-slate-400 max-w-[230px]">
+            <p className="relative mt-4 text-xs text-slate-400 max-w-[230px]">
               Choose a pack to reveal a new warrior from the 100-card roster.
             </p>
           )}

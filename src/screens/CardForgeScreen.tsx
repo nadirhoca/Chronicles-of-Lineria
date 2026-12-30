@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -38,6 +38,19 @@ export function CardForgeScreen() {
   const [statusMessage, setStatusMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null
   );
+  const [forgeAnimKey, setForgeAnimKey] = useState(0);
+  const [showForgeFlash, setShowForgeFlash] = useState(false);
+  const [unlockedMilestoneLevel, setUnlockedMilestoneLevel] = useState<5 | 10 | null>(null);
+
+  useEffect(() => {
+    if (forgeAnimKey === 0) {
+      setShowForgeFlash(false);
+      return;
+    }
+    setShowForgeFlash(true);
+    const id = window.setTimeout(() => setShowForgeFlash(false), 420);
+    return () => window.clearTimeout(id);
+  }, [forgeAnimKey]);
 
   const filteredCards = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -71,12 +84,15 @@ export function CardForgeScreen() {
 
   const handleGoldUpgrade = () => {
     if (!selectedOwned || !selectedDef) return;
+    const newLevel = selectedOwned.level + 1;
     const res = upgradeCardWithGold(selectedOwned.instanceId);
     if (res.ok) {
       playSfx('upgrade', sfxEnabled);
+      setForgeAnimKey((k) => k + 1);
+      setUnlockedMilestoneLevel(newLevel === 5 || newLevel === 10 ? newLevel : null);
       setStatusMessage({
         type: 'ok',
-        text: `Upgraded ${selectedDef.name} to Level ${selectedOwned.level + 1}!`,
+        text: `Upgraded ${selectedDef.name} to Level ${newLevel}!`,
       });
     } else {
       setStatusMessage({ type: 'err', text: res.reason ?? 'Upgrade failed.' });
@@ -85,12 +101,15 @@ export function CardForgeScreen() {
 
   const handleDuplicateSacrifice = (fodderInstanceId: string) => {
     if (!selectedOwned || !selectedDef) return;
+    const newLevel = selectedOwned.level + 1;
     const res = upgradeCardWithDuplicate(selectedOwned.instanceId, fodderInstanceId);
     if (res.ok) {
       playSfx('upgrade', sfxEnabled);
+      setForgeAnimKey((k) => k + 1);
+      setUnlockedMilestoneLevel(newLevel === 5 || newLevel === 10 ? newLevel : null);
       setStatusMessage({
         type: 'ok',
-        text: `Sacrificed duplicate to forge ${selectedDef.name} to Level ${selectedOwned.level + 1} for free!`,
+        text: `Sacrificed duplicate to forge ${selectedDef.name} to Level ${newLevel} for free!`,
       });
     } else {
       setStatusMessage({ type: 'err', text: res.reason ?? 'Duplicate sacrifice failed.' });
@@ -107,8 +126,11 @@ export function CardForgeScreen() {
     const res = salvageCard(selectedOwned.instanceId);
     setConfirmSalvageId(null);
     if (res.ok) {
+      playSfx('salvage', sfxEnabled);
       const remaining = useGameStore.getState().hero.ownedCards;
       setSelectedId(remaining[0]?.instanceId ?? '');
+      setForgeAnimKey(0);
+      setUnlockedMilestoneLevel(null);
       setStatusMessage({
         type: 'ok',
         text: `Salvaged ${targetName} for +${(res.goldRefunded ?? 0).toLocaleString()} Gold!`,
@@ -200,6 +222,8 @@ export function CardForgeScreen() {
                     setSelectedId(owned.instanceId);
                     setConfirmSalvageId(null);
                     setStatusMessage(null);
+                    setForgeAnimKey(0);
+                    setUnlockedMilestoneLevel(null);
                   }}
                   className={`w-full text-left rounded-lg border px-3 py-2.5 flex items-center justify-between gap-2 transition-colors ${
                     isSelected
@@ -254,13 +278,47 @@ export function CardForgeScreen() {
             <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-6 items-start">
               {/* Full Pixelated Card Face */}
               <div className="flex flex-col items-center">
-                <CardFace
-                  cardId={selectedDef.id}
-                  level={selectedOwned.level}
-                  variant="full"
-                  enableZoom
-                  className="w-[240px]"
-                />
+                <div
+                  key={`forge-preview-${forgeAnimKey}`}
+                  className={`relative inline-block ${forgeAnimKey > 0 ? 'animate-forge-strike' : ''}`}
+                >
+                  <CardFace
+                    cardId={selectedDef.id}
+                    level={selectedOwned.level}
+                    variant="full"
+                    enableZoom
+                    className="w-[240px]"
+                  />
+
+                  {forgeAnimKey > 0 && (
+                    <>
+                      <div
+                        aria-hidden="true"
+                        className="animate-summon-burst pointer-events-none absolute -inset-1 rounded-xl border-2 border-amber-400/90 shadow-[0_0_26px_rgba(245,158,11,0.65)]"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute inset-0 rounded-lg bg-amber-400/20 transition-opacity duration-300 ${
+                          showForgeFlash ? 'opacity-100' : 'opacity-0'
+                        }`}
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="animate-float-text pointer-events-none absolute left-1/2 top-4 z-20 whitespace-pre rounded-full border border-amber-300/70 bg-slate-950/90 px-3 py-1 text-xs font-mono font-bold text-amber-200 shadow-lg tabular-nums"
+                      >
+                        {`+${selectedDef.atkPerLevel} ATK  +${selectedDef.hpPerLevel} HP`}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {unlockedMilestoneLevel && (
+                  <div className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-amber-400/70 bg-amber-500/20 text-xs font-bold text-amber-200 shadow-[0_0_16px_rgba(245,158,11,0.35)] animate-pulse">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                    Lv {unlockedMilestoneLevel} Skill Unlocked!
+                  </div>
+                )}
+
                 <div className="mt-3 flex items-center gap-1.5 text-xs text-slate-400">
                   <Lock className="w-3.5 h-3.5 text-amber-400" />
                   <span className="tabular-nums">
@@ -442,11 +500,15 @@ export function CardForgeScreen() {
                     const unlocked = selectedOwned.level >= slot.unlockLevel;
                     const unlocksNext =
                       !isMaxed && selectedOwned.level + 1 === slot.unlockLevel;
+                    const justUnlocked =
+                      unlockedMilestoneLevel === slot.unlockLevel && unlocked;
                     return (
                       <div
                         key={`${slot.unlockLevel}-${slot.skillId}`}
-                        className={`rounded-lg border p-3 ${
-                          unlocked
+                        className={`rounded-lg border p-3 transition-shadow ${
+                          justUnlocked
+                            ? 'border-amber-400 bg-amber-950/35 ring-2 ring-amber-400/75 shadow-[0_0_18px_rgba(245,158,11,0.3)] animate-pulse'
+                            : unlocked
                             ? 'border-slate-700 bg-slate-900/80'
                             : unlocksNext
                             ? 'border-amber-500/60 bg-amber-950/20'

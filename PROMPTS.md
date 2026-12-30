@@ -15,7 +15,7 @@ Follow these standing rules for the entire session:
 3. Resolve all static asset URLs through import.meta.env.BASE_URL helpers (cardImageUrl, CARD_BACK_URL, THIEF_IMAGE_URL, bgMusic) and always render pixel art with the CSS class `pixelated`.
 4. Do NOT add Gemini/AI API calls, backend servers, external databases, or API keys. Everything runs 100% client-side in the browser.
 5. Keep src/engine/ 100% pure TypeScript: ZERO React/DOM imports, ZERO Math.random(), and ZERO Date.now(). Route all battle randomness through src/engine/rng.ts (mulberry32) stored in BattleState.rngState so stepTurn and runBattleToEnd always match bit-for-bit.
-6. Preserve player saves in src/store/useGameStore.ts: whenever persisted state changes, increment Zustand `persist` `version` (currently version: 3), update `migrateGameState()` with safe defaults, and add a migration unit test.
+6. Preserve player saves in src/store/useGameStore.ts: whenever persisted state changes, increment Zustand `persist` `version` (currently version: 4), update `migrateGameState()` with safe defaults, and add a migration unit test.
 7. Maintain the no-infinite-gold invariant: expected salvage value of every summon pack must remain strictly below its pack cost.
 8. Ensure every new modal and screen works cleanly down to 375px mobile viewport width, and verify both `npm test` and `npm run build` pass before finishing.
 ```
@@ -28,7 +28,7 @@ Follow these standing rules for the entire session:
 Read FEATURE_ROADMAP.md and GAME_SPEC.md carefully.
 Implement Phase 2 (Runes) only, strictly following all Ground Rules in FEATURE_ROADMAP.md:
 - Keep src/engine/ pure and deterministic (mulberry32 rngState, full parity with runBattleToEnd).
-- Bump Zustand persist version from 3 to 4 in src/store/useGameStore.ts and extend migrateGameState so existing v1/v2/v3 saves load seamlessly.
+- Bump Zustand persist version from 4 to 5 in src/store/useGameStore.ts and extend migrateGameState so existing v1/v2/v3/v4 saves load seamlessly.
 - Ensure all UI additions work at 375px width.
 - Add Vitest unit tests covering trigger conditions, non-triggers, charge exhaustion, and save migration, and update GAME_SPEC.md.
 Run `npm test` and `npm run build` and summarize what changed.

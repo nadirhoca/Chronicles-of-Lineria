@@ -9,11 +9,11 @@
 - **Framework:** React `18.3` + TypeScript `5.6` + Vite `5.4` (`base: './'` for root and subpath static hosting)
 - **Styling:** Tailwind CSS `3.4` + custom CSS keyframes for combat lunges, damage shake, rarity glows, and low-HP warnings
 - **Typography:** Google Fonts `Cinzel` (dark-fantasy display headings) and `Press Start 2P` (crisp pixel card typography and cooldown overlays)
-- **State & Persistence:** Zustand `4.5` with `persist` middleware (`localStorage` key `chronicles-of-lineria-save-v1`, currently schema **`version: 3`** with non-destructive `migrate` support)
+- **State & Persistence:** Zustand `4.5` with `persist` middleware (`localStorage` key `chronicles-of-lineria-save-v1`, currently schema **`version: 4`** with headless `safeStorage` fallback and non-destructive `migrateGameState` support)
 - **Visual & Audio Assets (`public/assets/`, resolved via `import.meta.env.BASE_URL`):**
   - `public/assets/cards/{cardId}.webp` (`100` composed `480×672` pixel-art card faces) + `public/assets/cards/_back.webp`
   - `public/assets/thief.png` (Thief Hunt encounter portrait)
-  - `public/assets/music/bgmusic01.mp3`–`bgmusic05.mp3` (medieval soundtrack controller in `src/utils/bgMusic.ts`) + Web Audio API synthesized combat/UI SFX (`src/utils/sfx.ts`)
+  - `public/assets/music/bgmusic01.mp3`–`bgmusic05.mp3` (medieval soundtrack controller in `src/utils/bgMusic.ts`) + 28-cue procedural Web Audio RPG synthesizer (`src/utils/sfx.ts`, layered oscillators + filtered noise buffers + staggered `playBattleTurnSfx` choreography)
 - **Pure Engine Boundary:** Everything under `src/engine/` is pure TypeScript with **zero** React/DOM imports, **zero** `Math.random()`, and **zero** `Date.now()`. All combat randomness flows through seeded `mulberry32` (`src/engine/rng.ts`).
 - **Testing:** Vitest `2.1` (`src/__tests__/`) covering card/skill data bounds, combat determinism, skill resolution, Thief Hunt math, audio rotation, and save migrations.
 
@@ -263,9 +263,9 @@ All 43 skill definitions live in [src/data/skills.json](src/data/skills.json).
 
 Every card in the 100-card roster has a composed **16-bit pixel-art WebP card face** at `public/assets/cards/{cardId}.webp` (`480×672`, rendered at `240×336` logical pixels `×2` nearest-neighbor) plus `public/assets/cards/_back.webp`.
 
-- **`full` Variant (Collection / Forge / Deck Builder / Codex):** Full composed WebP card face with `Lv N` badge overlay, `4★`/`5★` rarity glow, and click-to-open `CardInspectModal`.
+- **`full` Variant (Collection / Forge / Deck Builder / Codex):** Full composed WebP card face with `Lv N` badge overlay, `4★`/`5★` rarity glow, `5★` diagonal holographic foil sheen (`.legendary-foil-sheen`), and click-to-open `CardInspectModal`.
 - **`hand` Variant (Waiting Zone):** Compact frame showing Cost, Name, cropped pixel portrait, translucent hourglass + `CD` counter overlay (or `READY` banner at `CD = 0`), and live `ATK`/`HP`.
-- **`tile` Variant (5-Lane Battlefield):** Tactical unit tile with Cost, Name, `L{level}`, portrait, sky-blue `Shield` counter badge, clickable **Status Badges Row** (with remaining turns), dynamic color HP bar, floating combat text (`-180`, `+120`, `DODGE!`, `RESOLVE!`), and click-to-inspect live stats.
+- **`tile` Variant (5-Lane Battlefield):** Tactical unit tile with Cost, Name, `L{level}`, portrait (`5★` foil sheen), sky-blue `Shield` counter badge, clickable **Status Badges Row**, persistent ambient status rims (`burn`, `frozen`, `poison`, `paralyzed`, `trapped`, `silenced`), skill/hit VFX overlays (slash arcs, elemental bursts, pure beams, Aegis ripples, heal motes), floating combat text, and `520ms` lane ghost outros (`death`, `exile`, `resurrect`).
 
 ---
 
@@ -291,7 +291,7 @@ Every card in the 100-card roster has a composed **16-bit pixel-art WebP card fa
 5. **Card Forge (`CardForgeScreen.tsx`):** Full card preview, `Lv N → Lv N+1` stat delta, skill unlock milestones, Gold upgrade, Duplicate Sacrifice (`+1` free level), and Card Salvage.
 6. **Summon Altar (`SummonScreen.tsx`):** Pack summoning with flip-reveal animations, live drop-rate display, and Lineria pity counters.
 7. **Battle Arena (`BattleScreen.tsx`):** Stage-themed 5-lane battlefield, Auto/Manual deploy order toggle, `1x`/`2x` speed, Auto-Battle, **Skip to Result**, collapsible Combat Log with Copy/Download (`JSON`/`TXT`), Live Unit Inspector, Status Popovers, and Post-Battle MVP Damage/Healing Summary.
-8. **Settings Modal (`SettingsModal.tsx`):** Hero rename, Background Music toggle + volume slider + Next Track skip, Web Audio SFX toggle, Last Battle Log export, and confirmed Save Reset.
+8. **Settings Modal (`SettingsModal.tsx`):** Hero rename, Background Music toggle + volume slider + Next Track skip, Web Audio SFX toggle + SFX Volume slider (`0%–100%`), Last Battle Log export, and confirmed Save Reset.
 
 ### Summon Packs, Pity & Anti-Infinite-Gold Invariant (`PACK_CONFIG`)
 - **Standard Pack (`50` Gold, 1 card):** `1★: 55%`, `2★: 35%`, `3★: 10%`.
@@ -306,11 +306,12 @@ Every card in the 100-card roster has a composed **16-bit pixel-art WebP card fa
 - **Hero:** `"Warden of Lineria"`, **Level `1`** (`maxDeckCost = 12`, `maxDeckSlots = 3`, `maxHp = 1,120`), `0` XP, **`600` Gold**.
 - **Starting 6 Cards (all `Lv 0`):** `k1_squire` (C2), `f1_scout` (C2), `e1_goblin` (C3), `a1_sprite` (C3), `k2_cleric` (C5), `a2_falconer` (C5).
 - **Default Equipped War Deck:** `k1_squire` (2) + `e1_goblin` (3) + `a2_falconer` (5) = **`10 / 12` Cost**, **`3 / 3` Slots**.
-- **Audio Defaults (`persist` `version: 3`):** `sfxEnabled: true`, `musicEnabled: true`, `musicVolume: 0.35`.
+- **Audio Defaults (`persist` `version: 4`):** `sfxEnabled: true`, `sfxVolume: 0.7`, `musicEnabled: true`, `musicVolume: 0.35`.
 
-### Background Music System (`src/utils/bgMusic.ts`)
+### Audio & Procedural RPG SFX System (`src/utils/bgMusic.ts`, `src/utils/sfx.ts`)
 - **Intro Mode (`WelcomeScreen`):** Loops `bgmusic01.mp3` (*Gates of Lineria*).
 - **Gameplay Mode (Hub, Menus & Battles):** Rotates randomly across `bgmusic02.mp3`–`bgmusic05.mp3` using `pickNextRandomTrack()`, guaranteeing the same track never plays twice in a row, with automatic user-gesture unlock fallback when browser autoplay is blocked.
+- **28-Cue Web Audio Synthesizer (`src/utils/sfx.ts`):** Synthesizes filtered white-noise bursts and layered harmonic oscillators (`click`, `deploy`, `hit`, `magic_fire`, `magic_lightning`, `magic_frost`, `magic_poison`, `pure_hit`, `shield_block`, `dodge`, `immune`, `reflect`, `heal`, `buff`, `debuff`, `death`, `exile`, `resurrect`, `hero_hit`, `flip`, `summon_epic`, `summon_legendary`, `upgrade`, `salvage`, `thief_alert`, `level_up`, `victory`, `defeat`), scaled by `sfxVolume`, with `playBattleTurnSfx` scheduling up to 4 staggered cues (`95ms` intervals) per battle turn.
 
 ### Campaign Stages (10 Progressive Encounters)
 - **First Clear Bonus:** Awards **`3×` Base Gold** and **`2×` Base XP**.

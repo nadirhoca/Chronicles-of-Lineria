@@ -24,7 +24,7 @@ After each phase, play it, run `npm test` and `npm run build`, and commit to Git
 2. The game stays 100% client-side. No backend, accounts, real money, or API keys.
 3. `src/engine/` stays pure: no React, no `Math.random`, no `Date.now`. Use `rng.ts` and keep `rngState` in `BattleState`.
 4. The same seed, decks, runes and deploy choices must always produce the same battle.
-5. Saves must survive. Each time the saved shape changes, raise `persist` `version` (currently **`version: 3`** in `src/store/useGameStore.ts`, so the next schema change uses **`version: 4`**), extend `migrateGameState` with defaults, and add a migration test.
+5. Saves must survive. Each time the saved shape changes, raise `persist` `version` (currently **`version: 4`** in `src/store/useGameStore.ts`, so the next schema change uses **`version: 5`**), extend `migrateGameState` with defaults, and add a migration test.
 6. Keep `BattleScreen` keyed by battle, so state never carries from one fight to the next. Rewards are paid exactly once.
 7. No infinite gold: the average salvage value of a pack must stay below its price. Keep a test for this.
 8. New names, art and text must be original to Lineria. Borrow mechanics only.
