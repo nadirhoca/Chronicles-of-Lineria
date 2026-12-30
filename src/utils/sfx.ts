@@ -24,6 +24,7 @@ export type SfxType =
   | 'upgrade'
   | 'salvage'
   | 'thief_alert'
+  | 'rival_legendary'
   | 'level_up'
   | 'victory'
   | 'defeat';
@@ -750,6 +751,77 @@ function scheduleCue(ctx: AudioContext, type: SfxType, volume: number, delay = 0
           { freq: 349.23, duration: 0.08, type: 'sawtooth', gainPeak: 0.07, offset: 0.09, attack: 0.005, filterFreq: 1500 },
           { freq: 493.88, duration: 0.09, type: 'triangle', gainPeak: 0.085, offset: 0.18, attack: 0.005 },
           { freq: 659.25, duration: 0.18, type: 'triangle', gainPeak: 0.09, offset: 0.27, attack: 0.005 },
+        ],
+        delay
+      );
+      break;
+
+    case 'rival_legendary':
+      // Party popper POP + confetti burst hiss
+      playTone(ctx, volume, {
+        freq: 260,
+        endFreq: 55,
+        duration: 0.1,
+        type: 'triangle',
+        gainPeak: 0.16,
+        delay,
+        attack: 0.006,
+      });
+      playNoise(ctx, volume, {
+        duration: 0.11,
+        gainPeak: 0.14,
+        filterType: 'bandpass',
+        filterFreq: 2400,
+        filterQ: 0.8,
+        delay: delay + 0.01,
+        attack: 0.005,
+      });
+      // 6 quick staggered crowd claps
+      [0.14, 0.24, 0.33, 0.44, 0.56, 0.69].forEach((offset, i) => {
+        playNoise(ctx, volume, {
+          duration: 0.075,
+          gainPeak: 0.11,
+          filterType: 'bandpass',
+          filterFreq: 1300 + (i % 3) * 260,
+          filterQ: 1.8,
+          delay: delay + offset,
+          attack: 0.004,
+        });
+      });
+      // Playful descending crowd "boooo!" (warm formant glide)
+      playTone(ctx, volume, {
+        freq: 215,
+        endFreq: 155,
+        duration: 0.6,
+        type: 'sawtooth',
+        gainPeak: 0.06,
+        delay: delay + 0.34,
+        attack: 0.08,
+        filterType: 'bandpass',
+        filterFreq: 520,
+        filterQ: 2.6,
+      });
+      playTone(ctx, volume, {
+        freq: 252,
+        endFreq: 181,
+        duration: 0.6,
+        type: 'sawtooth',
+        gainPeak: 0.055,
+        delay: delay + 0.38,
+        attack: 0.08,
+        filterType: 'bandpass',
+        filterFreq: 540,
+        filterQ: 2.6,
+      });
+      // 5-star sparkle arpeggio
+      playNotes(
+        ctx,
+        volume,
+        [
+          { freq: 523.25, duration: 0.26, type: 'triangle', gainPeak: 0.075, offset: 0.06, attack: 0.008 },
+          { freq: 659.25, duration: 0.26, type: 'triangle', gainPeak: 0.075, offset: 0.125, attack: 0.008 },
+          { freq: 783.99, duration: 0.26, type: 'triangle', gainPeak: 0.08, offset: 0.19, attack: 0.008 },
+          { freq: 1046.5, duration: 0.3, type: 'sine', gainPeak: 0.085, offset: 0.255, attack: 0.008 },
         ],
         delay
       );

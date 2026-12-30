@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, Music, Settings, Swords, VolumeX, X } from 'lucide-react';
 import { CAMPAIGN_STAGES, getCampaignStage } from './data/campaignStages';
+import { getCard } from './data';
 import { HubScreen, type ScreenId } from './screens/HubScreen';
 import { DeckBuilderScreen } from './screens/DeckBuilderScreen';
 import { CampaignScreen } from './screens/CampaignScreen';
@@ -20,6 +21,7 @@ import { MatchupPreviewModal } from './components/MatchupPreviewModal';
 import { ThiefEncounterModal } from './components/ThiefEncounterModal';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { PvpBlitzTopBar } from './components/PvpBlitzTopBar';
+import { PvpLegendaryAlertOverlay } from './components/PvpLegendaryAlertOverlay';
 import type { ThiefEncounter } from './engine/thiefHunt';
 import { validatePvpLoadout, type PvpPlayerConfig } from './engine/pvpEngine';
 import type { PvpTurnAckPacket, PvpTurnActionPacket } from './engine/pvpSync';
@@ -112,8 +114,13 @@ export default function App() {
   const [incomingTurnAck, setIncomingTurnAck] = useState<IncomingPvpAckEnvelope | null>(null);
   const [localWantsRematch, setLocalWantsRematch] = useState(false);
   const [rivalWantsRematch, setRivalWantsRematch] = useState(false);
+  const [rivalLegendaryAlert, setRivalLegendaryAlert] = useState<{
+    id: number;
+    opponentName: string;
+  } | null>(null);
 
   const blitzHeroLevel = usePvpBlitzStore((s) => s.hero.level);
+  const blitzOwnedCards = usePvpBlitzStore((s) => s.hero.ownedCards);
 
   const transportRef = useRef<PvpRoomTransport | null>(null);
   const phaseDeadlineRef = useRef<number>(0);
@@ -121,6 +128,8 @@ export default function App() {
   const launchTriggeredRef = useRef(false);
   const lockInTriggeredRef = useRef(false);
   const packetArrivalIdRef = useRef(0);
+  const seenBlitzFiveStarIdsRef = useRef<Set<string>>(new Set());
+  const legendaryAlertIdRef = useRef(0);
 
   // Keep latest values in refs for P2P message callbacks
   const stateRef = useRef({
@@ -516,6 +525,13 @@ export default function App() {
               setRivalHeroLevel(msg.heroLevel);
               setRivalReadyEarly(msg.readyEarly);
               break;
+            case 'LEGENDARY_PULL':
+              legendaryAlertIdRef.current += 1;
+              setRivalLegendaryAlert({
+                id: legendaryAlertIdRef.current,
+                opponentName: msg.name?.trim() || 'Rival',
+              });
+              break;
             case 'START_LOCKIN':
               enterLockInPhase(msg.lockInSeconds);
               break;
@@ -631,6 +647,29 @@ export default function App() {
       readyEarly: localReadyEarly,
     });
   }, [pvpPhase, isAiPractice, pvpRole, blitzHeroLevel, localReadyEarly]);
+
+  // Notify opponent with a celebratory party-cone alert whenever we acquire a new 5★ card during Blitz Prep
+  useEffect(() => {
+    if (pvpPhase !== 'prep') {
+      seenBlitzFiveStarIdsRef.current.clear();
+      return;
+    }
+    const seen = seenBlitzFiveStarIdsRef.current;
+    let newlyAcquiredFiveStar = false;
+    for (const owned of blitzOwnedCards) {
+      if (getCard(owned.definitionId).stars === 5 && !seen.has(owned.instanceId)) {
+        seen.add(owned.instanceId);
+        newlyAcquiredFiveStar = true;
+      }
+    }
+    if (newlyAcquiredFiveStar && !isAiPractice && pvpRole) {
+      transportRef.current?.send({
+        type: 'LEGENDARY_PULL',
+        role: pvpRole,
+        name: pvpDisplayName.trim() || soloHeroName,
+      });
+    }
+  }, [pvpPhase, blitzOwnedCards, isAiPractice, pvpRole, pvpDisplayName, soloHeroName]);
 
   // Transition Stage 1 -> Stage 2 when both are Ready Early (or immediately in AI Practice)
   useEffect(() => {
@@ -1276,6 +1315,14 @@ export default function App() {
               performNavigate('hub');
               setShowWelcome(true);
             }}
+          />
+        )}
+
+        {isBlitzPrep && rivalLegendaryAlert && (
+          <PvpLegendaryAlertOverlay
+            key={rivalLegendaryAlert.id}
+            opponentName={rivalLegendaryAlert.opponentName}
+            onDone={() => setRivalLegendaryAlert(null)}
           />
         )}
       </div>

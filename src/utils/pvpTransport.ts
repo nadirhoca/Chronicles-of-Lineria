@@ -48,6 +48,7 @@ export type PvpMessage =
     }
   | { type: 'HEARTBEAT'; phase: 'prep' | 'lockin'; remainingSeconds: number }
   | { type: 'PREP_STATUS'; role: PvpRole; heroLevel: number; readyEarly: boolean }
+  | { type: 'LEGENDARY_PULL'; role: PvpRole; name: string }
   | { type: 'START_LOCKIN'; lockInSeconds: number }
   | { type: 'LOCK_IN'; role: PvpRole; loadout: PvpPlayerConfig }
   | { type: 'LOADOUT_REJECTED'; reason: string }

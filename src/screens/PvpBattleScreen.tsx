@@ -53,6 +53,7 @@ import {
 } from '../engine/skillResolver';
 import { useGameStore } from '../store/useGameStore';
 import { BattleUnitTile } from '../components/BattleUnitTile';
+import { PvpLegendaryAlertOverlay } from '../components/PvpLegendaryAlertOverlay';
 import {
   CardInspectModal,
   describeStatus,
@@ -139,6 +140,11 @@ export function PvpBattleScreen({
   const [inspectStatus, setInspectStatus] = useState<StatusInspectInfo | null>(null);
   const [summaryTab, setSummaryTab] = useState<'self' | 'rival'>('self');
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
+  const [rivalLegendaryDeploy, setRivalLegendaryDeploy] = useState<{
+    id: number;
+    opponentName: string;
+  } | null>(null);
+  const legendaryAlertSeqRef = useRef(0);
 
   // Clock-skew-proof per-turn timer via performance.now()
   const turnDeadlineRef = useRef<number>(performance.now() + duelTurnSeconds * 1000);
@@ -215,9 +221,25 @@ export function PvpBattleScreen({
       setLastEvents(res.events);
       setAnimKey((k) => k + 1);
       playBattleTurnSfx(res.events, sfxEnabled);
+      if (action.actor === rivalSide) {
+        const deployedFiveStar = res.events.some((ev) => {
+          if (ev.type !== 'deploy' || !ev.targetInstanceId) return false;
+          const unit = res.state.players[rivalSide].battlefield.find(
+            (u) => u && u.instanceId === ev.targetInstanceId
+          );
+          return Boolean(unit && getCard(unit.definitionId).stars === 5);
+        });
+        if (deployedFiveStar) {
+          legendaryAlertSeqRef.current += 1;
+          setRivalLegendaryDeploy({
+            id: legendaryAlertSeqRef.current,
+            opponentName: res.state.players[rivalSide].name,
+          });
+        }
+      }
       return hashPvpBattleState(res.state);
     },
-    [sfxEnabled]
+    [rivalSide, sfxEnabled]
   );
 
   // Submit local player's staged turn action with sequence numbering & post-turn state hash
@@ -1470,6 +1492,16 @@ export function PvpBattleScreen({
             </div>
           </div>
         </div>
+      )}
+
+      {rivalLegendaryDeploy && (
+        <PvpLegendaryAlertOverlay
+          key={rivalLegendaryDeploy.id}
+          opponentName={rivalLegendaryDeploy.opponentName}
+          eyebrow="★ LEGENDARY DEPLOYED ★"
+          message={`${rivalLegendaryDeploy.opponentName} got a 5★!`}
+          onDone={() => setRivalLegendaryDeploy(null)}
+        />
       )}
     </div>
   );

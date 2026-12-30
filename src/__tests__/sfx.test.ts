@@ -34,6 +34,7 @@ const ALL_SFX_TYPES: SfxType[] = [
   'upgrade',
   'salvage',
   'thief_alert',
+  'rival_legendary',
   'level_up',
   'victory',
   'defeat',
