@@ -899,6 +899,137 @@
   );
 }
 
+/* Friend PvP 5-Star Celebration Hat & Ribbon Banner */
+@keyframes pvp-celebration-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -26px, 0) scale(0.88);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, 4px, 0) scale(1.025);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes pvp-hat-pop {
+  0% {
+    transform: translate3d(0, 8px, 0) scale(0.72) rotate(-14deg);
+  }
+  42% {
+    transform: translate3d(0, -4px, 0) scale(1.1) rotate(8deg);
+  }
+  70% {
+    transform: translate3d(0, 1px, 0) scale(0.98) rotate(-4deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes pvp-ribbon-burst-left {
+  0% {
+    opacity: 0;
+    transform: translate3d(10px, 14px, 0) scale(0.25) rotate(18deg);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(-4px, -5px, 0) scale(1.08) rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes pvp-ribbon-burst-right {
+  0% {
+    opacity: 0;
+    transform: translate3d(-10px, 14px, 0) scale(0.25) rotate(-18deg);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(4px, -5px, 0) scale(1.08) rotate(6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes pvp-ribbon-burst-up {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.2);
+  }
+  45% {
+    opacity: 1;
+    transform: translate3d(0, -5px, 0) scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes pvp-ribbon-flutter {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-2.5deg) translateY(1px);
+  }
+}
+
+@keyframes pvp-star-twinkle {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+}
+
+.animate-pvp-ribbon-enter {
+  will-change: transform, opacity;
+  animation: pvp-celebration-enter 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-pvp-hat-pop {
+  transform-origin: 50% 72%;
+  animation: pvp-hat-pop 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pvp-streamer-left {
+  transform-origin: 48% 54%;
+  animation: pvp-ribbon-burst-left 680ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.animate-pvp-streamer-right {
+  transform-origin: 52% 54%;
+  animation: pvp-ribbon-burst-right 680ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both;
+}
+
+.animate-pvp-streamer-up {
+  transform-origin: 50% 58%;
+  animation: pvp-ribbon-burst-up 640ms cubic-bezier(0.16, 1, 0.3, 1) 90ms both;
+}
+
+.animate-pvp-ribbon-flutter {
+  animation: pvp-ribbon-flutter 2.4s ease-in-out infinite;
+}
+
+.animate-pvp-star-twinkle {
+  animation: pvp-star-twinkle 1.3s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-lunge-up,
   .animate-lunge-down,
@@ -917,6 +1048,13 @@
   .animate-summon-charge-5,
   .animate-forge-strike,
   .animate-thief-ambush,
+  .animate-pvp-ribbon-enter,
+  .animate-pvp-hat-pop,
+  .animate-pvp-streamer-left,
+  .animate-pvp-streamer-right,
+  .animate-pvp-streamer-up,
+  .animate-pvp-ribbon-flutter,
+  .animate-pvp-star-twinkle,
   .status-rim-burn,
   .status-rim-frozen,
   .status-rim-poison,

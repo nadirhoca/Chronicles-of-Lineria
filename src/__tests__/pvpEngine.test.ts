@@ -30,6 +30,7 @@ import {
   buildPvpInviteUrl,
   checkPvpVersionCompatibility,
   extractPvpCodeFromUrl,
+  formatFiveStarSourceLabel,
   generateRoomCode,
   isValidRoomCode,
   normalizeRoomCode,
@@ -222,6 +223,38 @@ describe('Friend PvP (P2P) — Blitz Store Isolation & Token Budget', () => {
 
     // Solo Campaign hero name must remain completely untouched
     expect(useGameStore.getState().hero.name).toBe('Permanent Solo Warden');
+  });
+
+  it('records 5★ pull events in Blitz store for Summon Altar and Catching a Thief', () => {
+    expect(formatFiveStarSourceLabel('summon_altar')).toBe('Summon Altar');
+    expect(formatFiveStarSourceLabel('catching_thief')).toBe('Catching a Thief');
+
+    // Trigger guaranteed 5★ on the 25th Lineria pull (pity)
+    usePvpBlitzStore.getState().initBlitzSession({
+      heroName: 'Lucky Duelist',
+      startingGold: 5000,
+    });
+    expect(usePvpBlitzStore.getState().lastFiveStarPull).toBeNull();
+    usePvpBlitzStore.setState({ lineriaPullsSince5: 24 });
+    const summonRes = usePvpBlitzStore.getState().summonPack('lineria');
+    expect(summonRes.ok).toBe(true);
+    expect(summonRes.cardDef?.stars).toBe(5);
+    const afterSummon = usePvpBlitzStore.getState().lastFiveStarPull;
+    expect(afterSummon).not.toBeNull();
+    expect(afterSummon!.source).toBe('summon_altar');
+
+    // Find a deterministic seed where Elite Thief awards a 5★ card
+    let thiefFiveStarEventId: number | null = null;
+    for (let seed = 1; seed <= 200; seed++) {
+      const res = usePvpBlitzStore.getState().claimThiefVictory('elite', 100, seed);
+      if (res.cardDef.stars === 5) {
+        thiefFiveStarEventId = usePvpBlitzStore.getState().lastFiveStarPull?.id ?? null;
+        expect(usePvpBlitzStore.getState().lastFiveStarPull?.source).toBe('catching_thief');
+        break;
+      }
+    }
+    expect(thiefFiveStarEventId).not.toBeNull();
+    expect(thiefFiveStarEventId).not.toBe(afterSummon!.id);
   });
 });
 
