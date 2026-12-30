@@ -2,11 +2,21 @@
 
 ## How to use this file (for the developer)
 
-Upload this file to the project root. Then send one phase at a time:
+Upload or sync this repository into AI Studio, then send **one phase at a time**:
 
 > Read FEATURE_ROADMAP.md and GAME_SPEC.md. Implement Phase N only, following the Ground Rules. Stop when its "Done when" list passes and tell me what changed.
 
 After each phase, play it, run `npm test` and `npm run build`, and commit to GitHub before starting the next.
+
+## Current Implementation Status
+
+- **Phase 1 (Battle readability):** `COMPLETED`
+- **Phase 2 (Runes):** `PENDING`
+- **Phase 3 (Card evolution and shards):** `PENDING`
+- **Phase 4A (Thief Hunt):** `COMPLETED`
+- **Phase 4B–4D (Demon Invasion, Elemental Towers, Warden's Trial):** `PENDING`
+- **Phase 5 (Reasons to come back):** `PENDING`
+- **Phase 6 (Polish & PWA):** `PENDING`
 
 ## Ground Rules (for the AI, apply to every phase)
 
@@ -14,7 +24,7 @@ After each phase, play it, run `npm test` and `npm run build`, and commit to Git
 2. The game stays 100% client-side. No backend, accounts, real money, or API keys.
 3. `src/engine/` stays pure: no React, no `Math.random`, no `Date.now`. Use `rng.ts` and keep `rngState` in `BattleState`.
 4. The same seed, decks, runes and deploy choices must always produce the same battle.
-5. Saves must survive. Each time the saved shape changes, raise `persist` `version`, extend `migrate` with defaults, and add a migration test.
+5. Saves must survive. Each time the saved shape changes, raise `persist` `version` (currently **`version: 3`** in `src/store/useGameStore.ts`, so the next schema change uses **`version: 4`**), extend `migrateGameState` with defaults, and add a migration test.
 6. Keep `BattleScreen` keyed by battle, so state never carries from one fight to the next. Rewards are paid exactly once.
 7. No infinite gold: the average salvage value of a pack must stay below its price. Keep a test for this.
 8. New names, art and text must be original to Lineria. Borrow mechanics only.
@@ -24,12 +34,12 @@ After each phase, play it, run `npm test` and `npm run build`, and commit to Git
 
 ---
 
-## Phase 1: Battle readability
+## Phase 1: Battle readability `[COMPLETED]`
 
 - Inspecting a unit in battle shows **current** HP, ATK, shield, statuses with turns left, and active auras.
 - Status icons on battlefield tiles, with a tap-to-read explanation.
 - Before a fight, show the enemy deck and the player's deck side by side.
-- A post-battle summary: damage per card, healing, and the top card.
+- A post-battle summary: damage per card (including Burn/Poison DOT attribution), healing, and the top card (MVP).
 - "Skip to result" button that runs the engine to the end.
 
 **Done when:** skipping gives the same winner and log as stepping through with the same seed.
@@ -69,7 +79,7 @@ Runes are equipped to the deck, not to a card. Each triggers on its own when its
 
 Build these one at a time.
 
-**A. Thief hunt.** After each campaign win, a 20% chance (guaranteed on the 5th win without one) reveals a Thief popup immediately (`public/assets/thief.png`) showing tier (Rookie -25%..-15% 45%, Veteran -15%..-5% 45%, Elite -5%..+5% 10%), scaled deck, and risk. Letting him go or closing the app costs nothing. Choosing "Catch him" takes 200 Gold immediately (or all Gold if less); winning returns the Gold and awards 1 card (50/25/15/7/3, Elite 20/30/30/14/6; 4★+ pity after 11 non-4★+ wins). Losing, retreating, or leaving forfeits the Gold with no rematch. Thief wins do not clear a stage or spawn another Thief. Only the two pity counters are saved.
+**A. Thief hunt `[COMPLETED]`.** After each campaign win, a 20% chance (guaranteed on the 5th win without one) reveals a Thief popup (`public/assets/thief.png`) showing tier (Rookie -25%..-15% 45%, Veteran -15%..-5% 45%, Elite -5%..+5% 10%), scaled deck mirroring the player's card stars/costs/levels, and risk. Letting him go or closing the app costs nothing. Choosing "Catch him" takes 200 Gold immediately (or all Gold if less); winning returns the Gold and awards 1 card (50/25/15/7/3, Elite 20/30/30/14/6; 4★+ pity after 11 non-4★+ wins). Losing, retreating, or leaving forfeits the Gold with no rematch. Thief wins do not clear a stage or spawn another Thief. Only the two pity counters are saved.
 
 **B. Demon Invasion (solo).** One huge boss per day, chosen from the date. 3 attempts of up to 20 turns each. Total damage fills reward tiers that can each be claimed once per day.
 

@@ -1,75 +1,50 @@
-# Google AI Studio Build Guide — Chronicles of Lineria
+# Google AI Studio Workflow Guide — Chronicles of Lineria
 
-Google AI Studio's **Build** mode generates React + TypeScript web apps, which matches this project's stack. No Gemini API key is required because this game runs 100% client-side with zero AI calls.
+Google AI Studio's **Build** mode natively supports this project's **React 18 + TypeScript + Vite 5 + Tailwind CSS + Zustand** stack. No Gemini API key or backend is required — **Chronicles of Lineria** runs 100% client-side in the browser.
 
----
-
-## Path A (Recommended): Import from GitHub
-
-1. Create a new **empty repository** on [github.com](https://github.com) (do not add a README or `.gitignore` on GitHub).
-2. On the empty repo page, click **uploading an existing file**.
-3. Open your unzipped project folder (the folder containing `package.json`, `index.html`, `src/`, `public/`, etc.) and drag its **contents** into the GitHub upload area.
-   - Make sure **`src/`** and **`public/`** are included (dragging folders works in modern browsers).
-   - Commit the files directly to `main`.
-4. Go to [aistudio.google.com](https://aistudio.google.com) → **Build**.
-5. Click the **+** (Add files) menu in the prompt box → **Import from GitHub**, then select your new repository.
-6. Confirm the preview shows: **`Chronicles of Lineria — scaffold OK: 100 cards / 36 skills`** and the pixel-art card grid.
-7. Open [PROMPTS.md](PROMPTS.md), paste the **Standing Rules** block first, then run **Phase 0 → Phase 5** one prompt at a time.
+- **GitHub Repository:** `https://github.com/nadirhoca/Chronicles-of-Lineria`
+- **Live App:** `https://chronicles-of-lineria.ai.studio`
 
 ---
 
-## Path B: Direct ZIP Upload (if available in your UI)
+## 1. Importing or Syncing with GitHub in AI Studio
 
-Depending on your AI Studio UI version, the **+** menu may include an **Upload ZIP** / **Upload folder** option:
-1. Create a new app in AI Studio → **Build**.
-2. Open the **Code** tab and remove any default placeholder files if prompted (or ask the agent to clear them).
-3. Upload `aistudio_upload.zip` from the **+** menu.
-   - The ZIP places `package.json` directly at the root (no extra nested `aistudio/` folder).
-4. Verify the preview loads the 100-card scaffold grid, then follow [PROMPTS.md](PROMPTS.md).
+1. Open [aistudio.google.com](https://aistudio.google.com) → **Build**.
+2. Import or connect **`nadirhoca/Chronicles-of-Lineria`** (`main` branch).
+3. Verify the live preview loads the **Welcome Screen** (`Chronicles of Lineria`) with background music controls, 100 WebP pixel-art cards, and 43 skills.
 
 ---
 
-## Path C: Fallback (Manual Start)
+## 2. Developing New Phases (`FEATURE_ROADMAP.md`)
 
-If neither GitHub import nor ZIP upload is available in your session:
-1. Start a new **Build** app in AI Studio.
-2. Attach `GAME_SPEC.md`, `src/data/cards.json`, and `src/data/skills.json`, and paste the **Standing Rules** + **Kickoff** prompt from [PROMPTS.md](PROMPTS.md).
-3. In the **Code** tab, create `public/assets/cards/` and upload the PNG files from `public/assets/cards/` (1.0 MB total for all 101 PNGs), or keep `cardImageUrl(id)` returning `/assets/cards/${id}.png` and host those PNGs on a CDN/static host later.
+The core game (100 cards, 43 skills, 10-stage Campaign, Card Forge, Summon Altar, Welcome Screen, Background Music, **Phase 1 Battle Readability**, and **Phase 4A Thief Hunt**) is already implemented.
 
----
-
-## Path Map (`GAME_SPEC.md` vs. This Project)
-
-`GAME_SPEC.md` uses the workspace root paths from `d:\loa_game\`. Inside this Vite/AI Studio project, those paths map as follows:
-
-| `GAME_SPEC.md` reference | Path inside this AI Studio project |
-| :--- | :--- |
-| `data/cards.json` | `src/data/cards.json` |
-| `data/skills.json` | `src/data/skills.json` |
-| `assets/cards/*.png` | `public/assets/cards/*.png` (served at `/assets/cards/*.png`) |
-
-Always import card/skill data through `src/data/index.ts` and image URLs through `cardImageUrl(id)` and `CARD_BACK_URL`.
-
----
-
-## Tips While Building in AI Studio
-
-- **One phase at a time:** Paste a single phase prompt from [PROMPTS.md](PROMPTS.md), wait for it to finish, and test in the live preview before pasting the next phase.
-- **Checkpoint / revert:** If an edit breaks the preview or tests, use AI Studio's **checkpoint / revert** button rather than letting bad edits pile up.
-- **Back up regularly:** Download the project ZIP from AI Studio after each working phase.
-- **No API key needed:** The game uses deterministic client-side TypeScript and `localStorage` persistence—never let the agent add Gemini API calls or require environment variables.
-
----
-
-## Updating Card Art Later
-
-When you add new portrait PNGs to `d:\loa_game\assets\portraits\{cardId}.png`:
-1. Rebuild the card faces in `d:\loa_game\`:
-   ```bash
-   python tools/build_card_faces.py
+To build the next feature phase in AI Studio:
+1. Open [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md) and pick the next `PENDING` phase (e.g. **Phase 2: Runes**, **Phase 3: Card evolution and shards**, or **Phase 4B: Demon Invasion**).
+2. Send **one phase at a time** using the prompt template:
+   ```text
+   Read FEATURE_ROADMAP.md and GAME_SPEC.md. Implement Phase 2 only, following the Ground Rules. Stop when its "Done when" list passes and tell me what changed.
    ```
-2. Refresh the AI Studio folder and `aistudio_upload.zip`:
-   ```bash
-   python tools/build_aistudio_package.py
-   ```
-3. Re-upload `public/assets/cards/` (or commit/push the updated PNGs to GitHub and re-sync).
+3. Test the feature in the live preview, run `npm test` and `npm run build`, and push/commit to GitHub before starting the next phase.
+
+---
+
+## 3. Asset & Data Paths Reference
+
+Always access game data and static assets through `src/data/index.ts` and `import.meta.env.BASE_URL` so subpath deployments (such as GitHub Pages) continue to work cleanly:
+
+| Asset / Data | Repository Path | Runtime Helper |
+| :--- | :--- | :--- |
+| **100 Card Definitions** | `src/data/cards.json` | `CARDS`, `CARD_BY_ID`, `getCard(id)` in `src/data/index.ts` |
+| **43 Skill Definitions** | `src/data/skills.json` | `SKILLS`, `SKILL_BY_ID`, `getSkill(id)` in `src/data/index.ts` |
+| **101 WebP Card Sprites** | `public/assets/cards/{id}.webp` + `_back.webp` | `cardImageUrl(id)`, `CARD_BACK_URL` |
+| **Thief Portrait** | `public/assets/thief.png` | `THIEF_IMAGE_URL` |
+| **Soundtrack MP3s** | `public/assets/music/bgmusic01..05.mp3` | `bgMusic` controller in `src/utils/bgMusic.ts` |
+
+---
+
+## 4. Best Practices in AI Studio
+
+- **One phase per prompt:** Keep changes focused and verifiable. Use AI Studio's checkpoint/revert if an edit introduces regressions.
+- **Protect existing saves:** Whenever adding persisted fields to `useGameStore.ts`, increment `persist` `version` (currently `version: 3` → next is `version: 4`), populate safe defaults in `migrateGameState`, and add a Vitest migration test.
+- **Keep `src/engine/` pure:** Never allow `Math.random()`, `Date.now()`, or React imports inside `src/engine/`; all battle randomness must advance `BattleState.rngState` via `src/engine/rng.ts`.

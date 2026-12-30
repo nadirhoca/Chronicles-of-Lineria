@@ -1,165 +1,161 @@
-# Chronicles of Lineria — Complete Game Design & Build Specification
+# Chronicles of Lineria — Complete Game Design & Technical Specification
 
-> **Purpose:** Authoritative design specification for **Chronicles of Lineria**, a browser-based tactical lane card-battler. All 100 card definitions live in [data/cards.json](data/cards.json) (source of truth), human-readable tables in [CARD_DATABASE.md](CARD_DATABASE.md), and the interactive gallery in [card_gallery.html](card_gallery.html).
+> **Purpose:** Authoritative design and engineering specification for **Chronicles of Lineria**, a 100% client-side browser tactical lane card-battler. All 100 card definitions live in [src/data/cards.json](src/data/cards.json) and all 43 skill definitions live in [src/data/skills.json](src/data/skills.json).
 
 ---
 
-## 1. Agent Build Directive
+## 1. Architecture & Pinned Tech Stack
 
-Build a complete, playable, browser-based tactical lane card-battler for **Chronicles of Lineria**.
-
-### Pinned Tech Stack
-- **Framework:** React `18.3` + TypeScript + Vite `5`
-- **Styling:** Tailwind CSS `3.4` + CSS keyframes for combat, foil, and status-effect animations
-- **Typography:** `@fontsource/cinzel` (display headings/nameplates) and `Press Start 2P` (pixel card faces, bundled in `tools/fonts/PressStart2P-Regular.ttf`)
-- **State & Persistence:** Zustand (with `localStorage` persistence for Hero level, XP, Gold, owned card collection, card levels, and War Deck)
-- **Icons & Visuals:** `lucide-react` for HUD/skill icons + pre-rendered pixel-art card faces (`assets/cards/{cardId}.png`, `480×672`) with card back (`assets/cards/_back.png`) and procedural fallback support
-- **Testing:** Vitest for pure combat-engine unit tests (skill triggers, CD ticks, deck cost enforcement, HP/ATK scaling, deterministic seeded RNG)
-
-### Build Order
-1. Scaffold Vite `5` + React `18.3` + TypeScript + Tailwind `3.4` project and define all TypeScript types in `src/types/game.ts`.
-2. Wire static game data from `data/skills.json`, `data/cards.json`, `src/data/heroProgression.ts`, and `src/data/campaignStages.ts`.
-3. Implement the deterministic, pure-function combat engine in `src/engine/battleEngine.ts` and `src/engine/skillResolver.ts` using seeded `mulberry32` RNG.
-4. Build the **Card Face Component** (`src/components/CardFace.tsx`) displaying composed card face PNGs at full size and a reduced compact layout for Hand and Battlefield views.
-5. Build the screens: **Main Hub**, **War Deck Builder**, **Card Forge (Lv 0–10 Upgrade)**, **Campaign Map**, **Battle Arena**, and **Summon Altar**.
-6. Write and run Vitest unit tests verifying every rule (Hero Lv 0–10 cost cap = 10, fixed card costs, Lv 0/5/10 skill unlocks, CD countdown, deterministic combat, and Hero 0 HP defeat).
+- **Framework:** React `18.3` + TypeScript `5.6` + Vite `5.4` (`base: './'` for root and subpath static hosting)
+- **Styling:** Tailwind CSS `3.4` + custom CSS keyframes for combat lunges, damage shake, rarity glows, and low-HP warnings
+- **Typography:** Google Fonts `Cinzel` (dark-fantasy display headings) and `Press Start 2P` (crisp pixel card typography and cooldown overlays)
+- **State & Persistence:** Zustand `4.5` with `persist` middleware (`localStorage` key `chronicles-of-lineria-save-v1`, currently schema **`version: 3`** with non-destructive `migrate` support)
+- **Visual & Audio Assets (`public/assets/`, resolved via `import.meta.env.BASE_URL`):**
+  - `public/assets/cards/{cardId}.webp` (`100` composed `480×672` pixel-art card faces) + `public/assets/cards/_back.webp`
+  - `public/assets/thief.png` (Thief Hunt encounter portrait)
+  - `public/assets/music/bgmusic01.mp3`–`bgmusic05.mp3` (medieval soundtrack controller in `src/utils/bgMusic.ts`) + Web Audio API synthesized combat/UI SFX (`src/utils/sfx.ts`)
+- **Pure Engine Boundary:** Everything under `src/engine/` is pure TypeScript with **zero** React/DOM imports, **zero** `Math.random()`, and **zero** `Date.now()`. All combat randomness flows through seeded `mulberry32` (`src/engine/rng.ts`).
+- **Testing:** Vitest `2.1` (`src/__tests__/`) covering card/skill data bounds, combat determinism, skill resolution, Thief Hunt math, audio rotation, and save migrations.
 
 ---
 
 ## 2. Core Game Rules & Combat Loop
 
-The battle system is an automated/semi-automated lane-based tactical card duel where positioning, Waiting Time (CD), and triggered skills decide the match.
+The battle system is a deterministic lane-based tactical card duel where positioning, Waiting Time (`CD`), aura synergies, and triggered skills decide the match.
 
 ### Battle Zones (Per Player)
 1. **Deck:** Shuffled War Deck cards waiting to be drawn.
-2. **Waiting Zone (Hand):** Drawn cards sit here while their **Wait Time (CD)** counts down (max 5 cards).
-3. **Battlefield (Active Lanes):** Up to **5 aligned slots** (`Slot 0` to `Slot 4`, left to right). Newly deployed cards fill the leftmost open slot.
-4. **Cemetery (Graveyard):** Defeated cards (`HP <= 0`) move here unless resurrected or exiled.
-5. **Exile:** Permanently removed cards (e.g., killed by `banish`) that cannot be resurrected for the rest of the battle.
+2. **Waiting Zone (Hand):** Drawn cards wait here while their **Wait Time (`currentCD`)** counts down (maximum `5` cards).
+3. **Battlefield (Active Lanes):** Up to **5 aligned lane slots** (`Slot 0` to `Slot 4`, left to right). Newly deployed cards fill the leftmost open slot.
+4. **Cemetery (Graveyard):** Defeated cards (`currentHp <= 0`) move here unless resurrected or exiled.
+5. **Exile:** Permanently removed cards (slain by a normal attack with `banish`) that cannot resurrect for the remainder of the battle.
 
 ### Match Setup
-- The **player goes first** on Turn 1.
-- Before Turn 1 begins, each side **draws 2 cards** from their Deck into their Waiting Zone (at each card's base `waitTime`).
-- The combat engine is **pure and deterministic**: all random rolls (Dodge, status proc chances, random targets, Resurrection) use a **seeded `mulberry32` PRNG**, with `rngState` persisted directly inside `BattleState`.
+- **Player acts first** on Turn 1.
+- Before Turn 1 begins, both decks are shuffled using the battle's seed (`mulberry32`) and each side **draws 2 cards** into their Waiting Zone at each card's base `waitTime`.
+- `rngState` is stored inside `BattleState` so stepping turn-by-turn and clicking **Skip to Result** (`runBattleToEnd`) always yield the exact same outcome, turn count, combat stats, and log.
 
 ### Lane Compaction & Adjacency
-- Whenever a card leaves the Battlefield (death, Exile, etc.), **all cards to its right shift left** immediately to fill the gap (compaction).
-- **"Adjacent"** means `slot - 1` and `slot + 1` among cards on the same side of the Battlefield.
-- **Newly deployed cards DO act** during the Action Phase of the turn they are deployed.
+- Whenever any unit leaves the Battlefield (death, Exile, or Resurrection back to Waiting Zone), **all remaining allied units to its right immediately shift left** to close the gap (`Array.splice` compaction).
+- **"Adjacent"** means `slot - 1` and `slot + 1` on the same side of the Battlefield at the moment the effect resolves.
+- **Newly deployed units DO act** during the Battlefield Action Phase of the turn they deploy.
+- During the Action Phase, acted unit `instanceId`s are tracked so mid-phase lane compaction never causes a unit to be skipped or act twice.
 
 ### Turn Structure (Alternating Turns)
-Each player's turn executes in this exact order:
+Each turn executes for `state.activePlayer` in this exact 6-step sequence:
 
-1. **Cooldown Tick Phase:** At the start of **every turn** (either player's), every card in **both** players' Waiting Zones reduces `currentCD` by `1` (minimum `0`). A card drawn with `CD = 2` reaches `0` and deploys on its owner's next turn; `CD = 4` deploys two owner-turns later; `CD = 6` deploys three owner-turns later.
-2. **Draw Phase:**
-   - First check: if the active player has `0` total cards remaining across **Deck + Waiting Zone + Battlefield**, that Hero **immediately loses**.
-   - If the active player's **Waiting Zone already holds 5 cards**, skip the draw.
-   - If the active player's **Deck is non-empty**, draw 1 card into the Waiting Zone with `currentCD = waitTime`.
-   - If the active player's **Deck is empty** when a draw is due (and the player still has cards in Waiting Zone or Battlefield), the active Hero takes **fatigue damage** equal to **`10%` of Max HP (rounded)** as `PURE` damage.
+1. **Cooldown Tick Phase:** At the start of **every turn** (both Player turns and Enemy turns), every card in **both** players' Waiting Zones reduces `currentCD` by `1` (floored at `0`).
+   - A card drawn with `CD = 2` reaches `0` and deploys on its owner's next turn (`CD = 4` in 2 owner turns; `CD = 6` in 3 owner turns).
+2. **Draw & Fatigue Phase:**
+   - **Empty-Board Check:** If the active player has `0` total cards remaining across **Deck + Waiting Zone + Battlefield**, that Hero **immediately loses**.
+   - **Full Hand Check:** If the active player's Waiting Zone already holds `5` cards, the draw is skipped.
+   - **Normal Draw:** Otherwise, if the active player's Deck is non-empty, draw the top card into the Waiting Zone with `currentCD = waitTime`.
+   - **Empty-Deck & Turn-12 Fatigue Rule:** If the active player's Deck is empty when a draw is due (`hand.length < 5`):
+     - On **Turns `1–11`** (`turn < 12`), the draw is simply skipped with `0` fatigue damage.
+     - Starting **Turn `12+`** (`turn >= 12`), the active Hero suffers **scaling flat `PURE` Fatigue damage** equal to `150 + (fatigueTurns × 50)` (`150`, `200`, `250`, ...), incrementing that player's `fatigueTurns` counter by `1`.
 3. **Deployment Phase:**
-   - All cards in the active player's Waiting Zone with `currentCD === 0` **must** deploy into open Battlefield slots (mandatory deployment).
-   - If the Battlefield is already full (`5` slots), remaining ready cards stay in the Waiting Zone at `currentCD === 0` until a slot opens.
-   - In **Auto Mode**, ready cards deploy left-to-right in hand order. In **Manual Mode**, the player chooses the deployment order.
-   - When a card enters the Battlefield, its **`QUICK_STRIKE`** skills fire immediately (once per deployment).
+   - All cards in the active player's Waiting Zone with `currentCD === 0` **must** deploy into open Battlefield slots (`max 5`).
+   - If the Battlefield is full (`5/5`), remaining ready cards stay in the Waiting Zone at `currentCD === 0` until a slot opens.
+   - **Auto vs. Manual Order:** In Auto Mode, ready cards deploy left-to-right in hand order; in Manual Mode, the player prioritizes ready cards via `deploymentOrder`.
+   - Upon entering a slot, faction `*_power`, `battle_hymn`, and `*_guard` auras synchronize first, and then the unit's **`QUICK_STRIKE`** skills fire immediately once (`quickStrikeFired = true`), followed by death resolution.
 4. **Battlefield Action Phase (Left-to-Right, `Slot 0` → `Slot 4`):**
-   For each active card belonging to the turn player:
+   For each living active-side unit that has not yet acted this turn:
    - If **Frozen** or **Trapped**, skip both Step A and Step B.
-   - **Step A (Active Skills):** Unless **Silenced**, trigger all unlocked `ACTIVE` skills in slot order (Lv 0 → Lv 5 → Lv 10).
+   - **Step A (`ACTIVE` Skills):** Unless **Silenced**, fire all unlocked `ACTIVE` skills in unlock order (`Lv 0` → `Lv 5` → `Lv 10`).
    - **Step B (Normal Attack):** Unless **Paralyzed**:
-     - If an enemy card occupies the **opposite lane slot**, perform a Normal Attack against it following the exact **Normal Attack Resolution Order** below.
-     - If the **opposite lane slot is empty**, deal full current `ATK` directly to the **opposing Hero's HP** (also applying `puncture`? No—unblocked hits already hit the Hero directly for full ATK; `bloodsucker` heals self for `X%` of actual HP damage dealt to the Hero).
+     - If an opposing enemy unit occupies the **same lane index**, resolve a Normal Attack using the **7-Step Normal Attack Resolution Order** below.
+     - If the **opposing lane slot is empty**, strike the **opposing Hero directly** for `currentAtk` `PHYSICAL` damage (healing self via `bloodsucker` if unlocked).
 5. **End-of-Turn Status & Death Resolution:**
-   - Tick **Burn** (`50` PURE dmg) and **Poison** (`40` PURE dmg) on every afflicted card belonging to the **active player**, then decrement durations of all active statuses on the active player's cards (`burn`, `poison`, `frozen`, `trapped`, `paralyzed`, `silenced`).
-   - Any card whose HP drops to `0` triggers **`DESPERATION`** skills (e.g., `desp_blast`, `resurrection`), then moves to the **Cemetery** (or **Exile** if slain by a `banish` normal attack).
-   - Compact lanes on both sides whenever any card leaves the Battlefield.
-6. **Victory / Defeat Check:**
-   - If either **Hero's HP reaches `0`**, that Hero **immediately loses**. (If checked mid-action upon lethal damage, the match ends immediately without executing further actions.)
+   - On every unit belonging to the **active player**:
+     - Tick **Burn** (`burnDamage`, `50` from Fireball or `60` from Meteor Storm, as `PURE` damage credited to `burnSourceId`) and **Poison** (`40` `PURE` damage credited to `poisonSourceId`), resolving deaths after each tick.
+     - Decrement all status durations (`burn`, `poison`, `frozen`, `trapped`, `paralyzed`, `silenced`) on surviving active-player units by `1` and clear expired keys (plus `burnDamage`, `burnSourceId`, `poisonSourceId`).
+6. **Victory / Defeat Check & Turn Handoff:**
+   - Whenever either Hero's `currentHp` reaches `0` at any point in a turn, `winner` is set immediately and no further combat actions execute.
+   - Otherwise, `turn` increments by `1` and `activePlayer` switches to the opponent.
 
 ### Damage Types & Mitigation Rules
-Every damage instance carries one of three `DamageType` values:
-- **`PHYSICAL`:** Normal attacks and `counterattack`.
-  - Mitigated by `dodge` (full evade) and `parry` (flat reduction, minimum `0`).
+- **`PHYSICAL`:** Normal attacks, `cleave` adjacent splash, and `counterattack`.
+  - Can be evaded by `dodge` (`X%` chance) and reduced flatly by `parry` (`min 0`).
+  - Absorbed by temporary `shield` before reducing `currentHp`.
+- **`MAGIC`:** `fireball`, `lightning_chain`, `iceball`, `poison_cloud` (initial hit), `meteor_storm`, `chain_tempest`, `desp_blast`, and `reflection`.
+  - Completely negated (`0` damage) by `immunity`.
+  - Capped per hit at `X` by `magic_shield` (`dmg = min(dmg, X)`).
   - Absorbed by `shield`.
-- **`MAGIC`:** `fireball`, `lightning_chain`, `iceball`, `poison_cloud` initial hit, `desp_blast`, and `reflection`.
-  - Blocked completely by `immunity`.
-  - Capped per hit by `magic_shield` (range `60–120`; lower cap is stronger).
-  - Triggers `reflection` on the damaged target.
-  - Absorbed by `shield`.
-- **`PURE`:** `snipe`, `curse`, `puncture`, `backstab` bonus damage, **Burn** DOT ticks, **Poison** DOT ticks, and **fatigue** damage.
-  - Ignores `parry`, `dodge`, `magic_shield`, `immunity`, and `reflection`.
-  - Absorbed by `shield` (except fatigue, which hits the Hero directly).
+  - Triggers `reflection` on the defender if `hpDamage > 0` (reflected magic has `isReflection: true` so two reflectors never infinite-loop).
+- **`PURE`:** `snipe`, `curse`, `puncture`, `backstab` bonus damage, **Burn** ticks, **Poison** ticks, and **Fatigue**.
+  - Ignores `dodge`, `parry`, `magic_shield`, `immunity`, and `reflection`.
+  - Unit `PURE` damage is still absorbed by temporary `shield` (including `backstab` bonus damage); Hero `PURE` damage (`curse`, `puncture`, `fatigue`) hits Hero HP directly.
 
-### Normal Attack Resolution Order
-1. **Dodge roll** (`PHYSICAL` only): if evaded, attack ends with `DODGE!`.
-2. **Parry reduction** (`PHYSICAL` only): `dmg = max(0, attacker.currentAtk - defender.parry)`.
-3. **Absorb shield:** `shield` absorbs up to `dmg`; remainder damages HP.
-4. **Apply HP damage** to defender (`defender.currentHp = max(0, defender.currentHp - hpDmg)`).
-5. **Attacker `ON_NORMAL_ATTACK` effects** (using actual damage dealt `hpDmg`):
-   - `backstab`: deals `+X` `PURE` bonus damage if the defender was at full HP before this attack.
-   - `bloodsucker`: heals attacker for `round(hpDmg × X / 100)` (capped at attacker's `maxHp`).
-   - `puncture`: deals `round(hpDmg × X / 100)` `PURE` damage directly to the enemy Hero.
-   - `weaken`: reduces defender's `atkModifier` by `X` (effective `currentAtk` floored at `0`).
-6. **Defender `ON_DAMAGED` effects:**
-   - `counterattack`: deals `X` `PHYSICAL` damage back to the attacker (subject to attacker's Parry/Dodge/shield).
-   - `craze`: permanently increases defender's `currentAtk` by `+X` **only if the defender survived**.
-7. **Death check:**
-   - If defender `currentHp <= 0`, fire defender's **`DESPERATION`** skills.
-   - Unless resurrected, move defender to **Exile** (if attacker has `banish`) or **Cemetery**.
-   - Compact lanes and remove any aura buffs provided by the defeated card.
+### 7-Step Normal Attack Resolution Order
+When `attacker` attacks opposing `defender` in `slotIndex`:
+1. **Dodge Roll (`PHYSICAL`):** Roll defender's `dodge` (`X%`). On evade, log `DODGE!` and end the normal attack.
+2. **Parry Reduction (`PHYSICAL`):** `dmg = max(0, attacker.currentAtk - defender.parry)`.
+3. **Shield Absorption:** `defender.shield` absorbs up to `dmg`; remainder becomes `hpDamage`.
+4. **Apply HP Damage:** Reduce `defender.currentHp` by `hpDamage` (deferring defender `ON_DAMAGED` reactions until Step 6). Record `hpDamage` in `state.stats`.
+5. **Attacker `ON_NORMAL_ATTACK` Effects:**
+   - `backstab`: If `defender` was at **full HP** (`currentHp === maxHp`) before Step 1 and `defender.currentHp > 0`, deal `+X` `PURE` damage (absorbed by any remaining `shield`), adding actual HP lost to `totalHpDmg`.
+   - `bloodsucker`: If `totalHpDmg > 0`, heal `attacker` for `round(totalHpDmg × X / 100)` (capped at `maxHp`).
+   - `puncture`: If `totalHpDmg > 0`, deal `round(totalHpDmg × X / 100)` `PURE` damage directly to the enemy Hero.
+   - `weaken`: If `totalHpDmg > 0` and `defender.currentHp > 0`, subtract `X` from `defender.atkModifier` (`currentAtk` floored at `0`).
+   - `cleave`: If `totalHpDmg > 0`, deal `round(totalHpDmg × X / 100)` `PHYSICAL` splash damage to living enemies in `slotIndex - 1` and `slotIndex + 1` (each subject to its own Dodge, Parry, Shield, and immediate Craze).
+6. **Defender `ON_DAMAGED` Effects (when `totalHpDmg > 0`):**
+   - `counterattack`: If `attacker.currentHp > 0` and match has no winner yet, deal `X` `PHYSICAL` damage back to `attacker` (subject to attacker's Dodge, Parry, and Shield).
+   - `craze`: If `defender.currentHp > 0` (survived), permanently add `+X` to `defender.atkModifier`.
+7. **Banish Check & Death Resolution:**
+   - If `defender.currentHp <= 0` and `attacker` has `banish`, mark `defender.instanceId` for **Exile**.
+   - Run `resolveDeaths`: compact lanes, remove auras of fallen units, trigger `DESPERATION` skills (`desp_blast`, `resurrection`), and route non-resurrected units to **Exile** or **Cemetery**.
 
-### Status Effects & Aura Rules
-- **Status duration** is counted in the **afflicted card's owner's turns**.
-  - `frozen` (`1`): skips the card's entire next Action Phase (both ACTIVE skills and normal attack).
-  - `trapped` (`1`): skips the card's entire next Action Phase (both ACTIVE skills and normal attack).
-  - `paralyzed` (`1`): skips only the normal attack on its next Action Phase (ACTIVE skills still fire).
-  - `silenced` (`1`): skips only ACTIVE skills on its next Action Phase (normal attack still fires).
-  - `burn` (`2`): deals `50` `PURE` damage at the end of each owner turn.
-  - `poison` (`2`): deals `40` `PURE` damage at the end of each owner turn.
-- **Non-stacking rule:** Reapplying a status refreshes its duration to the longer remaining duration and keeps the higher value.
-- **`immunity`:** Prevents all `MAGIC` damage and blocks `frozen`, `trapped`, `poison`, `burn`, `silence`, and `paralyzed`.
-- **Healing & ATK floors:** Healing is always capped at `maxHp`. Effective `currentAtk` never drops below `0`.
-- **Faction Guard Auras:** HP granted by `*_guard` increases both `maxHp` and `currentHp` while the source lives on the Battlefield. When the aura source leaves the Battlefield, the bonus `maxHp` is removed and `currentHp` is clamped to the new `maxHp`—**never below `1`** (an aura disappearing cannot kill a surviving ally).
-- **`resurrection`:** Returns the card to its owner's **Waiting Zone** with **full HP** and **`currentCD` reset to `waitTime`**. Can trigger **at most once per card per battle** (`resurrected = true`).
+### Status Effects, Legendary Resolve & Aura Rules
+- **Status Durations (in afflicted unit owner's turns):**
+  - `frozen` (`1t`) / `trapped` (`1t`): Skips both `ACTIVE` skills and Normal Attack.
+  - `paralyzed` (`1t`): Skips Normal Attack only (`ACTIVE` skills still fire).
+  - `silenced` (`1t`): Blocks `ACTIVE` skills only (Normal Attack still fires).
+  - `burn` (`2t`): Deals `50` (`fireball`) or `60` (`meteor_storm`) `PURE` damage at end of each owner turn.
+  - `poison` (`2t`): Deals `40` `PURE` damage at end of each owner turn.
+- **Non-Stacking & Refresh Rule:** Reapplying an existing status sets `duration = max(prevDuration, newDuration)`. For `burn`, `burnDamage` keeps `max(prevBurnDamage, incomingBurnDamage)` and updates `burnSourceId` when upgrading or refreshing.
+- **`immunity` (Arcane Immunity):** Passively blocks all `MAGIC` damage and all 6 negative statuses (`burn`, `poison`, `frozen`, `trapped`, `paralyzed`, `silenced`). Restricted exclusively to `4★`/`5★` Lv 10 capstones.
+- **Legendary Resolve (Built-in `5★` Passive):** Every `5★` card automatically has a **`50%` chance** (rolled via seeded PRNG) to resist incoming control statuses (`frozen`, `trapped`, `paralyzed`, `silenced`), logging `RESOLVE!`. (Does not block `burn` or `poison` DOTs unless the card also has `immunity`.)
+- **Auras (`*_power`, `battle_hymn`, `*_guard`):**
+  - `*_power` buffs same-faction allies' ATK by `+X`; `battle_hymn` buffs **all** other allied units' ATK regardless of faction by `+X`.
+  - `*_guard` increases same-faction allies' `maxHp` and `currentHp` by `+X` while alive. When the guard provider dies, bonus `maxHp` is removed and surviving allies' `currentHp` is clamped to `[1, newMaxHp]` — losing an aura **never** kills a living ally.
+- **`resurrection`:**
+  - Blocked completely if the unit was slain by `banish` (sent straight to Exile) or if the owner's Waiting Zone is full (`5/5`).
+  - Otherwise rolls `X%` **at most once per card per battle** (`resurrected = true`). On success, resets `currentHp` and `maxHp` to level stats (preserving `statMultiplier` for scaled Thief Hunt units), clears modifiers/shield/statuses, resets `quickStrikeFired = false` and `currentCD = waitTime`, and returns to the Waiting Zone.
 
 ---
 
 ## 3. Factions (4 Elemental Orders)
 
-| Faction | Identity & Playstyle | Primary Color Palette | Crest / Emblem Motif | Signature Mechanics |
-| :--- | :--- | :--- | :--- | :--- |
-| **Kingdom** | Noble knights, clerics, and paladins; disciplined defense, shields, healing, and team buffs. | Royal Gold (`#D4AF37`), Ivory (`#F8F4E6`), Navy (`#1B2A4A`) | Crowned Kite Shield & Sunburst | Parry, Healing, Prayer, Aegis Shield, Magic Shield, Reflection, Silence, Kingdom Power/Guard Aura, Immunity |
-| **Forest** | Ancient treants, elves, and druids; regeneration, poison, sniping, and evasion. | Emerald (`#2E8B57`), Moss (`#1B4332`), Amber (`#E9C46A`) | Intertwined Oak Leaf & Crescent | Regeneration, Dodge, Snipe, Toxic Cloud, Weaken, Bloodsucker, Resurrection, Forest Power/Guard Aura |
-| **Earth** | Stone golems, dwarven titans, and geomancers; massive HP, damage reduction, thorns, and control. | Terracotta (`#B5651D`), Obsidian (`#2C2623`), Ochre (`#D9A05B`) | Cracked Mountain Monolith & Rune | Parry, Counterattack, Craze, Stone Trap, Final Nova, Banish, Bloodsucker, Earth Power/Guard Aura |
-| **Air** | Sky valkyries, storm mages, and zephyr assassins; low CD, lightning chains, haste, and piercing strikes. | Sky Cyan (`#38BDF8`), Storm Indigo (`#1E293B`), Silver (`#E2E8F0`) | Twin Winged Lightning Bolt | Lightning Chain, Nova Frost, Fireball, Puncture, Backstab, Gale Haste, Time Shackles, Dodge, Air Power/Guard Aura |
+| Faction | Identity & Playstyle | Primary Color Palette | Signature Mechanics |
+| :--- | :--- | :--- | :--- |
+| **Kingdom** | Noble knights, clerics, paladins, and seraphs; shields, mass healing, purification, and disciplined defense. | Royal Gold (`#D4AF37`), Ivory (`#F8F4E6`), Navy (`#1B2A4A`) | Parry, Healing, Prayer, Mass Heal, Purify, Aegis Shield, Divine Aegis, Magic Shield, Reflection, Silence, Cleave, Kingdom Power/Guard, Immunity |
+| **Forest** | Ancient treants, elven snipers, and druids; regeneration, AoE poison, cross-faction hymns, evasion, and rebirth. | Emerald (`#2E8B57`), Moss (`#1B4332`), Amber (`#E9C46A`) | Regeneration, Dodge, Snipe, Toxic Cloud, Battle Hymn, Purify, Mass Heal, Weaken, Bloodsucker, Resurrection, Forest Power/Guard |
+| **Earth** | Stone golems, magma behemoths, and obsidian titans; huge HP pools, thorns, rage scaling, cleaves, and exile. | Terracotta (`#B5651D`), Obsidian (`#2C2623`), Ochre (`#D9A05B`) | Parry, Counterattack, Craze, Cleave, Meteor Storm, Stone Trap, Final Nova, Banish, Bloodsucker, Earth Power/Guard |
+| **Air** | Sky valkyries, stormlords, and void assassins; fast cooldowns, board-wide lightning/meteors, haste, and hero pierce. | Sky Cyan (`#38BDF8`), Storm Indigo (`#1E293B`), Silver (`#E2E8F0`) | Lightning Chain, Tempest Wrath, Meteor Storm, Nova Frost, Fireball, Puncture, Backstab, Gale Haste, Time Shackles, Dodge, Air Power/Guard |
 
-### Faction Synergy Bonus (Optional Deckbuilding Depth)
-- Deploying **3+ cards of the same faction** on the Battlefield simultaneously grants a subtle faction resonance aura: Kingdom `+5%` Max HP, Forest `+5%` Healing received, Earth `-5%` Physical damage taken, Air `+5%` ATK.
+> **Note:** In-battle faction bonuses are driven explicitly by unit aura skills (`*_power`, `*_guard`, and cross-faction `battle_hymn`). There is no hidden global 3-card faction resonance modifier in the combat engine.
 
 ---
 
-## 4. Hero Progression & War Deck Cost Rules
+## 4. Hero Progression & War Deck Rules
 
-The **Hero** is the player's levellable avatar who owns the card collection, brings a **War Deck** into battle, and has a **Max HP** pool.
+- **Level Range:** `0` through `100` (`MAX_HERO_LEVEL = 100`; fresh saves start at **Hero Level 1**).
+- **War Deck Validation (`src/engine/deckValidator.ts`):**
+  - Total deck cost `sum(card.cost) <= getMaxDeckCost(hero.level)`.
+  - Total equipped cards `1 <= deck.length <= getMaxDeckSlots(hero.level)`.
+  - Duplicate copies of the same card definition (distinct `OwnedCard.instanceId`s) **are allowed** in the War Deck.
 
-### Core Hero Rules
-- **Level Cap:** `100` (`0` through `100`).
-- **Defeat Condition:** If Hero HP reaches `0`, or the Hero starts their turn with `0` total cards across Deck + Waiting Zone + Battlefield, the Hero loses immediately.
-- **War Deck Cost Cap:** Sum of `cost` of all cards in the active War Deck must be `<= hero.maxDeckCost`.
-- **Duplicate Rule:** Duplicate copies of the same card definition (separate `OwnedCard` instances) **are allowed** in a War Deck.
-- **Level 0–10 Rule (Strict):** From **Hero Level 0 through Level 10**, the Hero has **exactly `10` War Deck Cost**.
-- **XP Formula Meaning:** "XP Required per Level" is the XP needed to advance from `Level L` to `Level L + 1`.
+### Hero Level Progression Formulas (`src/engine/heroProgression.ts`)
 
-### Hero Level Progression Table
-
-| Hero Level Range | War Deck Cost Cap | Hero Max HP Formula | XP Required (`L → L + 1`) |
+| Hero Level Range | War Deck Cost Cap (`getMaxDeckCost`) | Hero Max HP (`getHeroMaxHp`) | XP Required for `L → L + 1` (`getXpForNextLevel`) |
 | :--- | :--- | :--- | :--- |
-| **Lv 0 – 10** | **10** (fixed) | `1000 + (Level × 120)` (1,000 → 2,200 HP) | `100 + (Level × 50)` |
-| **Lv 11 – 20** | `10 + (Level - 10) × 3` (13 → 40) | `2200 + (Level - 10) × 150` (2,350 → 3,700 HP) | `600 + ((Level - 10) × 100)` |
-| **Lv 21 – 40** | `40 + (Level - 20) × 3` (43 → 100) | `3700 + (Level - 20) × 180` (3,880 → 7,300 HP) | `1600 + ((Level - 20) × 150)` |
-| **Lv 41 – 70** | `100 + (Level - 40) × 2` (102 → 160) | `7300 + (Level - 40) × 200` (7,500 → 13,300 HP) | `4600 + ((Level - 40) × 250)` |
-| **Lv 71 – 100** | `160 + (Level - 70) × 1` (161 → 190) | `13300 + (Level - 70) × 250` (13,550 → 20,800 HP) | `12100 + ((Level - 70) × 400)` |
+| **Lv 0 – 10** | `10 + (L × 2)` *(10 → 30; Lv 1 = 12)* | `1000 + (L × 120)` *(1,000 → 2,200 HP)* | `100 + (L × 40)` *(100 → 500 XP)* |
+| **Lv 11 – 20** | `30 + (L - 10) × 3` *(33 → 60)* | `2200 + (L - 10) × 150` *(2,350 → 3,700 HP)* | `500 + (L - 10) × 50` *(550 → 1,000 XP)* |
+| **Lv 21 – 40** | `60 + (L - 20) × 3` *(63 → 120)* | `3700 + (L - 20) × 180` *(3,880 → 7,300 HP)* | `1000 + (L - 20) × 60` *(1,060 → 2,200 XP)* |
+| **Lv 41 – 70** | `120 + (L - 40) × 2` *(122 → 180)* | `7300 + (L - 40) × 200` *(7,500 → 13,300 HP)* | `2200 + (L - 40) × 75` *(2,275 → 4,450 XP)* |
+| **Lv 71 – 100** | `180 + (L - 70) × 1` *(181 → 210)* | `13300 + (L - 70) × 250` *(13,550 → 20,800 HP)* | `4450 + (L - 70) × 100` *(4,550 → 7,350; `0` at Lv 100)* |
 
-### War Deck Slot Caps by Hero Level
+### War Deck Slot Caps (`getMaxDeckSlots`)
 - **Lv 0 – 4:** `3` slots
 - **Lv 5 – 10:** `4` slots
 - **Lv 11 – 15:** `5` slots
@@ -171,178 +167,199 @@ The **Hero** is the player's levellable avatar who owns the card collection, bri
 
 ---
 
-## 5. Card Architecture, Cost Tiers & Level 0–10 Upgrades
+## 5. Card Architecture, Upgrade Economy & Salvage
 
-### Rarity, Fixed Cost & Stat Scaling
-- **Cost is NOT upgradeable:** A card's Cost is permanently fixed at creation and strictly obeys its Star tier.
-- **Upgradeable Stats:** Every card starts at **Level 0** and can be upgraded to **Level 10**.
-- **Stat Growth Formulas:**
-  - `currentHP(level) = baseHp + (hpPerLevel × level)`
-  - `currentATK(level) = baseAtk + (atkPerLevel × level)`
-- **Per-Level Upgrade Cost Formula:**
-  - Gold cost to upgrade from `Level L` to `Level L + 1` = `round(tierTotal × (L + 1) / 55)` (where `tierTotal` is listed in the matrix below; `1 + 2 + ... + 10 = 55`).
-  - **Duplicate Sacrifice:** Sacrificing 1 duplicate copy of the **same card definition** grants **1 free level** (no other fodder cards are accepted).
-- **Extra Feature (Skill) Unlocks (All 1★–5★ Cards):**
-  - Every card—including **1★** cards—has **exactly 3 distinct skills**:
-  - **Level 0:** Unlocks **Skill 1** (core identity skill)
-  - **Level 5:** Unlocks **Skill 2** (mid-tier offensive or defensive feature)
-  - **Level 10:** Unlocks **Skill 3** (signature capstone feature)
+### Rarity, Fixed Cost & Level 0–10 Scaling (`src/engine/stats.ts`)
+- **Fixed Deck Cost:** A card's `cost` is permanently fixed within its star tier and never changes when upgraded.
+- **Stat Growth (`Lv 0 → Lv 10`):**
+  - `HP(level) = baseHp + (hpPerLevel × level)`
+  - `ATK(level) = baseAtk + (atkPerLevel × level)`
+- **Skill Unlocks:** Every card (`1★`–`5★`) has **3 distinct skills** unlocking at **Level `0`**, **Level `5`**, and **Level `10`**.
+- **Gold Upgrade Cost Formula (`L → L + 1`):**
+  - `round(TIER_UPGRADE_TOTAL[stars] × (L + 1) / 55)` (since $\sum_{i=1}^{10} i = 55$).
+- **Duplicate Sacrifice (`+1` Free Level):**
+  - Consumes `1` duplicate copy (`same definitionId`, different `instanceId`) to grant `+1` level for `0` Gold.
+  - **War Deck Safety:** If the sacrificed fodder copy was equipped in the War Deck and the upgraded target copy was not, the target copy automatically takes its slot so the War Deck never becomes empty.
+- **Salvage Rules:**
+  - Unwanted cards can be salvaged for `SALVAGE_GOLD_REFUND[stars]` Gold.
+  - Protected against soft-locks: players cannot salvage their last remaining owned card or the last remaining card equipped in their War Deck.
 
-### Star Tier Balance Matrix
+### Star Tier Balance & Economy Matrix
 
-| Star Tier | Rarity Name | Fixed Cost Range | Typical Wait (CD) | Base HP (Lv 0) | Lv 10 HP Range | Base ATK (Lv 0) | Lv 10 ATK Range | Upgrade Gold Total (`tierTotal`, Lv 0 → 10) |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1★** | Common | **2 – 3** | 2 | 220 – 340 | 420 – 640 | 70 – 120 | 170 – 260 | `1,200` Gold |
-| **2★** | Uncommon | **5 – 6** | 2 – 4 | 380 – 540 | 720 – 1,000 | 130 – 200 | 280 – 400 | `3,000` Gold |
-| **3★** | Rare | **8 – 10** | 2 – 4 | 580 – 820 | 1,080 – 1,500 | 210 – 310 | 420 – 600 | `7,500` Gold |
-| **4★** | Epic | **11 – 14** | 4 – 6 | 850 – 1,180 | 1,550 – 2,150 | 320 – 460 | 640 – 880 | `18,000` Gold |
-| **5★** | Legendary | **15 – 20** | 4 – 6 | 1,250 – 1,680 | 2,300 – 3,100 | 480 – 660 | 950 – 1,300 | `40,000` Gold |
+| Star Tier | Rarity | Fixed Cost | Wait (`CD`) | Base HP (`Lv 0`) | `Lv 10` HP Range | Base ATK (`Lv 0`) | `Lv 10` ATK Range | Total Upgrade Gold (`Lv 0 → 10`) | Salvage Refund |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1★** | Common | `2 – 3` | `2` | `220 – 340` | `420 – 640` | `70 – 120` | `170 – 260` | `600` Gold | `10` Gold |
+| **2★** | Uncommon | `5 – 6` | `2 – 4` | `380 – 540` | `720 – 1,000` | `130 – 200` | `280 – 400` | `1,500` Gold | `30` Gold |
+| **3★** | Rare | `8 – 10` | `2 – 4` | `580 – 820` | `1,080 – 1,500` | `210 – 310` | `420 – 600` | `3,500` Gold | `80` Gold |
+| **4★** | Epic | `11 – 14` | `4 – 6` | `850 – 1,180` | `1,550 – 2,150` | `320 – 460` | `640 – 880` | `8,500` Gold | `600` Gold |
+| **5★** | Legendary | `15 – 20` | `4 – 6` | `1,250 – 1,680` | `2,300 – 3,100` | `480 – 660` | `950 – 1,300` | `18,000` Gold | `1,500` Gold |
 
 ---
 
-## 6. Skill System (36 Skills)
+## 6. Complete Skill System (43 Skills)
 
-All skill definitions are stored in [data/skills.json](data/skills.json) using `{ id, name, category, condition, damageType, valueUnit, description }`.
+All 43 skill definitions live in [src/data/skills.json](src/data/skills.json).
 
-### Skill Conditions
-- **`PASSIVE`**: Always active while the card is on the Battlefield.
-- **`AURA`**: Buffs other allied cards of the specified faction while this card stays alive on the Battlefield.
-- **`QUICK_STRIKE`**: Fires **once immediately** when the card enters the Battlefield from the Waiting Zone.
-- **`ACTIVE`**: Fires once per turn **before** the card's Normal Attack (blocked by Frozen, Trapped, or Silenced).
-- **`ON_NORMAL_ATTACK`**: Triggers during the card's Normal Attack.
-- **`ON_DAMAGED`**: Triggers when the card takes physical or magic damage (as specified).
-- **`DESPERATION`**: Fires **once immediately** when the card's HP drops to `0` before entering the Cemetery.
+### Skill Trigger Conditions
+- **`PASSIVE`**: Always active while on the Battlefield.
+- **`AURA`**: Continuously buffs living allied units (same-faction or all-faction) while this unit remains alive on the Battlefield.
+- **`QUICK_STRIKE`**: Fires **once immediately** upon deploying from the Waiting Zone onto the Battlefield.
+- **`ACTIVE`**: Fires once per turn **before** Normal Attack (blocked by `frozen`, `trapped`, or `silenced`).
+- **`ON_NORMAL_ATTACK`**: Triggers during the unit's Normal Attack against an opposing unit (or Hero for `bloodsucker`).
+- **`ON_DAMAGED`**: Triggers when taking HP damage from a Normal Attack (`counterattack`, `craze`) or `MAGIC` skill (`reflection`, `craze`).
+- **`DESPERATION`**: Fires **once immediately** when `currentHp` drops to `0` before moving to Cemetery/Exile.
 
-### Core Skill Library
+### 43-Skill Reference Table
 
-| Skill ID | Name | Category | Condition | Damage Type | Effect Specification |
+| Skill ID | Display Name | Category | Condition | Damage Type | Effect Specification |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `parry` | Parry X | Defense | `PASSIVE` | `null` | Reduces incoming `PHYSICAL` attack damage by `X` (min 0). |
-| `dodge` | Dodge X% | Defense | `PASSIVE` | `null` | `X%` chance to completely evade an incoming `PHYSICAL` normal attack. |
-| `magic_shield` | Magic Shield X | Defense | `PASSIVE` | `null` | Caps any single incoming `MAGIC` damage instance at `X` (range `60–120`; lower cap is stronger). |
-| `reflection` | Reflection X | Defense | `ON_DAMAGED` | `magic` | Deals `X` `MAGIC` damage back to the caster whenever damaged by a `MAGIC` skill. |
-| `counterattack` | Counterattack X | Defense/Attack | `ON_DAMAGED` | `physical` | Deals `X` `PHYSICAL` damage back to the attacker whenever hit by a normal attack. |
-| `regeneration` | Regeneration X | Defense | `ACTIVE` | `null` | Restores `X` HP to self at the start of the card's action. |
-| `healing` | Healing X | Defense | `ACTIVE` | `null` | Restores `X` HP to the most injured allied card on the Battlefield. |
-| `prayer` | Prayer X | Defense | `ACTIVE` | `null` | Restores `X` HP to your **Hero**. |
-| `shield_wall` | Aegis Shield X | Defense | `QUICK_STRIKE` | `null` | Grants a temporary `X` HP absorb shield to self and adjacent allies (`slot ± 1`). |
-| `fireball` | Fireball X | Attack | `ACTIVE` | `magic` | Deals `X` `MAGIC` damage to a random enemy card; `30%` chance to apply **Burn** (`50` `PURE` dmg/turn for 2 owner turns). |
-| `lightning_chain` | Lightning Chain X | Attack | `ACTIVE` | `magic` | Deals `X` `MAGIC` damage to up to 3 enemy cards; `25%` chance to apply **Paralysis** for 1 owner turn. |
-| `iceball` | Nova Frost X | Attack/Control | `ACTIVE` | `magic` | Deals `X` `MAGIC` damage to opposing card and adjacent enemies; `35%` chance to **Freeze** for 1 owner turn. |
-| `snipe` | Snipe X | Attack | `ACTIVE` | `pure` | Deals `X` `PURE` damage to the enemy card with the lowest current HP (ignores Parry/Dodge). |
-| `puncture` | Puncture X% | Attack | `ON_NORMAL_ATTACK` | `pure` | When attacking an enemy card, deals `X%` of actual damage dealt as `PURE` damage to the **enemy Hero**. |
-| `bloodsucker` | Bloodsucker X% | Attack/Defense | `ON_NORMAL_ATTACK` | `null` | Heals self for `X%` of actual normal attack damage dealt. |
-| `craze` | Craze X | Attack | `ON_DAMAGED` | `null` | Permanently increases own ATK by `+X` each time this card survives damage. |
-| `poison_cloud` | Toxic Cloud X | Attack/DOT | `ACTIVE` | `magic` | Deals `X` `MAGIC` damage to all enemy cards and applies **Poison** (`40` `PURE` dmg/turn for 2 owner turns). |
-| `weaken` | Weaken X | Control | `ON_NORMAL_ATTACK` | `null` | Reduces target enemy card's ATK by `X` until it leaves the Battlefield (min 0). |
-| `curse` | Curse X | Attack | `ACTIVE` | `pure` | Deals `X` direct `PURE` damage to the **enemy Hero**. |
-| `trap` | Stone Trap X% | Control | `QUICK_STRIKE` | `null` | `X%` chance to **Trap** the opposing enemy card for 1 owner turn. |
-| `cd_haste` | Gale Haste X | Utility | `QUICK_STRIKE` | `null` | Reduces `currentCD` of 1 random card in your Waiting Zone by `X` (min 0). |
-| `cd_delay` | Time Shackles X | Control | `QUICK_STRIKE` | `null` | Increases `currentCD` of 1 random card in the enemy Waiting Zone by `X`. |
-| `resurrection` | Resurrection X% | Utility | `DESPERATION` | `null` | `X%` chance to return to Waiting Zone with full HP and `currentCD = waitTime` (once per battle). |
-| `desp_blast` | Final Nova X | Attack | `DESPERATION` | `magic` | On death, deals `X` `MAGIC` damage to all enemy cards on the Battlefield. |
-| `immunity` | Arcane Immunity | Defense | `PASSIVE` | `null` | Immune to all `MAGIC` damage and Freeze, Trap, Poison, Burn, Silence, and Paralysis. |
-| `kingdom_power` | Kingdom Power X | Aura | `AURA` | `null` | Increases ATK of all other allied Kingdom cards by `+X`. |
-| `kingdom_guard` | Kingdom Guard X | Aura | `AURA` | `null` | Increases Max HP and current HP of all other allied Kingdom cards by `+X`. |
-| `forest_power` | Forest Power X | Aura | `AURA` | `null` | Increases ATK of all other allied Forest cards by `+X`. |
-| `forest_guard` | Forest Guard X | Aura | `AURA` | `null` | Increases Max HP and current HP of all other allied Forest cards by `+X`. |
-| `earth_power` | Earth Power X | Aura | `AURA` | `null` | Increases ATK of all other allied Earth cards by `+X`. |
-| `earth_guard` | Earth Guard X | Aura | `AURA` | `null` | Increases Max HP and current HP of all other allied Earth cards by `+X`. |
-| `air_power` | Air Power X | Aura | `AURA` | `null` | Increases ATK of all other allied Air cards by `+X`. |
-| `air_guard` | Air Guard X | Aura | `AURA` | `null` | Increases Max HP and current HP of all other allied Air cards by `+X`. |
-| `silence` | Silence X% | Control | `ACTIVE` | `null` | `X%` chance to **Silence** the opposing card for 1 owner turn (blocks ACTIVE skills only). |
-| `banish` | Banish | Control | `ON_NORMAL_ATTACK` | `null` | An enemy card killed by this card's normal attack is sent to **Exile** instead of the Cemetery. |
-| `backstab` | Backstab X | Attack | `ON_NORMAL_ATTACK` | `pure` | Deals `+X` bonus `PURE` damage when the opposing enemy card is at full HP. |
+| `parry` | Parry X | Defense | `PASSIVE` | `null` | Reduces incoming `PHYSICAL` attack damage by `X` (minimum `0`). |
+| `dodge` | Dodge X% | Defense | `PASSIVE` | `null` | `X%` chance to completely evade an incoming `PHYSICAL` attack. |
+| `magic_shield` | Magic Shield X | Defense | `PASSIVE` | `null` | Caps any single incoming `MAGIC` damage instance at `X` (`60–120`; lower cap is stronger). |
+| `immunity` | Arcane Immunity | Defense | `PASSIVE` | `null` | Immune to all `MAGIC` damage and all 6 negative statuses (`4★`/`5★` Lv 10 only). |
+| `reflection` | Reflection X | Defense | `ON_DAMAGED` | `magic` | Deals `X` `MAGIC` damage back to the caster whenever damaged by a non-reflected `MAGIC` skill. |
+| `counterattack` | Counterattack X | Defense/Attack | `ON_DAMAGED` | `physical` | Deals `X` `PHYSICAL` damage back to the attacker whenever damaged by a Normal Attack. |
+| `craze` | Craze X | Attack | `ON_DAMAGED` | `null` | Permanently increases own ATK by `+X` each time this unit survives HP damage. |
+| `regeneration` | Regeneration X | Defense | `ACTIVE` | `null` | Restores `X` HP to self (capped at `maxHp`). |
+| `healing` | Healing X | Defense | `ACTIVE` | `null` | Restores `X` HP to the allied unit with the most missing HP. |
+| `prayer` | Prayer X | Defense | `ACTIVE` | `null` | Restores `X` HP to your Hero (capped at Hero `maxHp`). |
+| `mass_heal` | Mass Heal X | Defense | `ACTIVE` | `null` | Restores `X` HP to **all** living allied units and `round(X / 2)` HP to your Hero. |
+| `cleanse` | Purify X | Defense/Control | `ACTIVE` | `null` | Clears all negative statuses from **all** living allied units and heals each for `X` HP. |
+| `shield_wall` | Aegis Shield X | Defense | `QUICK_STRIKE` | `null` | Grants `+X` absorb shield to self and adjacent allies (`slot ± 1`). |
+| `mass_shield` | Divine Aegis X | Defense | `QUICK_STRIKE` | `null` | Grants `+X` absorb shield to **all** living allied units on the Battlefield. |
+| `trap` | Stone Trap X% | Control | `QUICK_STRIKE` | `null` | `X%` chance to apply `trapped` (`1t`) to the opposing lane enemy. |
+| `cd_haste` | Gale Haste X | Utility | `QUICK_STRIKE` | `null` | Reduces `currentCD` of `1` random card in your Waiting Zone (preferring `CD > 0`) by `X` (`min 0`). |
+| `cd_delay` | Time Shackles X | Control | `QUICK_STRIKE` | `null` | Increases `currentCD` of `1` random card in the enemy Waiting Zone by `X`. |
+| `fireball` | Fireball X | Attack | `ACTIVE` | `magic` | Deals `X` `MAGIC` damage to `1` random enemy; `30%` chance to apply `burn` (`50` `PURE`/t, `2t`). |
+| `meteor_storm` | Meteor Storm X | Attack | `ACTIVE` | `magic` | Deals `X` `MAGIC` damage to **all** enemy units; `30%` chance each to apply `burn` (`60` `PURE`/t, `2t`). |
+| `lightning_chain` | Lightning Chain X | Attack | `ACTIVE` | `magic` | Deals `X` `MAGIC` damage to up to `3` distinct random enemies; `25%` chance each to `paralyze` (`1t`). |
+| `chain_tempest` | Tempest Wrath X | Attack/Control | `ACTIVE` | `magic` | Deals `X` `MAGIC` damage to **all** enemy units; `30%` chance each to `paralyze` (`1t`). |
+| `iceball` | Nova Frost X | Attack/Control | `ACTIVE` | `magic` | Deals `X` `MAGIC` damage to opposing and adjacent enemies (`slot ± 1`); `35%` chance each to `freeze` (`1t`). |
+| `poison_cloud` | Toxic Cloud X | Attack/DOT | `ACTIVE` | `magic` | Deals `X` `MAGIC` damage to **all** enemy units and applies `poison` (`40` `PURE`/t, `2t`). |
+| `snipe` | Snipe X | Attack | `ACTIVE` | `pure` | Deals `X` `PURE` damage to the enemy unit with the lowest `currentHp`. |
+| `curse` | Curse X | Attack | `ACTIVE` | `pure` | Deals `X` direct `PURE` damage to the enemy Hero. |
+| `silence` | Silence X% | Control | `ACTIVE` | `null` | `X%` chance to apply `silenced` (`1t`) to the opposing lane enemy. |
+| `backstab` | Backstab X | Attack | `ON_NORMAL_ATTACK` | `pure` | Deals `+X` bonus `PURE` damage when the opposing defender was at full HP before the attack. |
+| `bloodsucker` | Bloodsucker X% | Attack/Defense | `ON_NORMAL_ATTACK` | `null` | Heals self for `round(dmg × X / 100)` of actual normal attack HP damage dealt (unit or Hero). |
+| `puncture` | Puncture X% | Attack | `ON_NORMAL_ATTACK` | `pure` | Deals `round(totalHpDmg × X / 100)` `PURE` damage directly to the enemy Hero when hitting a unit. |
+| `weaken` | Weaken X | Control | `ON_NORMAL_ATTACK` | `null` | Reduces damaged defender's ATK by `X` while on the Battlefield (`min 0`). |
+| `cleave` | Cleave X% | Attack | `ON_NORMAL_ATTACK` | `physical` | Deals `round(totalHpDmg × X / 100)` `PHYSICAL` splash damage to enemies adjacent (`slot ± 1`) to target. |
+| `banish` | Banish | Control | `ON_NORMAL_ATTACK` | `null` | Enemy killed by this normal attack is sent to **Exile** (blocks `resurrection`). |
+| `resurrection` | Resurrection X% | Utility | `DESPERATION` | `null` | `X%` chance to return to Waiting Zone at full HP and `CD = waitTime` (once per battle; requires `< 5` hand). |
+| `desp_blast` | Final Nova X | Attack | `DESPERATION` | `magic` | On death, deals `X` `MAGIC` damage to **all** living enemy units. |
+| `kingdom_power` | Kingdom Power X | Aura | `AURA` | `null` | Grants `+X` ATK to all other living allied Kingdom units. |
+| `kingdom_guard` | Kingdom Guard X | Aura | `AURA` | `null` | Grants `+X` Max HP & current HP to all other living allied Kingdom units. |
+| `forest_power` | Forest Power X | Aura | `AURA` | `null` | Grants `+X` ATK to all other living allied Forest units. |
+| `forest_guard` | Forest Guard X | Aura | `AURA` | `null` | Grants `+X` Max HP & current HP to all other living allied Forest units. |
+| `earth_power` | Earth Power X | Aura | `AURA` | `null` | Grants `+X` ATK to all other living allied Earth units. |
+| `earth_guard` | Earth Guard X | Aura | `AURA` | `null` | Grants `+X` Max HP & current HP to all other living allied Earth units. |
+| `air_power` | Air Power X | Aura | `AURA` | `null` | Grants `+X` ATK to all other living allied Air units. |
+| `air_guard` | Air Guard X | Aura | `AURA` | `null` | Grants `+X` Max HP & current HP to all other living allied Air units. |
+| `battle_hymn` | Battle Hymn X | Aura | `AURA` | `null` | Grants `+X` ATK to **all** other living allied units of **any faction**. |
 
 ---
 
-## 7. Card Face Design System
+## 7. Card Face Design & Visual Variants
 
-Every card in the 100-card database has a composed **16-bit pixel-art card face PNG** stored at `assets/cards/{cardId}.png` (`480×672`, rendered at `240×336` logical pixels and upscaled `×2` using nearest-neighbor sampling). Card back is `assets/cards/_back.png`.
+Every card in the 100-card roster has a composed **16-bit pixel-art WebP card face** at `public/assets/cards/{cardId}.webp` (`480×672`, rendered at `240×336` logical pixels `×2` nearest-neighbor) plus `public/assets/cards/_back.webp`.
 
-### View Sizes & Layouts
-- **Full View (Collection / Forge / Gallery / Hover Zoom):** `240×336` logical (`480×672` PNG) displaying all 8 card layers.
-- **Hand / Waiting Zone View (`130×182`, reduced layout):** Cost gem, card name, oversized translucent CD hourglass overlay when `currentCD > 0`, compact ATK/HP badges, and status icons.
-- **Battlefield Active Tile (`140×196`, reduced layout):** Cost gem, compact nameplate, prominent live HP bar, ATK/HP badges, and status-effect icons row.
-
-### Layered Card Face Anatomy (Logical `240×336` Pixels)
-1. **Outer Rarity Frame (`6px` stepped pixel border):**
-   - **1★ Common:** Matte Forged Iron (`#6B7280`).
-   - **2★ Uncommon:** Burnished Bronze (`#B45309` / `#D97706`) with corner rivets.
-   - **3★ Rare:** Polished Silver (`#94A3B8` / `#F1F5F9`) with bright bevel.
-   - **4★ Epic:** Ornate Royal Gold (`#CA8A04` / `#FEF08A`) with highlight sheen line.
-   - **5★ Legendary:** Prismatic rainbow bands with glowing corner gems.
-2. **Faction Inner Backing:** Banded gradient using faction palette + subtle watermark motif (Kingdom: sun-rays, Forest: vine lattice, Earth: hex cracks, Air: wind arcs).
-3. **Portrait Viewport (`x: 14–226, y: 32–192`):** 4:3 pixelated artwork (`106×80` quantized to 32 colors, upscaled `×2` nearest-neighbor) inside a `2px` dark border. Automatic seeded procedural sprite fallback if a portrait is missing.
-4. **Top HUD Strip (`y: 8–28`):** Pixel hexagon Cost gem (top-left), pixel Star row (top-center), CD hourglass badge (top-right).
-5. **Nameplate (`y: 194–208`):** `12×12` pixel faction crest on the left + centered card name in `Press Start 2P` (`8px`). Wraps or truncates cleanly—never overflows.
-6. **Skill Feature Strip (`y: 212–284`):** 3 rows with colored unlock chips (`L0`, `L5`, `L10`) and skill label + value (e.g., `Parry 35`, `Dodge 25%`, `Kingdom Guard 40`).
-7. **Bottom Stat Bar (`y: 290–326`):**
-   - Left: **ATK** sword icon + big Lv 0 value + small `Lv10 {val}`.
-   - Right: **HP** heart icon + big Lv 0 value + small `Lv10 {val}`.
-8. **Live Battle Overlays (In-Engine):** Status icons (Burn, Poison, Freeze, Trap, Shield, Silence, Paralysis) and floating combat text (`-140`, `+90`, `DODGE!`, `REFLECT!`).
+- **`full` Variant (Collection / Forge / Deck Builder / Codex):** Full composed WebP card face with `Lv N` badge overlay, `4★`/`5★` rarity glow, and click-to-open `CardInspectModal`.
+- **`hand` Variant (Waiting Zone):** Compact frame showing Cost, Name, cropped pixel portrait, translucent hourglass + `CD` counter overlay (or `READY` banner at `CD = 0`), and live `ATK`/`HP`.
+- **`tile` Variant (5-Lane Battlefield):** Tactical unit tile with Cost, Name, `L{level}`, portrait, sky-blue `Shield` counter badge, clickable **Status Badges Row** (with remaining turns), dynamic color HP bar, floating combat text (`-180`, `+120`, `DODGE!`, `RESOLVE!`), and click-to-inspect live stats.
 
 ---
 
-## 8. Complete 100-Card Database Summary
+## 8. Complete 100-Card Database Rules
 
-The roster has been expanded to **100 unique cards**:
-- **4 Factions** (`Kingdom`, `Forest`, `Earth`, `Air`) × **25 cards each**
-- **5 Star Tiers** (`1★` to `5★`) × **5 cards per faction per star tier**
-
-### Authoritative Files
-- **Source of Truth (JSON):** [data/cards.json](data/cards.json) (100 cards) & [data/skills.json](data/skills.json) (36 skills)
-- **Flat Export (CSV):** [data/cards.csv](data/cards.csv)
-- **Markdown Reference (with face thumbnails):** [CARD_DATABASE.md](CARD_DATABASE.md)
-- **Interactive Filterable Gallery:** [card_gallery.html](card_gallery.html)
-
-### Key Balance & Schema Rules
-- The original 20 starter cards are preserved verbatim, with **one data fix**: `e4_behemoth` (**Magma Behemoth**) has `hpPerLevel` corrected from `98` to **`97`** so its Lv 10 HP is exactly **`2,150`** (matching the `4★` cap).
-- Every card follows ID convention `{k|f|e|a}{star}_{slug}`, has 3 distinct skills unlocking at Lv `0`, `5`, and `10`, and keeps its `cost` strictly fixed within its star range.
-- `immunity` is restricted exclusively to `4★` and `5★` cards as their **Lv 10** capstone skill.
-- Higher cost or longer `waitTime` (CD) trades off for stronger base stats and growth.
+- **Roster Distribution:** **100 unique cards** = `4` Factions (`kingdom`, `forest`, `earth`, `air`) × `5` Star Tiers (`1★`–`5★`) × `5` cards per `(faction, star)` cell.
+- **ID Convention:** `{k|f|e|a}{star}_{slug}` (e.g. `k1_squire`, `f4_sylvanqueen`, `e5_titan`, `a5_leviathan`).
+- **Source of Truth:** [src/data/cards.json](src/data/cards.json) and [src/data/skills.json](src/data/skills.json), accessed exclusively through [src/data/index.ts](src/data/index.ts) (`CARDS`, `SKILLS`, `CARD_BY_ID`, `SKILL_BY_ID`, `getCard`, `getSkill`, `cardImageUrl`, `CARD_BACK_URL`, `THIEF_IMAGE_URL`, `statsAtLevel`, `unlockedSkills`).
+- **Schema Invariants:**
+  - `e4_behemoth` (**Magma Behemoth**) uses `baseHp: 1180, hpPerLevel: 97` so `Lv 10` HP is exactly `2,150` (`4★` ceiling).
+  - Every card has unlock milestones `[0, 5, 10]` with 3 distinct valid `skillId`s and positive values (except `valueUnit: 'none'` skills `immunity` and `banish`, which store `1` / `0` metadata cleanly).
+  - `immunity` appears only at `unlockLevel: 10` on `4★` and `5★` cards.
 
 ---
 
-## 9. Screens, Progression, Economy & Campaign
+## 9. Screens, Summon Economy, Audio & 10-Stage Campaign
 
-### Required Screens
-1. **Main Hub (Dashboard):** Hero portrait, Level, XP bar, Max HP, Gold, current War Deck Cost (`used / maxCost`), and navigation to Campaign, War Deck, Card Forge, Summon Altar, and Collection.
-2. **War Deck Builder:** Cost Meter + Slot Meter, strict enforcement of `maxDeckCost` and `maxDeckSlots` (duplicates allowed as separate instances), filter by Faction and Star Rating.
-3. **Card Forge:** Inspect Full Card Face, current stats, next-level preview (`Lv N → Lv N+1`), gold cost `round(tierTotal × (L+1)/55)` or sacrifice 1 duplicate for 1 free level. Clearly shows locked `Cost` and Lv 5 / Lv 10 skill unlock milestones.
-4. **Battle Arena:** Enemy Hero + Waiting Zone + 5-slot Battlefield vs. Player 5-slot Battlefield + Waiting Zone + Hero, plus Next Turn / Auto-Battle / 1x–2x Speed controls, Manual/Auto deployment toggle, and collapsible Combat Log.
-5. **Campaign Map (10 Progressive Stages):** Listed below.
-6. **Summon Altar:** Spend Gold on card packs with flip-reveal animations.
+### Application Screens & Modals
+1. **Welcome Screen (`WelcomeScreen.tsx`):** Hero naming input for brand-new saves; **Continue Campaign** / **Enter Stronghold** quick actions for returning Wardens.
+2. **Main Hub (`HubScreen.tsx`):** Hero level, XP progress bar, Max HP, Gold, active War Deck summary (`Cost` & `Slots`), and quick navigation to all screens + Codex.
+3. **Campaign Map (`CampaignScreen.tsx`) & Pre-Battle Matchup Preview (`MatchupPreviewModal.tsx`):** 10 progressive stages; launching any stage opens a responsive side-by-side comparison of Player vs. Enemy Hero stats and cards (tap any card to inspect) before committing to battle.
+4. **War Deck Builder (`DeckBuilderScreen.tsx`):** Live Cost & Slot meters, Faction/Star/Search filtering, active deck strip, and inline validation feedback.
+5. **Card Forge (`CardForgeScreen.tsx`):** Full card preview, `Lv N → Lv N+1` stat delta, skill unlock milestones, Gold upgrade, Duplicate Sacrifice (`+1` free level), and Card Salvage.
+6. **Summon Altar (`SummonScreen.tsx`):** Pack summoning with flip-reveal animations, live drop-rate display, and Lineria pity counters.
+7. **Battle Arena (`BattleScreen.tsx`):** Stage-themed 5-lane battlefield, Auto/Manual deploy order toggle, `1x`/`2x` speed, Auto-Battle, **Skip to Result**, collapsible Combat Log with Copy/Download (`JSON`/`TXT`), Live Unit Inspector, Status Popovers, and Post-Battle MVP Damage/Healing Summary.
+8. **Settings Modal (`SettingsModal.tsx`):** Hero rename, Background Music toggle + volume slider + Next Track skip, Web Audio SFX toggle, Last Battle Log export, and confirmed Save Reset.
 
-### Summon Pack Pricing & Drop Rates
-- **Standard Pack (`300` Gold, 1 card):** `1★: 70%`, `2★: 25%`, `3★: 5%`.
-- **Lineria Pack (`1,500` Gold, 1 card):** `2★: 55%`, `3★: 30%`, `4★: 12%`, `5★: 3%`.
+### Summon Packs, Pity & Anti-Infinite-Gold Invariant (`PACK_CONFIG`)
+- **Standard Pack (`50` Gold, 1 card):** `1★: 55%`, `2★: 35%`, `3★: 10%`.
+  - *Expected Salvage Value:* $0.55(10) + 0.35(30) + 0.10(80) = 24.0\text{ Gold} < 50\text{ Gold}$ (`48%` return — safe against infinite-gold loops).
+- **Lineria Pack (`600` Gold, 1 card):** `2★: 45%`, `3★: 33%`, `4★: 17%`, `5★: 5%`.
+  - **Pity Protection:**
+    - **10-Pull `4★+` Pity (`lineriaPullsSince4Plus`):** If 9 consecutive Lineria pulls yield no `4★+`, the 10th pull guarantees `4★` (`80%`) or `5★` (`20%`).
+    - **25-Pull `5★` Pity (`lineriaPullsSince5`):** If 24 consecutive Lineria pulls yield no `5★`, the 25th pull guarantees a `5★` Legendary.
+  - *Base Expected Salvage Value:* $0.45(30) + 0.33(80) + 0.17(600) + 0.05(1500) = 216.9\text{ Gold} < 600\text{ Gold}$ (`36.2%` base return — remains strictly below `600` Gold even with pity).
 
 ### Starter Player State (Fresh Save)
-- **Hero Level:** `1` (`maxDeckCost = 10`, `maxDeckSlots = 3`, `maxHp = 1120`)
-- **Starting Gold:** `600`
-- **Starting Collection (6 Cards, all Lv 0):** `k1_squire` (Cost 2), `f1_scout` (Cost 2), `e1_goblin` (Cost 3), `a1_sprite` (Cost 3), `k2_cleric` (Cost 5), `a2_falconer` (Cost 5).
-- **Default Pre-Built War Deck:** `k1_squire` (2) + `e1_goblin` (3) + `a2_falconer` (5) = **`10 / 10` Cost**, **`3 / 3` Slots**.
+- **Hero:** `"Warden of Lineria"`, **Level `1`** (`maxDeckCost = 12`, `maxDeckSlots = 3`, `maxHp = 1,120`), `0` XP, **`600` Gold**.
+- **Starting 6 Cards (all `Lv 0`):** `k1_squire` (C2), `f1_scout` (C2), `e1_goblin` (C3), `a1_sprite` (C3), `k2_cleric` (C5), `a2_falconer` (C5).
+- **Default Equipped War Deck:** `k1_squire` (2) + `e1_goblin` (3) + `a2_falconer` (5) = **`10 / 12` Cost**, **`3 / 3` Slots**.
+- **Audio Defaults (`persist` `version: 3`):** `sfxEnabled: true`, `musicEnabled: true`, `musicVolume: 0.35`.
 
-### Campaign Stages (10 Encounters)
-Every enemy deck obeys the cost cap and slot cap of its listed Enemy Hero Level. Base rewards follow `Gold = 250 × n + 100`, with early `XP = 150 / 350 / 700` for Stages 1–3 and `XP = 350 × n` for Stages 4–10. First clear awards **3× Gold + 2× XP**; replay clears award **1× Gold + 50% XP**.
+### Background Music System (`src/utils/bgMusic.ts`)
+- **Intro Mode (`WelcomeScreen`):** Loops `bgmusic01.mp3` (*Gates of Lineria*).
+- **Gameplay Mode (Hub, Menus & Battles):** Rotates randomly across `bgmusic02.mp3`–`bgmusic05.mp3` using `pickNextRandomTrack()`, guaranteeing the same track never plays twice in a row, with automatic user-gesture unlock fallback when browser autoplay is blocked.
 
-| Stage | Enemy Name | Hero Lv | Cost Cap / Slots | Enemy HP | Enemy Deck (`cardId(Lv)`) | Gold | XP |
-| :---: | :--- | :---: | :---: | :---: | :--- | :---: | :---: |
-| 1 | Border Watch | 1 | 10 / 3 | 800 | `k1_squire(0)`, `f1_scout(0)`, `k1_acolyte(0)` *(6 cost)* | 350 | 150 |
-| 2 | Ashen Ravine | 3 | 10 / 3 | 1,150 | `e1_goblin(1)`, `a1_sprite(1)`, `f1_herbalist(1)` *(8 cost)* | 600 | 350 |
-| 3 | Crossroads Patrol | 6 | 10 / 4 | 1,550 | `k1_halberdier(2)`, `f1_thornling(2)`, `e1_quarryman(2)`, `a1_cloudrunner(2)` *(10 cost)* | 850 | 700 |
-| 4 | Ironclad Outpost | 12 | 16 / 5 | 2,600 | `k2_vanguard(3)`, `f2_stalker(3)`, `e1_goblin(4)`, `a1_sprite(4)` *(16 cost)* | 1,100 | 1,400 |
-| 5 | Blighted Mire | 15 | 25 / 5 | 3,400 | `k2_cleric(4)`, `f2_dryad(4)`, `e2_golem(4)`, `a2_falconer(4)`, `e1_quarryman(5)` *(24 cost)* | 1,350 | 1,750 |
-| 6 | Tempest Spire | 20 | 40 / 6 | 4,400 | `k3_paladin(4)`, `f3_ranger(4)`, `e2_golem(5)`, `a2_skyblade(5)`, `k2_inquisitor(5)`, `f2_mosswarden(5)` *(40 cost)* | 1,600 | 2,100 |
-| 7 | Sanctum of Dawn | 28 | 64 / 7 | 6,500 | `k4_archangel(5)`, `k3_paladin(6)`, `k3_templar(6)`, `f3_druid(6)`, `e3_geomancer(6)`, `a3_stormmage(6)`, `k2_cleric(7)` *(63 cost)* | 1,850 | 2,450 |
-| 8 | Emerald Sanctum | 38 | 94 / 8 | 9,200 | `f5_empress(6)`, `f4_treant(7)`, `f4_spiritwolf(7)`, `k4_justiciar(7)`, `e4_colossus(7)`, `a4_valkyrie(7)`, `a3_stormmage(8)`, `f3_ranger(8)` *(93 cost)* | 2,100 | 2,800 |
-| 9 | Obsidian Citadel | 50 | 120 / 9 | 12,000 | `e5_titan(8)`, `k5_sovereign(8)`, `e4_behemoth(8)`, `a4_stormlord(8)`, `k4_archangel(8)`, `f4_treant(8)`, `a3_galeweaver(9)`, `e3_monolith(9)`, `k3_banneret(9)` *(120 cost)* | 2,350 | 3,150 |
-| 10 | Throne of Lineria | 65 | 150 / 10 | 14,800 | `k5_sovereign(10)`, `f5_empress(10)`, `e5_titan(10)`, `a5_leviathan(10)`, `k5_seraphking(10)`, `f4_treant(10)`, `e4_behemoth(10)`, `a4_valkyrie(10)`, `k3_paladin(10)`, `a3_stormmage(10)` *(144 cost)* | 2,600 | 3,500 |
+### Campaign Stages (10 Progressive Encounters)
+- **First Clear Bonus:** Awards **`3×` Base Gold** and **`2×` Base XP**.
+- **Replay Clear Reward:** Awards **`1×` Base Gold** and **`50%` Base XP** (`round(rewardXp × 0.5)`).
+
+| Stage | Stage Name | Enemy Commander | Lv | Cost Cap / Slots | Enemy HP | Enemy Deck (`cardId(Lv)`) | Base Gold | Base XP |
+| :---: | :--- | :--- | :---: | :---: | :---: | :--- | :---: | :---: |
+| 1 | Border Watch | Frontier Watchman | 1 | `12 / 3` | 800 | `k1_squire(0)`, `f1_scout(0)`, `k1_acolyte(0)` *(6 cost)* | 350 | 150 |
+| 2 | Ashen Ravine | Ravine Skirmisher | 3 | `16 / 3` | 1,150 | `e1_goblin(1)`, `a1_sprite(1)`, `f1_herbalist(1)` *(8 cost)* | 600 | 350 |
+| 3 | Crossroads Patrol | Captain Vance | 6 | `22 / 4` | 1,550 | `k1_halberdier(2)`, `f1_thornling(2)`, `e1_quarryman(2)`, `a1_cloudrunner(2)` *(10 cost)* | 850 | 700 |
+| 4 | Ironclad Outpost | Warden Kael | 12 | `36 / 5` | 2,600 | `k2_vanguard(3)`, `f2_stalker(3)`, `e1_goblin(4)`, `a1_sprite(4)` *(16 cost)* | 1,100 | 1,400 |
+| 5 | Blighted Mire | Mire Conjurer | 15 | `45 / 5` | 3,400 | `k2_cleric(4)`, `f2_dryad(4)`, `e2_golem(4)`, `a2_falconer(4)`, `e1_quarryman(5)` *(24 cost)* | 1,350 | 1,750 |
+| 6 | Tempest Spire | Stormcaller Lyra | 20 | `60 / 6` | 4,400 | `k3_paladin(4)`, `f3_ranger(4)`, `e2_golem(5)`, `a2_skyblade(5)`, `k2_inquisitor(5)`, `f2_mosswarden(5)` *(40 cost)* | 1,600 | 2,100 |
+| 7 | Sanctum of Dawn | Arch-Prelate Aurelius | 28 | `84 / 7` | 6,500 | `k4_archangel(5)`, `k3_paladin(6)`, `k3_templar(6)`, `f3_druid(6)`, `e3_geomancer(6)`, `a3_stormmage(6)`, `k2_cleric(7)` *(63 cost)* | 1,850 | 2,450 |
+| 8 | Emerald Sanctum | Sylvan Empress | 38 | `114 / 8` | 9,200 | `f5_empress(6)`, `f4_treant(7)`, `f4_spiritwolf(7)`, `k4_justiciar(7)`, `e4_colossus(7)`, `a4_valkyrie(7)`, `a3_stormmage(8)`, `f3_ranger(8)` *(93 cost)* | 2,100 | 2,800 |
+| 9 | Obsidian Citadel | Obsidian Overlord | 50 | `140 / 9` | 12,000 | `e5_titan(8)`, `k5_sovereign(8)`, `e4_behemoth(8)`, `a4_stormlord(8)`, `k4_archangel(8)`, `f4_treant(8)`, `a3_galeweaver(9)`, `e3_monolith(9)`, `k3_banneret(9)` *(120 cost)* | 2,350 | 3,150 |
+| 10 | Throne of Lineria | Sovereign of Lineria | 65 | `170 / 10` | 14,800 | `k5_sovereign(10)`, `f5_empress(10)`, `e5_titan(10)`, `a5_leviathan(10)`, `k5_seraphking(10)`, `f4_treant(10)`, `e4_behemoth(10)`, `a4_valkyrie(10)`, `k3_paladin(10)`, `a3_stormmage(10)` *(144 cost)* | 2,600 | 3,500 |
 
 ---
 
-## 10. TypeScript Data Schemas
+## 10. Implemented Roadmap Systems
+
+### Phase 1 — Battle Readability & Analytics (`COMPLETED`)
+- **Live Unit Inspector:** `CardInspectModal` accepts a live `BattleCardUnit` + battlefield `allies` list to render live `currentHp / maxHp`, `currentAtk` (with `atkDelta`), `shield`, `currentCD`, `resurrected` tag, active **Statuses** (with exact `50`/`60` Burn or `40` Poison dmg/turn), and active **Auras** via pure `getActiveAurasForUnit(unit, allies)`.
+- **Clickable Status Badges:** Battlefield status badges open a concise rule popover explaining the status effect and remaining turns.
+- **Pre-Battle Matchup Preview:** `MatchupPreviewModal` compares Player vs. Enemy War Decks side by side (stacking cleanly on `375px` mobile screens).
+- **Skip to Result:** `runBattleToEnd` / `runBattleToEndDetailed` fast-forward deterministically (`maxTurns = 300`) while honoring any queued `manualOrder` on the immediate turn.
+- **Post-Battle MVP Summary:** `getBattleSummary(state)` aggregates per-card damage & healing across both Player and Enemy tabs, crediting direct attacks, skills, reflections, counters, hero strikes, and Burn/Poison DOT ticks.
+
+### Phase 4A — Thief Hunt Encounters (`COMPLETED`)
+- **Spawn & Pity (`rollThiefSpawn`):** Rolled after every Campaign victory (`20%` base chance; guaranteed `100%` when `thiefWinsWithoutSpawn >= 4`, i.e., on the 5th win without a spawn, resetting counter to `0`). Active encounters live only in ephemeral UI state and are never persisted.
+- **Tier Odds & Mirror-Profile Deck Scaling (`generateThiefEncounter`):**
+  - `Rookie` (`45%` weight): `0.75× – 0.85×` (`-25%..-15%`) Hero HP & card HP/ATK multiplier.
+  - `Veteran` (`45%` weight): `0.85× – 0.95×` (`-15%..-5%`) multiplier.
+  - `Elite` (`10%` weight): `0.95× – 1.05×` (`-5%..+5%`) multiplier.
+  - Each card in the player's current War Deck (up to `getMaxDeckSlots(heroLevel)`) is mirrored 1-for-1 by picking a random card from `CARDS` with the **same `stars` and `cost`** (falling back to same `stars`) at the **same `level`**, tagged with `statMultiplier` (preserved across `resurrection`).
+- **Stake & Anti-Exploit Flow:**
+  - Choosing **"Let him go"** (or closing the browser at the encounter modal) costs `0` Gold.
+  - Choosing **"Catch him"** calls `startThiefChase()`, immediately deducting and persisting `stakeGold = min(200, hero.gold)`.
+  - **Retreat & Navbar Guards:** Attempting to Retreat or click top navigation links mid-battle opens a confirmation warning that leaving forfeits the `stakeGold` with **no rematch**.
+  - **Victory (`claimThiefVictory`):** Returns `stakeGold` in full and awards **1 random Lv 0 card**:
+    - *Rookie / Veteran Odds:* `1★ 50% / 2★ 25% / 3★ 15% / 4★ 7% / 5★ 3%`.
+    - *Elite Odds:* `1★ 20% / 2★ 30% / 3★ 30% / 4★ 14% / 5★ 6%`.
+    - *Reward Pity:* After **11 Thief wins** without pulling a `4★+` (`thiefWinsWithout4Plus >= 11`), the next Thief victory guarantees `4★` or `5★` (weighted by tier's `4★:5★` ratio) and resets `thiefWinsWithout4Plus` to `0`.
+  - **Isolation:** Thief victories award `0` XP, do not clear campaign stages, and never chain-spawn another Thief.
+
+---
+
+## 11. TypeScript Data Schemas (`src/types/game.ts`)
 
 ```ts
 export type Faction = 'kingdom' | 'forest' | 'earth' | 'air';
@@ -389,7 +406,7 @@ export interface CardDefinition {
   skills: [CardSkillSlot, CardSkillSlot, CardSkillSlot];
   artPrompt: string;
   svgMotif: string;
-  image: string; // e.g., "assets/cards/{id}.png"
+  image: string; // e.g., "assets/cards/{id}.webp"
 }
 
 export interface OwnedCard {
@@ -442,6 +459,10 @@ export interface BattleCardUnit {
     paralyzed?: number;
     silenced?: number;
   };
+  burnDamage?: number; // 50 (Fireball) or 60 (Meteor Storm)
+  burnSourceId?: string;
+  poisonSourceId?: string;
+  statMultiplier?: number; // Thief Hunt tier stat scaling (preserved on Resurrection)
 }
 
 export interface BattlePlayerState {
@@ -449,6 +470,7 @@ export interface BattlePlayerState {
   level: number;
   maxHp: number;
   currentHp: number;
+  fatigueTurns?: number;
   deck: BattleCardUnit[];
   hand: BattleCardUnit[];
   battlefield: BattleCardUnit[];
@@ -480,51 +502,17 @@ export interface BattleState {
   };
   log: BattleLogEntry[];
   winner: 'player' | 'enemy' | null;
-  stats?: Record<string, BattleCardStats>; // per-card damage & healing for post-battle summary
+  stats?: Record<string, BattleCardStats>;
 }
 ```
 
 ---
 
-## 11. Project Directory Structure
-
-```text
-├── GAME_SPEC.md                # This specification
-├── FEATURE_ROADMAP.md          # Phased roadmap (Phase 1 complete)
-├── public/assets/cards/        # 100 WebP card faces (q85) + _back.webp (resolved via BASE_URL)
-├── src/
-│   ├── data/                   # cards.json, skills.json, campaignStages.ts, index.ts
-│   ├── engine/                 # Pure TS: battleEngine.ts, skillResolver.ts, stats.ts, rng.ts, ...
-│   ├── store/                  # Zustand persisted state (useGameStore.ts) with version & migrate
-│   ├── components/             # CardFace.tsx, BattleUnitTile.tsx, ...
-│   ├── screens/                # CampaignScreen.tsx, BattleScreen.tsx, ...
-│   └── __tests__/              # Vitest automated rule & determinism tests
-```
-
-### Phase 1 — Battle Readability Features
-- **Live Unit Inspector:** Tapping any unit in battle shows live `HP / maxHP`, `ATK` (with aura/buff delta), `Shield`, `CD`, resurrected flag, active **status durations & rule descriptions** (including burn dmg/turn: `50` Fireball / `60` Meteor Storm), and **active auras** (`*_power`, `battle_hymn`, `*_guard`) via pure helper `getActiveAurasForUnit(unit, allies)`.
-- **Battlefield Status Tooltips:** Status icons on battlefield tiles are tap-to-read buttons opening a concise mobile-friendly rule explanation.
-- **Pre-Battle Matchup Preview:** Campaign stages open a side-by-side preview of the player's War Deck vs. the enemy War Deck (responsive single-column stack at `375px` width), showing Hero Lv/HP/Cost/Slots and tap-to-inspect cards before fighting.
-- **Skip to Result:** `runBattleToEnd(state)` / `runBattleToEndDetailed(state)` execute the exact same pure turn loop until a winner is decided, guaranteeing identical `winner`, `turn`, `stats`, and `log` as manual stepping with the same seed.
-- **Post-Battle Summary:** `getBattleSummary(state)` aggregates per-card damage dealt (unit + hero) and healing done (unit + hero), highlights the **Top Card (MVP)**, and displays totals in the Victory/Defeat modal.
-
-### Phase 4A — Thief Hunt
-- **Spawning:** After each campaign win, `rollThiefSpawn` gives a **20%** chance to reveal a Thief, guaranteed on the **5th win** without one (`thiefWinsWithoutSpawn` resets to `0`). The encounter itself is **not saved**.
-- **Encounter Popup:** Displayed immediately using `public/assets/thief.png` (loaded via `import.meta.env.BASE_URL`), showing tier, scaled deck (each player card matched with a random card of the same stars, cost, and level), reward odds, and risk with **"Catch him"** or **"Let him go"**. Letting him go or closing the app at this popup costs nothing.
-- **Chase & Stake:** Clicking **"Catch him"** deducts `min(200, gold)` immediately via `startThiefChase()` and persists it. Winning returns the exact stake plus **1 card**. Losing, retreating (with confirmation modal), or leaving forfeits the Gold with **no rematch**.
-- **Strength Tiers (card stats + Hero HP, preserved across Resurrection):** `Rookie` `-25%..-15%` (`45%`), `Veteran` `-15%..-5%` (`45%`), `Elite` `-5%..+5%` (`10%`).
-- **Reward Odds & Pity (1 card, paid once):** Standard `1★ 50% / 2★ 25% / 3★ 15% / 4★ 7% / 5★ 3%`; Elite `1★ 20% / 2★ 30% / 3★ 30% / 4★ 14% / 5★ 6%`. After **11 Thief wins** without a `4★+`, the next Thief win guarantees `4★` or `5★` (`thiefWinsWithout4Plus` resets to `0`).
-- **Isolation & Persistence:** Beating a Thief never clears a stage, awards XP, or spawns another Thief. Only the two pity counters (`thiefWinsWithoutSpawn`, `thiefWinsWithout4Plus`) are persisted (`persist` `version: 2`).
-
----
-
 ## 12. Automated Verification Checklist
 
-Before completing the database or game build, verify all of the following:
-1. **Roster Completeness:** Exactly **100 cards** total, **25 per faction**, **5 per (faction, star)** pair, with unique `id` and unique `name`.
-2. **Fixed Cost & Stat Bounds:** Every card's `cost`, `waitTime`, `Lv 0` HP/ATK, and `Lv 10` HP/ATK fall strictly inside its star tier matrix, and `cost` never changes on upgrade. `e4_behemoth` Lv 10 HP equals exactly `2,150`.
-3. **Skill Integrity:** Every card has unlock levels exactly `[0, 5, 10]`, all 3 skills are distinct, every `skillId` exists in `src/data/skills.json`, all values are `> 0`, and `immunity` appears only as a Lv 10 skill on `4★`/`5★` cards.
-4. **Hero Cost Cap (Lv 0–10):** `getMaxDeckCost(level)` follows the smoothed curve, and `validateDeck` rejects any deck exceeding `maxDeckCost` or `maxDeckSlots`.
-5. **Card Face Rendering:** All 100 card faces plus `_back.webp` exist in `public/assets/cards/` as WebP assets loaded via `import.meta.env.BASE_URL` (with `base: './'` in `vite.config.ts`).
-6. **Combat Engine Rules:** Deterministic `mulberry32` replay, every-turn CD tick, lane compaction, damage types (`physical`/`magic`/`pure`), status expiry (including per-source burn damage), banish-blocks-resurrection, once-per-battle Resurrection, fatigue/empty-board loss, Hero `0` HP defeat, salvage EV ≤ 50% of pack price, and `runBattleToEnd` parity with turn-by-turn stepping.
-
+Before shipping any new phase from [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md), verify all of the following:
+1. **Roster & Skill Integrity:** Exactly **100 cards** (`25` per faction, `5` per `(faction, star)` pair) and **43 skills** in `src/data/skills.json`; every card unlocks 3 distinct skills at `[0, 5, 10]`; `e4_behemoth` Lv 10 HP = `2,150`; `immunity` restricted to `4★`/`5★` Lv 10.
+2. **Hero & Deck Bounds:** `getMaxDeckCost`, `getMaxDeckSlots`, `getHeroMaxHp`, and `getXpForNextLevel` follow §4, and every Campaign enemy deck in `src/data/campaignStages.ts` validates within its Enemy Hero Level's cost and slot caps.
+3. **Asset Resolution:** All 100 `.webp` card faces + `_back.webp`, `thief.png`, and `bgmusic01`–`bgmusic05.mp3` resolve via `import.meta.env.BASE_URL` with `base: './'`.
+4. **Pure Deterministic Combat:** Zero React/`Math.random`/`Date.now` inside `src/engine/`; `runBattleToEnd` produces identical `BattleState` to manual `stepTurn` stepping; 5★ Legendary Resolve (`50%`), Turn-12 scaling Fatigue (`150 + 50n`), Banish-blocks-Resurrection, and DOT caster attribution all pass unit tests.
+5. **Economy & Save Safety:** Expected salvage value of every pack stays strictly below pack price (`24.0 < 50` Standard; `216.9 < 600` Lineria); Zustand `persist` `version` is incremented with a tested `migrateGameState` handler whenever persisted fields change.
