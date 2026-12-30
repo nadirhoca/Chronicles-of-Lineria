@@ -11,6 +11,7 @@ import { BattleScreen } from './screens/BattleScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { MatchupPreviewModal } from './components/MatchupPreviewModal';
 import { ThiefEncounterModal } from './components/ThiefEncounterModal';
+import { WelcomeScreen } from './components/WelcomeScreen';
 import type { ThiefEncounter } from './engine/thiefHunt';
 import type { CampaignStage } from './types/game';
 import { useGameStore } from './store/useGameStore';
@@ -24,12 +25,15 @@ const NAV_ITEMS: Array<{ id: Exclude<ScreenId, 'battle' | 'collection'>; label: 
 ];
 
 export default function App() {
+  const [showWelcome, setShowWelcome] = useState(true);
   const [screen, setScreen] = useState<ScreenId>('hub');
   const startThiefChase = useGameStore((s) => s.startThiefChase);
   const [activeStageNumber, setActiveStageNumber] = useState<number>(1);
   const [previewStageNumber, setPreviewStageNumber] = useState<number | null>(null);
   const [pendingThief, setPendingThief] = useState<ThiefEncounter | null>(null);
   const [activeThief, setActiveThief] = useState<ThiefEncounter | null>(null);
+  const [thiefBattleResolved, setThiefBattleResolved] = useState(false);
+  const [pendingNavTarget, setPendingNavTarget] = useState<ScreenId | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -50,23 +54,40 @@ export default function App() {
       }
     : null;
 
-  const handleNavigate = (target: ScreenId) => {
+  const performNavigate = (target: ScreenId) => {
     setScreen(target);
     setPreviewStageNumber(null);
     setActiveThief(null);
+    setThiefBattleResolved(false);
     setPendingThief(null);
+    setPendingNavTarget(null);
     setMobileMenuOpen(false);
   };
 
+  // Guard top navigation during an unresolved Thief Hunt so players cannot accidentally
+  // forfeit their 200 Gold stake without seeing the retreat warning.
+  const handleNavigate = (target: ScreenId) => {
+    if (screen === 'battle' && activeThief && !thiefBattleResolved) {
+      setPendingNavTarget(target);
+      setMobileMenuOpen(false);
+      return;
+    }
+    performNavigate(target);
+  };
+
   const handlePreviewStage = (stageNumber: number) => {
+    setShowWelcome(false);
     setPreviewStageNumber(stageNumber);
     setMobileMenuOpen(false);
   };
 
   const handleStartStage = (stageNumber: number) => {
+    setShowWelcome(false);
     setPreviewStageNumber(null);
     setActiveThief(null);
+    setThiefBattleResolved(false);
     setPendingThief(null);
+    setPendingNavTarget(null);
     setActiveStageNumber(stageNumber);
     setScreen('battle');
     setMobileMenuOpen(false);
@@ -76,8 +97,10 @@ export default function App() {
     if (!pendingThief) return;
     const takenGold = startThiefChase();
     setActiveThief({ ...pendingThief, stakeGold: takenGold });
+    setThiefBattleResolved(false);
     setPendingThief(null);
     setPreviewStageNumber(null);
+    setPendingNavTarget(null);
     setScreen('battle');
     setMobileMenuOpen(false);
   };
@@ -85,6 +108,22 @@ export default function App() {
   const handleLetThiefGo = () => {
     setPendingThief(null);
   };
+
+  if (showWelcome) {
+    return (
+      <WelcomeScreen
+        onEnterHub={() => {
+          setShowWelcome(false);
+          setScreen('hub');
+        }}
+        onQuickBattle={(stageNumber) => {
+          setShowWelcome(false);
+          setScreen('hub');
+          setPreviewStageNumber(stageNumber);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0b0f1a] text-slate-100 flex flex-col">
@@ -206,8 +245,9 @@ export default function App() {
             stage={thiefAsStage ?? activeStage}
             thiefEncounter={activeThief}
             onThiefEncounter={(encounter) => setPendingThief(encounter)}
-            onExitToCampaign={() => handleNavigate('campaign')}
-            onExitToDeck={() => handleNavigate('deck')}
+            onBattleResolved={() => setThiefBattleResolved(true)}
+            onExitToCampaign={() => performNavigate('campaign')}
+            onExitToDeck={() => performNavigate('deck')}
             onNextStage={handlePreviewStage}
           />
         )}
@@ -230,10 +270,52 @@ export default function App() {
         />
       )}
 
+      {/* Navbar Thief Leave Confirmation Modal */}
+      {pendingNavTarget && activeThief && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm leaving Thief Hunt"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-rose-500/50 bg-[#101624] p-5 shadow-2xl space-y-4">
+            <div className="space-y-1.5">
+              <h2 className="font-display text-lg font-bold text-rose-300">
+                Leave the Thief Hunt?
+              </h2>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Leaving now lets <strong>{activeThief.enemyName}</strong> escape with your{' '}
+                <strong>{activeThief.stakeGold.toLocaleString()} Gold</strong> stake. There is no
+                rematch.
+              </p>
+            </div>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPendingNavTarget(null)}
+                className="flex-1 px-3 py-2 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-xs font-semibold text-slate-200"
+              >
+                Keep Fighting
+              </button>
+              <button
+                type="button"
+                onClick={() => performNavigate(pendingNavTarget)}
+                className="flex-1 px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white"
+              >
+                Leave Battle
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {settingsOpen && (
         <SettingsModal
           onClose={() => setSettingsOpen(false)}
-          onResetComplete={() => handleNavigate('hub')}
+          onResetComplete={() => {
+            performNavigate('hub');
+            setShowWelcome(true);
+          }}
         />
       )}
     </div>

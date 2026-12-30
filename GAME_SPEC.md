@@ -325,20 +325,20 @@ The roster has been expanded to **100 unique cards**:
 - **Default Pre-Built War Deck:** `k1_squire` (2) + `e1_goblin` (3) + `a2_falconer` (5) = **`10 / 10` Cost**, **`3 / 3` Slots**.
 
 ### Campaign Stages (10 Encounters)
-Every enemy deck obeys the cost cap and slot cap of its listed Enemy Hero Level. Rewards follow `Gold = 150 × n` and `XP = 120 × n²`.
+Every enemy deck obeys the cost cap and slot cap of its listed Enemy Hero Level. Base rewards follow `Gold = 250 × n + 100`, with early `XP = 150 / 350 / 700` for Stages 1–3 and `XP = 350 × n` for Stages 4–10. First clear awards **3× Gold + 2× XP**; replay clears award **1× Gold + 50% XP**.
 
 | Stage | Enemy Name | Hero Lv | Cost Cap / Slots | Enemy HP | Enemy Deck (`cardId(Lv)`) | Gold | XP |
 | :---: | :--- | :---: | :---: | :---: | :--- | :---: | :---: |
-| 1 | Border Watch | 1 | 10 / 3 | 800 | `k1_squire(0)`, `f1_scout(0)`, `k1_acolyte(0)` *(6 cost)* | 150 | 120 |
-| 2 | Ashen Ravine | 3 | 10 / 3 | 1,150 | `e1_goblin(1)`, `a1_sprite(1)`, `f1_herbalist(1)` *(8 cost)* | 300 | 480 |
-| 3 | Crossroads Patrol | 6 | 10 / 4 | 1,550 | `k1_halberdier(2)`, `f1_thornling(2)`, `e1_quarryman(2)`, `a1_cloudrunner(2)` *(10 cost)* | 450 | 1,080 |
-| 4 | Ironclad Outpost | 12 | 16 / 5 | 2,600 | `k2_vanguard(3)`, `f2_stalker(3)`, `e1_goblin(4)`, `a1_sprite(4)` *(16 cost)* | 600 | 1,920 |
-| 5 | Blighted Mire | 15 | 25 / 5 | 3,400 | `k2_cleric(4)`, `f2_dryad(4)`, `e2_golem(4)`, `a2_falconer(4)`, `e1_quarryman(5)` *(24 cost)* | 750 | 3,000 |
-| 6 | Tempest Spire | 20 | 40 / 6 | 4,400 | `k3_paladin(4)`, `f3_ranger(4)`, `e2_golem(5)`, `a2_skyblade(5)`, `k2_inquisitor(5)`, `f2_mosswarden(5)` *(40 cost)* | 900 | 4,320 |
-| 7 | Sanctum of Dawn | 28 | 64 / 7 | 6,500 | `k4_archangel(5)`, `k3_paladin(6)`, `k3_templar(6)`, `f3_druid(6)`, `e3_geomancer(6)`, `a3_stormmage(6)`, `k2_cleric(7)` *(63 cost)* | 1,050 | 5,880 |
-| 8 | Emerald Sanctum | 38 | 94 / 8 | 9,200 | `f5_empress(6)`, `f4_treant(7)`, `f4_spiritwolf(7)`, `k4_justiciar(7)`, `e4_colossus(7)`, `a4_valkyrie(7)`, `a3_stormmage(8)`, `f3_ranger(8)` *(93 cost)* | 1,200 | 7,680 |
-| 9 | Obsidian Citadel | 50 | 120 / 9 | 12,000 | `e5_titan(8)`, `k5_sovereign(8)`, `e4_behemoth(8)`, `a4_stormlord(8)`, `k4_archangel(8)`, `f4_treant(8)`, `a3_galeweaver(9)`, `e3_monolith(9)`, `k3_banneret(9)` *(120 cost)* | 1,350 | 9,720 |
-| 10 | Throne of Lineria | 65 | 150 / 10 | 14,800 | `k5_sovereign(10)`, `f5_empress(10)`, `e5_titan(10)`, `a5_leviathan(10)`, `k5_seraphking(10)`, `f4_treant(10)`, `e4_behemoth(10)`, `a4_valkyrie(10)`, `k3_paladin(10)`, `a3_stormmage(10)` *(144 cost)* | 1,500 | 12,000 |
+| 1 | Border Watch | 1 | 10 / 3 | 800 | `k1_squire(0)`, `f1_scout(0)`, `k1_acolyte(0)` *(6 cost)* | 350 | 150 |
+| 2 | Ashen Ravine | 3 | 10 / 3 | 1,150 | `e1_goblin(1)`, `a1_sprite(1)`, `f1_herbalist(1)` *(8 cost)* | 600 | 350 |
+| 3 | Crossroads Patrol | 6 | 10 / 4 | 1,550 | `k1_halberdier(2)`, `f1_thornling(2)`, `e1_quarryman(2)`, `a1_cloudrunner(2)` *(10 cost)* | 850 | 700 |
+| 4 | Ironclad Outpost | 12 | 16 / 5 | 2,600 | `k2_vanguard(3)`, `f2_stalker(3)`, `e1_goblin(4)`, `a1_sprite(4)` *(16 cost)* | 1,100 | 1,400 |
+| 5 | Blighted Mire | 15 | 25 / 5 | 3,400 | `k2_cleric(4)`, `f2_dryad(4)`, `e2_golem(4)`, `a2_falconer(4)`, `e1_quarryman(5)` *(24 cost)* | 1,350 | 1,750 |
+| 6 | Tempest Spire | 20 | 40 / 6 | 4,400 | `k3_paladin(4)`, `f3_ranger(4)`, `e2_golem(5)`, `a2_skyblade(5)`, `k2_inquisitor(5)`, `f2_mosswarden(5)` *(40 cost)* | 1,600 | 2,100 |
+| 7 | Sanctum of Dawn | 28 | 64 / 7 | 6,500 | `k4_archangel(5)`, `k3_paladin(6)`, `k3_templar(6)`, `f3_druid(6)`, `e3_geomancer(6)`, `a3_stormmage(6)`, `k2_cleric(7)` *(63 cost)* | 1,850 | 2,450 |
+| 8 | Emerald Sanctum | 38 | 94 / 8 | 9,200 | `f5_empress(6)`, `f4_treant(7)`, `f4_spiritwolf(7)`, `k4_justiciar(7)`, `e4_colossus(7)`, `a4_valkyrie(7)`, `a3_stormmage(8)`, `f3_ranger(8)` *(93 cost)* | 2,100 | 2,800 |
+| 9 | Obsidian Citadel | 50 | 120 / 9 | 12,000 | `e5_titan(8)`, `k5_sovereign(8)`, `e4_behemoth(8)`, `a4_stormlord(8)`, `k4_archangel(8)`, `f4_treant(8)`, `a3_galeweaver(9)`, `e3_monolith(9)`, `k3_banneret(9)` *(120 cost)* | 2,350 | 3,150 |
+| 10 | Throne of Lineria | 65 | 150 / 10 | 14,800 | `k5_sovereign(10)`, `f5_empress(10)`, `e5_titan(10)`, `a5_leviathan(10)`, `k5_seraphking(10)`, `f4_treant(10)`, `e4_behemoth(10)`, `a4_valkyrie(10)`, `k3_paladin(10)`, `a3_stormmage(10)` *(144 cost)* | 2,600 | 3,500 |
 
 ---
 

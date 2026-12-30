@@ -265,8 +265,14 @@ export const useGameStore = create<GameStoreState>()(
           };
         }
 
-        // Prevent leaving the War Deck completely empty if fodder was the only deck card
-        const nextDeckIds = hero.deckInstanceIds.filter((id) => id !== fodderInstanceId);
+        // Keep the War Deck valid and non-empty: if the sacrificed fodder was equipped
+        // and the upgraded target isn't already in the deck, seamlessly swap target into its slot.
+        const fodderInDeck = hero.deckInstanceIds.includes(fodderInstanceId);
+        const targetInDeck = hero.deckInstanceIds.includes(targetInstanceId);
+        const nextDeckIds =
+          fodderInDeck && !targetInDeck
+            ? hero.deckInstanceIds.map((id) => (id === fodderInstanceId ? targetInstanceId : id))
+            : hero.deckInstanceIds.filter((id) => id !== fodderInstanceId);
 
         set({
           hero: {

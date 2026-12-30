@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Check,
   ChevronDown,
   ChevronUp,
@@ -19,7 +21,7 @@ import {
   Swords,
   Trophy,
 } from 'lucide-react';
-import type { BattleCardUnit, BattleState, CampaignStage } from '../types/game';
+import type { BattleState, CampaignStage } from '../types/game';
 import { THIEF_IMAGE_URL, getCard, cardImageUrl } from '../data';
 import { CAMPAIGN_STAGES } from '../data/campaignStages';
 import type { ThiefEncounter } from '../engine/thiefHunt';
@@ -31,7 +33,7 @@ import {
   stepTurnDetailed,
   type BattleDeckCardConfig,
 } from '../engine/battleEngine';
-import type { BattleVisualEvent } from '../engine/skillResolver';
+import { findUnitByInstanceId, type BattleVisualEvent } from '../engine/skillResolver';
 import { getHeroMaxHp } from '../engine/heroProgression';
 import {
   useGameStore,
@@ -56,9 +58,101 @@ interface BattleScreenProps {
   stage: CampaignStage;
   thiefEncounter?: ThiefEncounter | null;
   onThiefEncounter?: (encounter: ThiefEncounter) => void;
+  onBattleResolved?: () => void;
   onExitToCampaign: () => void;
   onExitToDeck: () => void;
   onNextStage: (nextStageNumber: number) => void;
+}
+
+interface ArenaTheme {
+  label: string;
+  arenaBg: string;
+  topGlow: string;
+  bottomGlow: string;
+  borderAccent: string;
+  badgeClass: string;
+}
+
+function getArenaTheme(stageNumber: number, isThief: boolean): ArenaTheme {
+  if (isThief) {
+    return {
+      label: 'Midnight Ambush',
+      arenaBg: 'bg-gradient-to-b from-[#170f1e] via-[#101321] to-[#111524]',
+      topGlow: 'bg-rose-500/15',
+      bottomGlow: 'bg-amber-500/12',
+      borderAccent: 'border-rose-500/35',
+      badgeClass: 'border-rose-500/40 bg-rose-950/50 text-rose-200',
+    };
+  }
+  switch (stageNumber) {
+    case 1:
+    case 3:
+      return {
+        label: 'Kingdom Frontier',
+        arenaBg: 'bg-gradient-to-b from-[#11192c] via-[#0d1424] to-[#101727]',
+        topGlow: 'bg-amber-500/12',
+        bottomGlow: 'bg-sky-500/10',
+        borderAccent: 'border-amber-500/25',
+        badgeClass: 'border-amber-500/35 bg-amber-950/40 text-amber-200',
+      };
+    case 2:
+    case 4:
+      return {
+        label: 'Iron & Ashlands',
+        arenaBg: 'bg-gradient-to-b from-[#1a1418] via-[#111420] to-[#101622]',
+        topGlow: 'bg-orange-500/14',
+        bottomGlow: 'bg-amber-500/10',
+        borderAccent: 'border-orange-500/30',
+        badgeClass: 'border-orange-500/35 bg-orange-950/40 text-orange-200',
+      };
+    case 5:
+    case 8:
+      return {
+        label: 'Sylvan Wilds',
+        arenaBg: 'bg-gradient-to-b from-[#0e1c1a] via-[#0d1522] to-[#0f1920]',
+        topGlow: 'bg-emerald-500/14',
+        bottomGlow: 'bg-teal-500/10',
+        borderAccent: 'border-emerald-500/30',
+        badgeClass: 'border-emerald-500/35 bg-emerald-950/40 text-emerald-200',
+      };
+    case 6:
+      return {
+        label: 'Tempest Heights',
+        arenaBg: 'bg-gradient-to-b from-[#0f192e] via-[#0c1425] to-[#0f182a]',
+        topGlow: 'bg-sky-400/16',
+        bottomGlow: 'bg-indigo-500/12',
+        borderAccent: 'border-sky-400/30',
+        badgeClass: 'border-sky-400/35 bg-sky-950/45 text-sky-200',
+      };
+    case 7:
+    case 10:
+      return {
+        label: 'Imperial Sanctum',
+        arenaBg: 'bg-gradient-to-b from-[#191626] via-[#101424] to-[#141728]',
+        topGlow: 'bg-amber-400/16',
+        bottomGlow: 'bg-amber-500/12',
+        borderAccent: 'border-amber-400/35',
+        badgeClass: 'border-amber-400/40 bg-amber-950/45 text-amber-200',
+      };
+    case 9:
+      return {
+        label: 'Obsidian Spire',
+        arenaBg: 'bg-gradient-to-b from-[#1b111c] via-[#11121f] to-[#121524]',
+        topGlow: 'bg-rose-500/16',
+        bottomGlow: 'bg-orange-500/10',
+        borderAccent: 'border-rose-500/30',
+        badgeClass: 'border-rose-500/35 bg-rose-950/45 text-rose-200',
+      };
+    default:
+      return {
+        label: 'Lineria Arena',
+        arenaBg: 'bg-[#0d1424]',
+        topGlow: 'bg-amber-500/10',
+        bottomGlow: 'bg-emerald-500/10',
+        borderAccent: 'border-slate-700',
+        badgeClass: 'border-slate-700 bg-slate-900/70 text-slate-300',
+      };
+  }
 }
 
 const SLOTS = [0, 1, 2, 3, 4];
@@ -108,11 +202,16 @@ export function BattleScreen({
   stage,
   thiefEncounter = null,
   onThiefEncounter,
+  onBattleResolved,
   onExitToCampaign,
   onExitToDeck,
   onNextStage,
 }: BattleScreenProps) {
   const isThief = Boolean(thiefEncounter);
+  const arenaTheme = useMemo(
+    () => getArenaTheme(stage.stage, isThief),
+    [stage.stage, isThief]
+  );
   const sfxEnabled = useGameStore((s) => s.sfxEnabled);
   const claimBattleVictory = useGameStore((s) => s.claimBattleVictory);
   const claimThiefVictory = useGameStore((s) => s.claimThiefVictory);
@@ -142,7 +241,7 @@ export function BattleScreen({
   const [manualOrder, setManualOrder] = useState<string[]>([]);
   const [logOpen, setLogOpen] = useState(false);
   const [copiedLog, setCopiedLog] = useState(false);
-  const [inspectUnit, setInspectUnit] = useState<BattleCardUnit | null>(null);
+  const [inspectUnitId, setInspectUnitId] = useState<string | null>(null);
   const [inspectStatus, setInspectStatus] = useState<StatusInspectInfo | null>(null);
   const [summaryTab, setSummaryTab] = useState<'player' | 'enemy'>('player');
   const [victoryClaim, setVictoryClaim] = useState<VictoryClaimResult | null>(null);
@@ -150,10 +249,31 @@ export function BattleScreen({
   const [confirmRetreatOpen, setConfirmRetreatOpen] = useState(false);
   const rewardClaimedRef = useRef(false);
 
-  // Persist current battle log snapshot to localStorage so it can always be exported
+  // Resolve inspected unit live from current BattleState so stats/statuses update during Auto-Battle
+  const inspectUnit = useMemo(
+    () => (inspectUnitId ? findUnitByInstanceId(battle, inspectUnitId) ?? null : null),
+    [battle, inspectUnitId]
+  );
+
+  // Keep latest snapshot in a ref so we persist battle logs only when the match ends or unmounts,
+  // avoiding per-turn localStorage serialization churn during Auto-Battle.
+  const latestSnapshotRef = useRef({ battle, stage, matchSeed, startingDeck });
+  latestSnapshotRef.current = { battle, stage, matchSeed, startingDeck };
+
   useEffect(() => {
-    saveBattleLog(buildBattleLogRecord(battle, stage, matchSeed, startingDeck));
+    if (battle.winner) {
+      saveBattleLog(buildBattleLogRecord(battle, stage, matchSeed, startingDeck));
+    }
   }, [battle, stage, matchSeed, startingDeck, saveBattleLog]);
+
+  useEffect(() => {
+    return () => {
+      const snap = latestSnapshotRef.current;
+      saveBattleLog(
+        buildBattleLogRecord(snap.battle, snap.stage, snap.matchSeed, snap.startingDeck)
+      );
+    };
+  }, [saveBattleLog]);
 
   const upcomingReadyPlayer = useMemo(() => {
     if (battle.winner || battle.activePlayer !== 'player') return [];
@@ -210,6 +330,7 @@ export function BattleScreen({
   useEffect(() => {
     if (!battle.winner) return;
     setAutoBattle(false);
+    onBattleResolved?.();
 
     if (battle.winner === 'player' && !rewardClaimedRef.current) {
       rewardClaimedRef.current = true;
@@ -237,6 +358,7 @@ export function BattleScreen({
     claimBattleVictory,
     claimThiefVictory,
     matchSeed,
+    onBattleResolved,
     onThiefEncounter,
     sfxEnabled,
     stage.rewardGold,
@@ -265,12 +387,14 @@ export function BattleScreen({
     setAnimKey(0);
     setAutoBattle(false);
     setManualOrder([]);
+    setInspectUnitId(null);
     setVictoryClaim(null);
     rewardClaimedRef.current = false;
   };
 
   const handleCopyLog = async () => {
     const record = buildBattleLogRecord(battle, stage, matchSeed, startingDeck);
+    saveBattleLog(record);
     const ok = await copyBattleLog(record, 'txt');
     if (ok) {
       setCopiedLog(true);
@@ -280,6 +404,7 @@ export function BattleScreen({
 
   const handleDownloadLog = (format: 'json' | 'txt') => {
     const record = buildBattleLogRecord(battle, stage, matchSeed, startingDeck);
+    saveBattleLog(record);
     downloadBattleLog(record, format);
   };
 
@@ -296,12 +421,18 @@ export function BattleScreen({
   const enemyState = battle.players.enemy;
   const playerHpPct = Math.max(0, Math.min(100, (playerState.currentHp / playerState.maxHp) * 100));
   const enemyHpPct = Math.max(0, Math.min(100, (enemyState.currentHp / enemyState.maxHp) * 100));
+  const playerTurnActive = !battle.winner && battle.activePlayer === 'player';
+  const enemyTurnActive = !battle.winner && battle.activePlayer === 'enemy';
 
   const enemyHeroEvents = lastEvents.filter(
-    (e) => e.targetSide === 'enemy' && (e.type === 'hero_damage' || e.type === 'hero_heal' || e.type === 'fatigue')
+    (e) =>
+      e.targetSide === 'enemy' &&
+      (e.type === 'hero_damage' || e.type === 'hero_heal' || e.type === 'fatigue')
   );
   const playerHeroEvents = lastEvents.filter(
-    (e) => e.targetSide === 'player' && (e.type === 'hero_damage' || e.type === 'hero_heal' || e.type === 'fatigue')
+    (e) =>
+      e.targetSide === 'player' &&
+      (e.type === 'hero_damage' || e.type === 'hero_heal' || e.type === 'fatigue')
   );
 
   const nextStageExists = CAMPAIGN_STAGES.some((s) => s.stage === stage.stage + 1);
@@ -312,8 +443,8 @@ export function BattleScreen({
 
   return (
     <div className="space-y-4">
-      {/* Top Arena Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#111827] px-4 py-3">
+      {/* Top Arena Command Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#101727]/95 backdrop-blur px-4 py-3 shadow-lg">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -325,19 +456,26 @@ export function BattleScreen({
                 onExitToCampaign();
               }
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 text-xs font-medium text-slate-300 hover:text-slate-100 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900/80 text-xs font-medium text-slate-300 hover:text-slate-100 transition-colors whitespace-nowrap"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Retreat
           </button>
           <div className="min-w-0">
-            <h1 className="font-display text-base sm:text-lg font-bold text-slate-100 truncate">
-              {thiefEncounter
-                ? `Thief Hunt: ${thiefEncounter.enemyName}`
-                : `Stage ${stage.stage}: ${stage.name}`}
-            </h1>
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="font-display text-base sm:text-lg font-bold text-slate-100 truncate">
+                {thiefEncounter
+                  ? `Thief Hunt: ${thiefEncounter.enemyName}`
+                  : `Stage ${stage.stage}: ${stage.name}`}
+              </h1>
+              <span
+                className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wider shrink-0 ${arenaTheme.badgeClass}`}
+              >
+                {arenaTheme.label}
+              </span>
+            </div>
             <p className="text-xs text-slate-400 tabular-nums">
-              Turn {battle.turn} ·{' '}
+              Turn <span className="text-slate-200 font-semibold">{battle.turn}</span> ·{' '}
               {thiefEncounter && (
                 <>
                   <span className="text-amber-300 font-semibold">
@@ -346,7 +484,13 @@ export function BattleScreen({
                   {' · '}
                 </>
               )}
-              <span className={battle.activePlayer === 'player' ? 'text-amber-300 font-semibold' : 'text-rose-300 font-semibold'}>
+              <span
+                className={
+                  battle.activePlayer === 'player'
+                    ? 'text-emerald-300 font-semibold'
+                    : 'text-rose-300 font-semibold'
+                }
+              >
                 {battle.winner
                   ? battle.winner === 'player'
                     ? 'Victory'
@@ -415,7 +559,7 @@ export function BattleScreen({
             type="button"
             disabled={Boolean(battle.winner) || autoBattle}
             onClick={executeStep}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 text-xs font-bold transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-400 text-slate-950 text-xs font-bold shadow-sm transition-all whitespace-nowrap"
           >
             <SkipForward className="w-3.5 h-3.5" />
             Next Turn
@@ -423,24 +567,53 @@ export function BattleScreen({
         </div>
       </div>
 
-      {/* Enemy Hero + Enemy Waiting Zone */}
-      <section className="rounded-xl border border-slate-800 bg-[#111827] p-4 space-y-3">
+      {/* Enemy Hero Command Bar + Waiting Zone */}
+      <section
+        className={`rounded-xl border p-4 space-y-3 transition-all ${
+          enemyTurnActive
+            ? 'border-rose-500/60 bg-gradient-to-r from-[#1a1322] via-[#131828] to-[#111827] shadow-[0_0_24px_rgba(244,63,94,0.14)]'
+            : 'border-slate-800 bg-[#111827]'
+        }`}
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-lg border border-rose-500/40 bg-rose-950/30 flex items-center justify-center shrink-0">
-              <Skull className="w-5 h-5 text-rose-400" />
+            <div
+              className={`w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 overflow-hidden ${
+                enemyTurnActive
+                  ? 'border-rose-400/70 bg-rose-950/50 shadow-[0_0_12px_rgba(244,63,94,0.3)]'
+                  : 'border-rose-500/40 bg-rose-950/30'
+              }`}
+            >
+              {thiefEncounter ? (
+                <img
+                  src={THIEF_IMAGE_URL}
+                  alt={enemyState.name}
+                  className="pixelated w-full h-full object-cover"
+                />
+              ) : (
+                <Skull className="w-5 h-5 text-rose-400" />
+              )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-display font-bold text-slate-100 truncate">
                   {enemyState.name}
                 </span>
-                <span className="text-xs text-slate-400 tabular-nums">Lv {enemyState.level}</span>
+                <span className="text-xs font-mono text-slate-400 tabular-nums">
+                  Lv {enemyState.level}
+                </span>
+                {enemyTurnActive && (
+                  <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/50 text-[10px] font-bold uppercase tracking-wider text-rose-200">
+                    Next to Act
+                  </span>
+                )}
               </div>
-              <div className="mt-1 flex items-center gap-2">
-                <div className="relative h-2.5 w-44 sm:w-64 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <div className="relative h-3 w-44 sm:w-64 rounded-full bg-slate-950 border border-slate-800 overflow-hidden shadow-inner">
                   <div
-                    className="h-full bg-rose-500 transition-all duration-300"
+                    className={`h-full hero-hp-sheen bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-300 ${
+                      enemyHpPct > 0 && enemyHpPct <= 25 ? 'animate-low-hp' : ''
+                    }`}
                     style={{ width: `${enemyHpPct}%` }}
                   />
                 </div>
@@ -450,8 +623,10 @@ export function BattleScreen({
                 {enemyHeroEvents.map((ev, i) => (
                   <span
                     key={`${animKey}-eh-${i}`}
-                    className={`text-xs font-mono font-bold ${
-                      ev.type === 'hero_heal' ? 'text-emerald-300' : 'text-rose-400'
+                    className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold ${
+                      ev.type === 'hero_heal'
+                        ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/40'
+                        : 'bg-rose-950/80 text-rose-300 border border-rose-500/40'
                     }`}
                   >
                     {ev.label}
@@ -461,20 +636,27 @@ export function BattleScreen({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-slate-400 tabular-nums shrink-0">
-            <span>Deck {enemyState.deck.length}</span>
-            <span aria-hidden="true">·</span>
-            <span>Hand {enemyState.hand.length}/5</span>
-            <span aria-hidden="true">·</span>
-            <span>Cemetery {enemyState.cemetery.length}</span>
-            <span aria-hidden="true">·</span>
-            <span>Exile {enemyState.exile.length}</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-300 tabular-nums shrink-0">
+            <span className="px-2 py-1 rounded-md bg-slate-950/80 border border-slate-800">
+              Deck {enemyState.deck.length}
+            </span>
+            <span className="px-2 py-1 rounded-md bg-slate-950/80 border border-slate-800">
+              Wait {enemyState.hand.length}/5
+            </span>
+            <span className="px-2 py-1 rounded-md bg-slate-950/80 border border-slate-800 text-slate-400">
+              Cem {enemyState.cemetery.length}
+            </span>
+            {enemyState.exile.length > 0 && (
+              <span className="px-2 py-1 rounded-md bg-violet-950/40 border border-violet-500/30 text-violet-300">
+                Exile {enemyState.exile.length}
+              </span>
+            )}
           </div>
         </div>
 
         {/* Enemy Waiting Zone */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <span className="text-[11px] font-medium text-slate-500 shrink-0 w-20">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 shrink-0 w-20">
             Enemy Wait
           </span>
           {enemyState.hand.length === 0 ? (
@@ -482,12 +664,17 @@ export function BattleScreen({
           ) : (
             enemyState.hand.map((unit) => {
               const def = getCard(unit.definitionId);
+              const deployingSoon = unit.currentCD <= 1;
               return (
                 <button
                   key={unit.instanceId}
                   type="button"
-                  onClick={() => setInspectUnit(unit)}
-                  className="relative flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/90 px-2 py-1.5 hover:border-rose-400/60 transition-colors shrink-0 text-left"
+                  onClick={() => setInspectUnitId(unit.instanceId)}
+                  className={`relative flex items-center gap-2 rounded-lg border px-2 py-1.5 transition-colors shrink-0 text-left ${
+                    deployingSoon
+                      ? 'border-rose-400/60 bg-rose-950/30 hover:border-rose-300'
+                      : 'border-slate-700/90 bg-slate-950/90 hover:border-rose-400/60'
+                  }`}
                 >
                   <CardBack className="w-7 h-auto rounded-sm" alt="Enemy waiting card" />
                   <div className="min-w-0">
@@ -505,106 +692,206 @@ export function BattleScreen({
         </div>
       </section>
 
-      {/* Aligned 5-Slot Battlefield Arena */}
-      <section className="rounded-xl border border-slate-800 bg-[#0d1424] p-4 sm:p-5 space-y-4">
-        {/* Enemy Battlefield Row */}
-        <div>
-          <div className="text-[11px] font-medium text-rose-300/80 mb-2">
-            Enemy Battlefield (Slots 1–5)
+      {/* Redesigned Stage-Themed 5-Lane Tactical Battlefield Arena */}
+      <section
+        className={`relative overflow-hidden rounded-2xl border ${arenaTheme.borderAccent} ${arenaTheme.arenaBg} p-3 sm:p-5 shadow-[0_16px_48px_rgba(0,0,0,0.55)] space-y-3 sm:space-y-4`}
+      >
+        {/* Subtle Tactical Floor Grid & Ambient Lighting */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 arena-grid-floor opacity-75"
+        />
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[520px] h-[220px] rounded-full blur-[90px] ${arenaTheme.topGlow}`}
+        />
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-[520px] h-[220px] rounded-full blur-[90px] ${arenaTheme.bottomGlow}`}
+        />
+
+        <div className="relative z-10 space-y-3 sm:space-y-4">
+          {/* Enemy Battlefield Row */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-300/85">
+                Enemy Frontline
+              </span>
+              <span className="text-[10px] font-mono text-slate-400 tabular-nums">
+                {enemyState.battlefield.length} / 5 Deployed
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-1.5 sm:gap-3">
+              {SLOTS.map((slotIdx) => {
+                const unit = enemyState.battlefield[slotIdx];
+                return (
+                  <div
+                    key={`enemy-slot-${slotIdx}`}
+                    className={`min-h-[175px] sm:min-h-[208px] rounded-xl border p-1 sm:p-1.5 flex items-center justify-center relative transition-colors ${
+                      unit
+                        ? 'border-rose-500/35 bg-rose-950/20 shadow-inner'
+                        : 'border-slate-800/80 border-dashed bg-slate-950/45'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1 left-1.5 text-[9px] font-mono text-slate-600 tabular-nums"
+                    >
+                      {slotIdx + 1}
+                    </span>
+                    {unit ? (
+                      <BattleUnitTile
+                        unit={unit}
+                        side="enemy"
+                        slotIndex={slotIdx}
+                        events={lastEvents}
+                        animKey={animKey}
+                        onInspect={(u) => setInspectUnitId(u.instanceId)}
+                        onInspectStatus={setInspectStatus}
+                      />
+                    ) : (
+                      <span className="text-[10px] sm:text-[11px] font-mono text-slate-600/80 tabular-nums">
+                        Lane {slotIdx + 1}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className="grid grid-cols-5 gap-2 sm:gap-3">
+
+          {/* Center Tactical Lane Clash & Direct-Strike Conduit */}
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-3 items-center py-0.5">
             {SLOTS.map((slotIdx) => {
-              const unit = enemyState.battlefield[slotIdx];
+              const pUnit = playerState.battlefield[slotIdx];
+              const eUnit = enemyState.battlefield[slotIdx];
+              const clash = Boolean(pUnit && eUnit);
+              const playerOpenLane = Boolean(pUnit && !eUnit);
+              const enemyOpenLane = Boolean(!pUnit && eUnit);
+
               return (
                 <div
-                  key={`enemy-slot-${slotIdx}`}
-                  className="min-h-[175px] sm:min-h-[205px] rounded-lg border border-slate-800/90 bg-slate-950/60 p-1.5 flex items-center justify-center relative"
+                  key={`clash-${slotIdx}`}
+                  className="flex items-center justify-center gap-1 text-[10px] font-mono"
                 >
-                  {unit ? (
-                    <BattleUnitTile
-                      unit={unit}
-                      side="enemy"
-                      slotIndex={slotIdx}
-                      events={lastEvents}
-                      animKey={animKey}
-                      onInspect={setInspectUnit}
-                      onInspectStatus={setInspectStatus}
-                    />
+                  <span
+                    className={`h-px flex-1 ${
+                      clash
+                        ? 'bg-gradient-to-r from-transparent via-amber-400/70 to-amber-400/70'
+                        : playerOpenLane
+                        ? 'bg-emerald-500/40'
+                        : enemyOpenLane
+                        ? 'bg-rose-500/40'
+                        : 'bg-slate-800/80'
+                    }`}
+                  />
+                  {clash ? (
+                    <span
+                      title={`Lane ${slotIdx + 1}: Opposing units clash`}
+                      className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-amber-400/60 bg-amber-950/70 text-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.28)]"
+                    >
+                      <Swords className="w-3.5 h-3.5" />
+                    </span>
+                  ) : playerOpenLane ? (
+                    <span
+                      title={`Lane ${slotIdx + 1}: Unblocked strike on Enemy Hero`}
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-emerald-500/50 bg-emerald-950/70 text-emerald-300 text-[9px] font-bold"
+                    >
+                      <ArrowUp className="w-3 h-3" />
+                      <span className="hidden sm:inline">HERO</span>
+                    </span>
+                  ) : enemyOpenLane ? (
+                    <span
+                      title={`Lane ${slotIdx + 1}: Enemy threatens your Hero directly`}
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-rose-500/50 bg-rose-950/70 text-rose-300 text-[9px] font-bold"
+                    >
+                      <ArrowDown className="w-3 h-3" />
+                      <span className="hidden sm:inline">HERO</span>
+                    </span>
                   ) : (
-                    <span className="text-[11px] font-mono text-slate-700 tabular-nums">
-                      Lane {slotIdx + 1}
+                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-slate-800 bg-slate-950/70 text-slate-700">
+                      <Swords className="w-3 h-3" />
                     </span>
                   )}
+                  <span
+                    className={`h-px flex-1 ${
+                      clash
+                        ? 'bg-gradient-to-l from-transparent via-amber-400/70 to-amber-400/70'
+                        : playerOpenLane
+                        ? 'bg-emerald-500/40'
+                        : enemyOpenLane
+                        ? 'bg-rose-500/40'
+                        : 'bg-slate-800/80'
+                    }`}
+                  />
                 </div>
               );
             })}
           </div>
-        </div>
 
-        {/* Center Lane Clash Guide */}
-        <div className="grid grid-cols-5 gap-2 sm:gap-3 items-center py-0.5">
-          {SLOTS.map((slotIdx) => {
-            const pUnit = playerState.battlefield[slotIdx];
-            const eUnit = enemyState.battlefield[slotIdx];
-            const clash = Boolean(pUnit && eUnit);
-            return (
-              <div
-                key={`clash-${slotIdx}`}
-                className="flex items-center justify-center gap-1 text-[10px] font-mono text-slate-600"
-              >
-                <span className="h-px flex-1 bg-slate-800" />
-                <Swords
-                  className={`w-3.5 h-3.5 ${
-                    clash ? 'text-amber-400/80' : 'text-slate-700'
-                  }`}
-                />
-                <span className="h-px flex-1 bg-slate-800" />
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Player Battlefield Row */}
-        <div>
-          <div className="text-[11px] font-medium text-emerald-300/80 mb-2">
-            Your Battlefield (Slots 1–5)
-          </div>
-          <div className="grid grid-cols-5 gap-2 sm:gap-3">
-            {SLOTS.map((slotIdx) => {
-              const unit = playerState.battlefield[slotIdx];
-              return (
-                <div
-                  key={`player-slot-${slotIdx}`}
-                  className="min-h-[175px] sm:min-h-[205px] rounded-lg border border-slate-800/90 bg-slate-950/60 p-1.5 flex items-center justify-center relative"
-                >
-                  {unit ? (
-                    <BattleUnitTile
-                      unit={unit}
-                      side="player"
-                      slotIndex={slotIdx}
-                      events={lastEvents}
-                      animKey={animKey}
-                      onInspect={setInspectUnit}
-                      onInspectStatus={setInspectStatus}
-                    />
-                  ) : (
-                    <span className="text-[11px] font-mono text-slate-700 tabular-nums">
-                      Lane {slotIdx + 1}
+          {/* Player Battlefield Row */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/85">
+                Your Frontline
+              </span>
+              <span className="text-[10px] font-mono text-slate-400 tabular-nums">
+                {playerState.battlefield.length} / 5 Deployed
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-1.5 sm:gap-3">
+              {SLOTS.map((slotIdx) => {
+                const unit = playerState.battlefield[slotIdx];
+                return (
+                  <div
+                    key={`player-slot-${slotIdx}`}
+                    className={`min-h-[175px] sm:min-h-[208px] rounded-xl border p-1 sm:p-1.5 flex items-center justify-center relative transition-colors ${
+                      unit
+                        ? 'border-emerald-500/35 bg-emerald-950/20 shadow-inner'
+                        : 'border-slate-800/80 border-dashed bg-slate-950/45'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1 left-1.5 text-[9px] font-mono text-slate-600 tabular-nums"
+                    >
+                      {slotIdx + 1}
                     </span>
-                  )}
-                </div>
-              );
-            })}
+                    {unit ? (
+                      <BattleUnitTile
+                        unit={unit}
+                        side="player"
+                        slotIndex={slotIdx}
+                        events={lastEvents}
+                        animKey={animKey}
+                        onInspect={(u) => setInspectUnitId(u.instanceId)}
+                        onInspectStatus={setInspectStatus}
+                      />
+                    ) : (
+                      <span className="text-[10px] sm:text-[11px] font-mono text-slate-600/80 tabular-nums">
+                        Lane {slotIdx + 1}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Player Waiting Zone + Player Hero HUD */}
-      <section className="rounded-xl border border-slate-800 bg-[#111827] p-4 space-y-4">
+      {/* Player Waiting Zone + Player Hero Command Bar */}
+      <section
+        className={`rounded-xl border p-4 space-y-4 transition-all ${
+          playerTurnActive
+            ? 'border-emerald-500/55 bg-gradient-to-r from-[#0f1b24] via-[#111827] to-[#111827] shadow-[0_0_24px_rgba(16,185,129,0.12)]'
+            : 'border-slate-800 bg-[#111827]'
+        }`}
+      >
         {/* Waiting Zone Hand */}
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <span className="text-xs font-semibold text-slate-200">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
               Your Waiting Zone ({playerState.hand.length} / 5)
             </span>
             {deployMode === 'manual' && upcomingReadyPlayer.length > 1 && (
@@ -637,12 +924,14 @@ export function BattleScreen({
                       level={unit.level}
                       variant="hand"
                       unit={unit}
-                      selected={deployMode === 'manual' && manualIdx === 0 && upcomingReadyPlayer.length > 1}
+                      selected={
+                        deployMode === 'manual' && manualIdx === 0 && upcomingReadyPlayer.length > 1
+                      }
                       onClick={() => {
                         if (deployMode === 'manual' && isReadyNext && upcomingReadyPlayer.length > 1) {
                           toggleManualPriority(unit.instanceId);
                         } else {
-                          setInspectUnit(unit);
+                          setInspectUnitId(unit.instanceId);
                         }
                       }}
                     />
@@ -656,20 +945,35 @@ export function BattleScreen({
         {/* Player Hero Bar */}
         <div className="pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-lg border border-amber-500/40 bg-amber-950/25 flex items-center justify-center shrink-0">
+            <div
+              className={`w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 ${
+                playerTurnActive
+                  ? 'border-emerald-400/70 bg-emerald-950/40 shadow-[0_0_12px_rgba(16,185,129,0.28)]'
+                  : 'border-amber-500/40 bg-amber-950/25'
+              }`}
+            >
               <Shield className="w-5 h-5 text-amber-400" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-display font-bold text-slate-100 truncate">
                   {playerState.name}
                 </span>
-                <span className="text-xs text-slate-400 tabular-nums">Lv {playerState.level}</span>
+                <span className="text-xs font-mono text-slate-400 tabular-nums">
+                  Lv {playerState.level}
+                </span>
+                {playerTurnActive && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+                    Your Turn
+                  </span>
+                )}
               </div>
-              <div className="mt-1 flex items-center gap-2">
-                <div className="relative h-2.5 w-44 sm:w-64 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <div className="relative h-3 w-44 sm:w-64 rounded-full bg-slate-950 border border-slate-800 overflow-hidden shadow-inner">
                   <div
-                    className="h-full bg-emerald-500 transition-all duration-300"
+                    className={`h-full hero-hp-sheen bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-300 ${
+                      playerHpPct > 0 && playerHpPct <= 25 ? 'animate-low-hp' : ''
+                    }`}
                     style={{ width: `${playerHpPct}%` }}
                   />
                 </div>
@@ -679,8 +983,10 @@ export function BattleScreen({
                 {playerHeroEvents.map((ev, i) => (
                   <span
                     key={`${animKey}-ph-${i}`}
-                    className={`text-xs font-mono font-bold ${
-                      ev.type === 'hero_heal' ? 'text-emerald-300' : 'text-rose-400'
+                    className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold ${
+                      ev.type === 'hero_heal'
+                        ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/40'
+                        : 'bg-rose-950/80 text-rose-300 border border-rose-500/40'
                     }`}
                   >
                     {ev.label}
@@ -690,12 +996,18 @@ export function BattleScreen({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-slate-400 tabular-nums shrink-0">
-            <span>Deck {playerState.deck.length}</span>
-            <span aria-hidden="true">·</span>
-            <span>Cemetery {playerState.cemetery.length}</span>
-            <span aria-hidden="true">·</span>
-            <span>Exile {playerState.exile.length}</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-300 tabular-nums shrink-0">
+            <span className="px-2 py-1 rounded-md bg-slate-950/80 border border-slate-800">
+              Deck {playerState.deck.length}
+            </span>
+            <span className="px-2 py-1 rounded-md bg-slate-950/80 border border-slate-800 text-slate-400">
+              Cem {playerState.cemetery.length}
+            </span>
+            {playerState.exile.length > 0 && (
+              <span className="px-2 py-1 rounded-md bg-violet-950/40 border border-violet-500/30 text-violet-300">
+                Exile {playerState.exile.length}
+              </span>
+            )}
           </div>
         </div>
       </section>
@@ -786,7 +1098,7 @@ export function BattleScreen({
         </div>
       )}
 
-      {/* Inspect Unit Modal */}
+      {/* Live Inspect Unit Modal */}
       {inspectUnit && (
         <CardInspectModal
           card={getCard(inspectUnit.definitionId)}
@@ -795,7 +1107,7 @@ export function BattleScreen({
           allies={
             inspectUnit.owner === 'player' ? playerState.battlefield : enemyState.battlefield
           }
-          onClose={() => setInspectUnit(null)}
+          onClose={() => setInspectUnitId(null)}
         />
       )}
 

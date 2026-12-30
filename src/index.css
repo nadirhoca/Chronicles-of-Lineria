@@ -126,11 +126,63 @@
   transform: rotateY(180deg);
 }
 
+/* Arena atmosphere & micro-animations */
+@keyframes deploy-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(10px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes subtle-pulse-ring {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.animate-deploy-pop {
+  animation: deploy-pop 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-low-hp {
+  animation: subtle-pulse-ring 1.6s ease-in-out infinite;
+}
+
+.arena-grid-floor {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.hero-hp-sheen {
+  background-image: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.25) 0%,
+    rgba(255, 255, 255, 0.04) 55%,
+    rgba(0, 0, 0, 0.16) 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-lunge-up,
   .animate-lunge-down,
   .animate-hit-shake,
-  .animate-float-text {
+  .animate-float-text,
+  .animate-deploy-pop,
+  .animate-low-hp {
     animation: none !important;
   }
   .flip-card-inner {

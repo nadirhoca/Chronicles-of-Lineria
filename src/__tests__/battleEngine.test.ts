@@ -25,7 +25,7 @@ import {
   stepTurnDetailed,
 } from '../engine/battleEngine';
 import { getActiveAurasForUnit } from '../engine/skillResolver';
-import { PACK_CONFIG } from '../store/useGameStore';
+import { PACK_CONFIG, useGameStore } from '../store/useGameStore';
 import type { BattleState, Faction, OwnedCard, StarRating } from '../types/game';
 
 describe('GAME_SPEC.md §12 — Database, Hero Progression & Deck Rules', () => {
@@ -186,11 +186,12 @@ describe('GAME_SPEC.md §12 — Database, Hero Progression & Deck Rules', () => 
     expect(overSlot.errors.some((e) => e.includes('slot cap'))).toBe(true);
   });
 
-  it('has 10 valid campaign stages matching cost/slot caps and v2 reward formulas', () => {
+  it('has 10 valid campaign stages matching cost/slot caps and reward formulas', () => {
     expect(CAMPAIGN_STAGES).toHaveLength(10);
+    const earlyXpOverrides: Record<number, number> = { 1: 150, 2: 350, 3: 700 };
     for (const st of CAMPAIGN_STAGES) {
       expect(st.rewardGold).toBe(250 * st.stage + 100);
-      expect(st.rewardXp).toBe(350 * st.stage);
+      expect(st.rewardXp).toBe(earlyXpOverrides[st.stage] ?? 350 * st.stage);
       const totalCost = st.enemyDeck.reduce((acc, c) => acc + getCard(c.cardId).cost, 0);
       expect(totalCost, `Stage ${st.stage}`).toBeLessThanOrEqual(getMaxDeckCost(st.enemyLevel));
       expect(st.enemyDeck.length, `Stage ${st.stage}`).toBeLessThanOrEqual(
@@ -1197,6 +1198,74 @@ describe('Phase 1 — Battle Readability, Skip-to-Result & Stats', () => {
     expect(skippedWithOrder.log).not.toEqual(skippedDefault.log);
   });
 });
+
+describe('Bugfix Regressions — Duplicate Upgrade Deck Safety & Backstab Shield Interaction', () => {
+  it('upgradeCardWithDuplicate swaps target into the War Deck instead of leaving the deck empty', () => {
+    useGameStore.getState().resetSave();
+    useGameStore.setState((s) => ({
+      hero: {
+        ...s.hero,
+        ownedCards: [
+          { instanceId: 'c_target', definitionId: 'k1_squire', level: 2 },
+          { instanceId: 'c_fodder', definitionId: 'k1_squire', level: 0 },
+        ],
+        // Only the fodder duplicate is currently equipped
+        deckInstanceIds: ['c_fodder'],
+      },
+    }));
+
+    const res = useGameStore.getState().upgradeCardWithDuplicate('c_target', 'c_fodder');
+    expect(res.ok).toBe(true);
+    const after = useGameStore.getState().hero;
+    expect(after.ownedCards).toHaveLength(1);
+    expect(after.ownedCards[0].instanceId).toBe('c_target');
+    expect(after.ownedCards[0].level).toBe(3);
+    // War Deck stays non-empty and now equips the upgraded target copy
+    expect(after.deckInstanceIds).toEqual(['c_target']);
+  });
+
+  it('upgradeCardWithDuplicate removes fodder cleanly when both copies are in the War Deck', () => {
+    useGameStore.getState().resetSave();
+    useGameStore.setState((s) => ({
+      hero: {
+        ...s.hero,
+        ownedCards: [
+          { instanceId: 'c_target', definitionId: 'k1_squire', level: 1 },
+          { instanceId: 'c_fodder', definitionId: 'k1_squire', level: 0 },
+        ],
+        deckInstanceIds: ['c_target', 'c_fodder'],
+      },
+    }));
+
+    const res = useGameStore.getState().upgradeCardWithDuplicate('c_target', 'c_fodder');
+    expect(res.ok).toBe(true);
+    expect(useGameStore.getState().hero.deckInstanceIds).toEqual(['c_target']);
+  });
+
+  it('absorbs Backstab PURE bonus damage with shield per GAME_SPEC', () => {
+    const backstabCard = CARDS.find((c) => c.skills[0].skillId === 'backstab')!;
+    const bsValue = backstabCard.skills[0].value;
+    const s = makeManualState();
+    const attacker = createBattleUnit('player', { cardId: backstabCard.id, level: 0 }, 0);
+    attacker.zone = 'battlefield';
+    const defender = createBattleUnit('enemy', { cardId: 'e4_behemoth', level: 0 }, 0);
+    defender.zone = 'battlefield';
+    // Give defender a large shield exceeding physical ATK + Backstab bonus
+    const startingShield = attacker.currentAtk + bsValue + 100;
+    defender.shield = startingShield;
+
+    s.players.player.battlefield.push(attacker);
+    s.players.enemy.battlefield.push(defender);
+    s.players.player.deck.push(createBattleUnit('player', { cardId: 'k1_squire', level: 0 }, 1));
+    s.players.enemy.deck.push(createBattleUnit('enemy', { cardId: 'k1_squire', level: 0 }, 1));
+
+    const next = stepTurn(s);
+    const updatedDef = next.players.enemy.battlefield[0];
+    expect(updatedDef.currentHp).toBe(updatedDef.maxHp);
+    expect(updatedDef.shield).toBe(100);
+  });
+});
+
 
 
 

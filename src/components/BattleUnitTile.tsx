@@ -46,6 +46,10 @@ export function BattleUnitTile({
   onInspect,
   onInspectStatus,
 }: BattleUnitTileProps) {
+  const didDeploy = events.some(
+    (e) => e.type === 'deploy' && e.targetInstanceId === unit.instanceId
+  );
+
   const didAttack = events.some(
     (e) =>
       (e.type === 'attack' || e.type === 'hero_attack') &&
@@ -54,6 +58,14 @@ export function BattleUnitTile({
 
   const wasHit = events.some(
     (e) => e.type === 'damage' && e.targetInstanceId === unit.instanceId && (e.amount ?? 0) > 0
+  );
+
+  const wasHealed = events.some(
+    (e) => e.type === 'heal' && e.targetInstanceId === unit.instanceId && (e.amount ?? 0) > 0
+  );
+
+  const wasShielded = events.some(
+    (e) => e.type === 'shield' && e.targetInstanceId === unit.instanceId && (e.amount ?? 0) > 0
   );
 
   const floatingPopups = events
@@ -66,7 +78,9 @@ export function BattleUnitTile({
     )
     .slice(0, 3);
 
-  const animClass = didAttack
+  const animClass = didDeploy
+    ? 'animate-deploy-pop'
+    : didAttack
     ? side === 'player'
       ? 'animate-lunge-up'
       : 'animate-lunge-down'
@@ -74,16 +88,26 @@ export function BattleUnitTile({
     ? 'animate-hit-shake'
     : '';
 
+  const ringClass = wasHit
+    ? 'ring-2 ring-rose-500/85 shadow-[0_0_16px_rgba(244,63,94,0.45)]'
+    : wasShielded
+    ? 'ring-2 ring-sky-400/75 shadow-[0_0_14px_rgba(56,189,248,0.35)]'
+    : wasHealed
+    ? 'ring-2 ring-emerald-400/75 shadow-[0_0_14px_rgba(52,211,153,0.35)]'
+    : didDeploy
+    ? 'ring-1 ring-amber-400/60 shadow-[0_0_14px_rgba(251,191,36,0.3)]'
+    : '';
+
   return (
     <div
       key={`${unit.instanceId}-${animKey}`}
       className={`relative flex flex-col items-center justify-center ${animClass}`}
     >
-      {/* Hit flash ring */}
-      {wasHit && (
+      {/* Combat feedback ring */}
+      {ringClass && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-0.5 rounded-lg ring-2 ring-rose-500/80 z-10"
+          className={`pointer-events-none absolute -inset-0.5 rounded-lg z-10 ${ringClass}`}
         />
       )}
 

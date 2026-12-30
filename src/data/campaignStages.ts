@@ -2,7 +2,7 @@ import type { CampaignStage } from '../types/game';
 
 /**
  * The 10 progressive Campaign Stages (Balance Patch v2).
- * Base rewards follow Gold = 250 * n + 100 and XP = 350 * n.
+ * Base rewards follow Gold = 250 * n + 100 and XP = 150 / 350 / 700 for Stages 1–3, then 350 * n for Stages 4–10.
  * First clear awards 3x Gold + 2x XP; replay clears award 1x Gold + 50% XP.
  */
 export const CAMPAIGN_STAGES: CampaignStage[] = [
@@ -18,7 +18,7 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
       { cardId: 'k1_acolyte', level: 0 },
     ],
     rewardGold: 350,
-    rewardXp: 350,
+    rewardXp: 150,
   },
   {
     stage: 2,
@@ -32,7 +32,7 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
       { cardId: 'f1_herbalist', level: 1 },
     ],
     rewardGold: 600,
-    rewardXp: 700,
+    rewardXp: 350,
   },
   {
     stage: 3,
@@ -47,7 +47,7 @@ export const CAMPAIGN_STAGES: CampaignStage[] = [
       { cardId: 'a1_cloudrunner', level: 2 },
     ],
     rewardGold: 850,
-    rewardXp: 1050,
+    rewardXp: 700,
   },
   {
     stage: 4,
