@@ -94,7 +94,7 @@ export function PvpLobbyScreen({
     e.preventDefault();
     const norm = normalizeRoomCode(joinInput);
     if (!isValidRoomCode(norm)) {
-      setJoinError('Enter a valid room code such as LIN-4829 (or its 4 digits).');
+      setJoinError('Enter a valid 6-character room code (e.g. A7K9P2).');
       return;
     }
     setJoinError(null);
@@ -207,7 +207,7 @@ export function PvpLobbyScreen({
                   </div>
                   <h2 className="font-display text-xl font-bold text-slate-100">Host Duel Room</h2>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Create a private room code (<span className="font-mono text-amber-200">LIN-XXXX</span>),
+                    Create a private 6-character room code (<span className="font-mono text-amber-200">A7K9P2</span>),
                     copy an instant invite link or email invite, and customize timers before launch.
                   </p>
                 </div>
@@ -233,18 +233,19 @@ export function PvpLobbyScreen({
                   <div>
                     <h2 className="font-display text-xl font-bold text-slate-100">Join a Friend</h2>
                     <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-                      Enter the 4-digit room code your friend shared (or open their invite link directly).
+                      Enter the 6-character room code your friend shared (or open their invite link directly).
                     </p>
                   </div>
                   <div>
                     <input
                       type="text"
+                      maxLength={8}
                       value={joinInput}
                       onChange={(e) => {
                         setJoinInput(e.target.value.toUpperCase());
                         if (joinError) setJoinError(null);
                       }}
-                      placeholder="LIN-4829"
+                      placeholder="A7K9P2"
                       aria-label="Room Code"
                       className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm tracking-wider uppercase text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-sky-400"
                     />

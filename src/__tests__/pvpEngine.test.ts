@@ -3,14 +3,21 @@ import { getCard } from '../data';
 import {
   createPvpBattle,
   createSafeTimeoutAction,
+  hashPvpBattleState,
   PVP_ARENA_SLOTS,
-  PVP_SECOND_PLAYER_HP_BONUS,
   PVP_WAIT_ZONE_CAP,
   stepPvpTurn,
   stepPvpTurnDetailed,
+  validatePvpLoadout,
   type PvpPlayerConfig,
   type PvpTurnAction,
 } from '../engine/pvpEngine';
+import {
+  createPvpDisconnectState,
+  PVP_DISCONNECT_TIMEOUT_SECONDS,
+  PvpTurnSyncController,
+  updatePvpDisconnectState,
+} from '../engine/pvpSync';
 import { buildAiBlitzLoadout, chooseAiPvpTurnAction } from '../engine/pvpAi';
 import { useGameStore } from '../store/useGameStore';
 import {
@@ -20,10 +27,15 @@ import {
   usePvpBlitzStore,
 } from '../store/usePvpBlitzStore';
 import {
-  normalizeRoomCode,
+  checkPvpVersionCompatibility,
+  generateRoomCode,
   isValidRoomCode,
-  PVP_TOKEN_OPTIONS,
+  normalizeRoomCode,
+  PVP_GAME_VERSION,
+  PVP_ROOM_CODE_LENGTH,
   PVP_STARTING_GOLD_OPTIONS,
+  PVP_TOKEN_OPTIONS,
+  PvpPeerLockGate,
 } from '../utils/pvpTransport';
 
 function sampleConfig(name: string, powerups: string[] = []): PvpPlayerConfig {
@@ -153,16 +165,23 @@ describe('Friend PvP (P2P) — Blitz Store Isolation & Token Budget', () => {
     ]);
   });
 
-  it('normalizes and validates room codes cleanly', () => {
-    expect(normalizeRoomCode('4829')).toBe('LIN-4829');
-    expect(normalizeRoomCode(' lin-4829 ')).toBe('LIN-4829');
-    expect(isValidRoomCode('LIN-4829')).toBe(true);
-    expect(isValidRoomCode('BAD')).toBe(false);
+  it('generates, normalizes, and validates 6-character room codes cleanly', () => {
+    for (let i = 0; i < 20; i++) {
+      const code = generateRoomCode();
+      expect(code).toHaveLength(PVP_ROOM_CODE_LENGTH);
+      expect(isValidRoomCode(code)).toBe(true);
+    }
+    expect(normalizeRoomCode(' a7k-9p2 ')).toBe('A7K9P2');
+    expect(isValidRoomCode('A7K9P2')).toBe(true);
+    expect(isValidRoomCode('4829')).toBe(false);
+    expect(isValidRoomCode('LIN-4829')).toBe(false);
+    expect(isValidRoomCode('ABC12')).toBe(false);
+    expect(isValidRoomCode('ABC1234')).toBe(false);
   });
 });
 
 describe('Friend PvP (P2P) — 3-Zone Manual PvP Engine Rules', () => {
-  it('applies coin flip, +150 HP compensation to Player 2, and initial 2 Wait + 1 Cooling setup', () => {
+  it('applies coin flip without any +150 HP bonus and sets up 2 Wait + 1 Cooling cards', () => {
     const host = sampleConfig('Host');
     const guest = sampleConfig('Guest');
     const state = createPvpBattle(12345, host, guest);
@@ -172,8 +191,9 @@ describe('Friend PvP (P2P) — 3-Zone Manual PvP Engine Rules', () => {
 
     expect(state.activePlayer).toBe(first);
     expect(state.players[first].maxHp).toBe(1480);
-    expect(state.players[second].maxHp).toBe(1480 + PVP_SECOND_PLAYER_HP_BONUS);
-    expect(state.players[second].currentHp).toBe(1480 + PVP_SECOND_PLAYER_HP_BONUS);
+    expect(state.players[first].currentHp).toBe(1480);
+    expect(state.players[second].maxHp).toBe(1480);
+    expect(state.players[second].currentHp).toBe(1480);
 
     for (const side of ['player', 'enemy'] as const) {
       const ps = state.players[side];
@@ -459,5 +479,262 @@ describe('Friend PvP (P2P) — 3-Zone Manual PvP Engine Rules', () => {
     expect(peerA.rngState).toBe(peerB.rngState);
     expect(peerA.log).toEqual(peerB.log);
     expect(peerA).toEqual(peerB);
+    expect(hashPvpBattleState(peerA)).toBe(hashPvpBattleState(peerB));
+  });
+});
+
+describe('Friend PvP (P2P) — Reliability, Validation & Security Protocol', () => {
+  it('ends the duel after 60 seconds of continuous rival disconnect and resets on earlier reconnect', () => {
+    let ds = createPvpDisconnectState();
+    expect(ds.timedOut).toBe(false);
+    expect(ds.remainingSeconds).toBe(PVP_DISCONNECT_TIMEOUT_SECONDS);
+
+    // Rival drops at t = 10_000ms
+    ds = updatePvpDisconnectState(ds, false, 10_000);
+    expect(ds.disconnectedSinceMs).toBe(10_000);
+    expect(ds.timedOut).toBe(false);
+
+    // 45 seconds later — still waiting
+    ds = updatePvpDisconnectState(ds, false, 55_000);
+    expect(ds.timedOut).toBe(false);
+    expect(ds.remainingSeconds).toBe(15);
+
+    // Rival reconnects at 46s — timer resets cleanly
+    ds = updatePvpDisconnectState(ds, true, 56_000);
+    expect(ds.disconnectedSinceMs).toBeNull();
+    expect(ds.timedOut).toBe(false);
+    expect(ds.remainingSeconds).toBe(60);
+
+    // Rival drops again at 100_000ms
+    ds = updatePvpDisconnectState(ds, false, 100_000);
+    ds = updatePvpDisconnectState(ds, false, 159_000);
+    expect(ds.timedOut).toBe(false);
+    expect(ds.remainingSeconds).toBe(1);
+
+    // At 60 seconds (160_000ms), duel ends for Claim win / Leave
+    ds = updatePvpDisconnectState(ds, false, 160_000);
+    expect(ds.timedOut).toBe(true);
+    expect(ds.remainingSeconds).toBe(0);
+
+    // Once timed out, stays ended even if peer later reconnects
+    ds = updatePvpDisconnectState(ds, true, 165_000);
+    expect(ds.timedOut).toBe(true);
+  });
+
+  it('numbers turns, resends until ACKed, ignores repeats, and halts on state hash mismatch', () => {
+    const matchSeed = 424242;
+    const hostCfg = buildAiBlitzLoadout(11, 5);
+    hostCfg.name = 'Host';
+    const guestCfg = buildAiBlitzLoadout(22, 5);
+    guestCfg.name = 'Guest';
+
+    let hostState = createPvpBattle(matchSeed, hostCfg, guestCfg);
+    let guestState = createPvpBattle(matchSeed, hostCfg, guestCfg);
+    const hostSync = new PvpTurnSyncController();
+    const guestSync = new PvpTurnSyncController();
+
+    // Turn 1: active side acts and sends numbered packet seq = 1
+    const firstIsHost = hostState.activePlayer === 'player';
+    const senderSync = firstIsHost ? hostSync : guestSync;
+    const receiverSync = firstIsHost ? guestSync : hostSync;
+
+    const action1 = chooseAiPvpTurnAction(hostState);
+    if (firstIsHost) {
+      hostState = stepPvpTurn(hostState, action1);
+    } else {
+      guestState = stepPvpTurn(guestState, action1);
+    }
+    const senderHash1 = hashPvpBattleState(firstIsHost ? hostState : guestState);
+
+    const packet1 = senderSync.recordLocalTurn(1, action1, senderHash1);
+    expect(packet1).not.toBeNull();
+    expect(packet1!.seq).toBe(1);
+    // Unacknowledged packet remains queued for resend
+    expect(senderSync.getPendingResends()).toHaveLength(1);
+    expect(senderSync.isAcknowledged(1)).toBe(false);
+
+    // Receiver applies seq = 1 once
+    let applyCount = 0;
+    const recv1 = receiverSync.receiveTurnAction(packet1!, (action) => {
+      applyCount += 1;
+      if (firstIsHost) {
+        guestState = stepPvpTurn(guestState, action);
+        return hashPvpBattleState(guestState);
+      } else {
+        hostState = stepPvpTurn(hostState, action);
+        return hashPvpBattleState(hostState);
+      }
+    });
+    expect(recv1.status).toBe('applied');
+    expect(applyCount).toBe(1);
+
+    // Duplicate delivery of seq = 1 must be ignored (never re-applied) and re-ACKed
+    const dup1 = receiverSync.receiveTurnAction(packet1!, () => {
+      applyCount += 1;
+      return 'should_not_run';
+    });
+    expect(dup1.status).toBe('duplicate');
+    expect(applyCount).toBe(1);
+    if (dup1.status === 'duplicate') {
+      expect(dup1.ack.seq).toBe(1);
+      expect(dup1.ack.stateHash).toBe(senderHash1);
+      // Sender receives ACK -> stops resending seq = 1
+      const ackRes = senderSync.receiveTurnAck(dup1.ack);
+      expect(ackRes.status).toBe('acked');
+    }
+    expect(senderSync.getPendingResends()).toHaveLength(0);
+    expect(senderSync.isAcknowledged(1)).toBe(true);
+
+    // Turn 2: inject state divergence on receiver -> mismatch stops the match!
+    const action2 = chooseAiPvpTurnAction(hostState);
+    if (firstIsHost) {
+      guestState = stepPvpTurn(guestState, action2);
+    } else {
+      hostState = stepPvpTurn(hostState, action2);
+    }
+    const turn2SenderHash = hashPvpBattleState(firstIsHost ? guestState : hostState);
+    const packet2 = receiverSync.recordLocalTurn(2, action2, turn2SenderHash)!;
+    expect(packet2.seq).toBe(2);
+
+    // Corrupt the other peer's state before applying Turn 2
+    if (firstIsHost) {
+      hostState.players.player.currentHp -= 1;
+    } else {
+      guestState.players.player.currentHp -= 1;
+    }
+    const recv2 = senderSync.receiveTurnAction(packet2, (action) => {
+      if (firstIsHost) {
+        hostState = stepPvpTurn(hostState, action);
+        return hashPvpBattleState(hostState);
+      } else {
+        guestState = stepPvpTurn(guestState, action);
+        return hashPvpBattleState(guestState);
+      }
+    });
+    expect(recv2.status).toBe('mismatch');
+    expect(senderSync.isDesynced()).toBe(true);
+
+    // When sender receives the mismatched ACK, it also halts immediately
+    if (recv2.status === 'mismatch') {
+      const senderAck2 = receiverSync.receiveTurnAck(recv2.ack);
+      expect(senderAck2.status).toBe('mismatch');
+      expect(receiverSync.isDesynced()).toBe(true);
+      expect(receiverSync.getPendingResends()).toHaveLength(0);
+    }
+  });
+
+  it('locks onto the first opponent peer and ignores joins, messages, and leaves from other peers', () => {
+    const gate = new PvpPeerLockGate();
+    expect(gate.getLockedPeerId()).toBeNull();
+
+    // First opponent joins -> locked
+    expect(gate.acceptJoin('peer-opponent-1')).toBe(true);
+    expect(gate.getLockedPeerId()).toBe('peer-opponent-1');
+    expect(gate.acceptMessage('peer-opponent-1')).toBe(true);
+
+    // Intruder / second peer joins & sends messages -> strictly ignored
+    expect(gate.acceptJoin('peer-intruder-2')).toBe(false);
+    expect(gate.acceptMessage('peer-intruder-2')).toBe(false);
+    expect(gate.acceptLeave('peer-intruder-2')).toBe(false);
+
+    // Another peer also ignored
+    expect(gate.acceptJoin('peer-intruder-3')).toBe(false);
+    expect(gate.acceptMessage('peer-intruder-3')).toBe(false);
+
+    // Original locked opponent remains accepted, including leave notification
+    expect(gate.getLockedPeerId()).toBe('peer-opponent-1');
+    expect(gate.acceptMessage('peer-opponent-1')).toBe(true);
+    expect(gate.acceptLeave('peer-opponent-1')).toBe(true);
+  });
+
+  it('validates rival loadout level, deck slots, cost cap, card levels, max HP, and powerups on lock-in', () => {
+    // Valid Lv 5 loadout (maxSlots=4, maxCost=20, maxHp=1600)
+    const validLoadout: PvpPlayerConfig = {
+      name: 'Fair Rival',
+      level: 5,
+      maxHp: 1600,
+      deck: [
+        { instanceId: 'c1', cardId: 'k1_squire', level: 3 }, // cost 2
+        { instanceId: 'c2', cardId: 'f1_scout', level: 4 }, // cost 2
+        { instanceId: 'c3', cardId: 'a2_falconer', level: 5 }, // cost 5
+        { instanceId: 'c4', cardId: 'e2_golem', level: 10 }, // cost 6 (total cost 15 <= 20)
+      ],
+      powerups: ['chronos_spark', 'iron_ward'],
+    };
+    expect(validatePvpLoadout(validLoadout).valid).toBe(true);
+
+    // AI & Blitz store generated loadouts must also pass validation
+    expect(validatePvpLoadout(buildAiBlitzLoadout(99, 6)).valid).toBe(true);
+    usePvpBlitzStore.getState().initBlitzSession({ heroName: 'Store Hero' });
+    expect(validatePvpLoadout(buildPvpPlayerConfigFromBlitz()).valid).toBe(true);
+
+    // Invalid hero level (0 or > 100)
+    expect(validatePvpLoadout({ ...validLoadout, level: 0 }).valid).toBe(false);
+    expect(validatePvpLoadout({ ...validLoadout, level: 101 }).valid).toBe(false);
+
+    // Invalid max HP (spoofed HP for Lv 5)
+    const badHp = validatePvpLoadout({ ...validLoadout, maxHp: 9999 });
+    expect(badHp.valid).toBe(false);
+    expect(badHp.errors.some((e) => e.includes('Max HP'))).toBe(true);
+
+    // Too many deck slots (5 cards for Lv 5, max is 4)
+    const badSlots = validatePvpLoadout({
+      ...validLoadout,
+      deck: [...validLoadout.deck, { instanceId: 'c5', cardId: 'e1_goblin', level: 0 }],
+    });
+    expect(badSlots.valid).toBe(false);
+    expect(badSlots.errors.some((e) => e.includes('slot'))).toBe(true);
+
+    // Exceeds cost cap (Lv 1 maxCost=12, 3 cards costing 15+15+15 = 45)
+    const badCost = validatePvpLoadout({
+      name: 'Overcosted',
+      level: 1,
+      maxHp: 1120,
+      deck: [
+        { instanceId: 'h1', cardId: 'k5_sovereign', level: 0 },
+        { instanceId: 'h2', cardId: 'f5_empress', level: 0 },
+      ],
+      powerups: [],
+    });
+    expect(badCost.valid).toBe(false);
+    expect(badCost.errors.some((e) => e.includes('cost'))).toBe(true);
+
+    // Invalid card level (> 10 or < 0)
+    const badCardLvlHigh = validatePvpLoadout({
+      ...validLoadout,
+      deck: [{ instanceId: 'c1', cardId: 'k1_squire', level: 11 }],
+    });
+    expect(badCardLvlHigh.valid).toBe(false);
+    const badCardLvlLow = validatePvpLoadout({
+      ...validLoadout,
+      deck: [{ instanceId: 'c1', cardId: 'k1_squire', level: -1 }],
+    });
+    expect(badCardLvlLow.valid).toBe(false);
+
+    // Invalid powerups (> 3 or unknown ID)
+    const tooManyPowerups = validatePvpLoadout({
+      ...validLoadout,
+      powerups: ['chronos_spark', 'iron_ward', 'wardens_mend', 'tactical_overdrive'],
+    });
+    expect(tooManyPowerups.valid).toBe(false);
+    const unknownPowerup = validatePvpLoadout({
+      ...validLoadout,
+      powerups: ['hacked_nuke'],
+    });
+    expect(unknownPowerup.valid).toBe(false);
+  });
+
+  it('rejects matches between different or missing game versions', () => {
+    expect(checkPvpVersionCompatibility(PVP_GAME_VERSION, PVP_GAME_VERSION).compatible).toBe(true);
+
+    const diffVersion = checkPvpVersionCompatibility(PVP_GAME_VERSION, '9.9.9');
+    expect(diffVersion.compatible).toBe(false);
+    expect(diffVersion.reason).toContain('version mismatch');
+
+    const missingVersion = checkPvpVersionCompatibility(PVP_GAME_VERSION, undefined);
+    expect(missingVersion.compatible).toBe(false);
+
+    const emptyVersion = checkPvpVersionCompatibility(PVP_GAME_VERSION, '');
+    expect(emptyVersion.compatible).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Clock,
   Eye,
@@ -23,6 +24,7 @@ import {
   createPvpBattle,
   createSafeTimeoutAction,
   getPvpBattleSummary,
+  hashPvpBattleState,
   PVP_ARENA_SLOTS,
   PVP_WAIT_ZONE_CAP,
   stepPvpTurnDetailed,
@@ -32,6 +34,16 @@ import {
   type PvpPowerupUse,
   type PvpTurnAction,
 } from '../engine/pvpEngine';
+import {
+  createPvpDisconnectState,
+  PVP_DISCONNECT_TIMEOUT_SECONDS,
+  PvpTurnSyncController,
+  updatePvpDisconnectState,
+  type PvpDisconnectState,
+  type PvpSyncDesyncInfo,
+  type PvpTurnAckPacket,
+  type PvpTurnActionPacket,
+} from '../engine/pvpSync';
 import { chooseAiPvpTurnAction } from '../engine/pvpAi';
 import {
   findUnitByInstanceId,
@@ -48,9 +60,14 @@ import {
 } from '../components/CardFace';
 import { playBattleTurnSfx, playSfx } from '../utils/sfx';
 
-export interface IncomingPvpTurnPacket {
-  turn: number;
-  action: PvpTurnAction;
+export interface IncomingPvpTurnEnvelope {
+  packet: PvpTurnActionPacket;
+  arrivalId: number;
+}
+
+export interface IncomingPvpAckEnvelope {
+  ack: PvpTurnAckPacket;
+  arrivalId: number;
 }
 
 interface PvpBattleScreenProps {
@@ -61,10 +78,12 @@ interface PvpBattleScreenProps {
   duelTurnSeconds: number;
   isAiPractice: boolean;
   peerConnected: boolean;
-  incomingAction: IncomingPvpTurnPacket | null;
+  incomingAction: IncomingPvpTurnEnvelope | null;
+  incomingAck: IncomingPvpAckEnvelope | null;
   rivalWantsRematch: boolean;
   localWantsRematch: boolean;
-  onSendTurnAction: (turn: number, action: PvpTurnAction) => void;
+  onSendTurnAction: (packet: PvpTurnActionPacket) => void;
+  onSendTurnAck: (ack: PvpTurnAckPacket) => void;
   onRequestRematch: () => void;
   onExitToMenu: () => void;
 }
@@ -78,9 +97,11 @@ export function PvpBattleScreen({
   isAiPractice,
   peerConnected,
   incomingAction,
+  incomingAck,
   rivalWantsRematch,
   localWantsRematch,
   onSendTurnAction,
+  onSendTurnAck,
   onRequestRematch,
   onExitToMenu,
 }: PvpBattleScreenProps) {
@@ -90,6 +111,16 @@ export function PvpBattleScreen({
   const [battle, setBattle] = useState<PvpBattleState>(() =>
     createPvpBattle(matchSeed, hostConfig, guestConfig)
   );
+  const battleRef = useRef<PvpBattleState>(battle);
+  battleRef.current = battle;
+
+  const syncControllerRef = useRef<PvpTurnSyncController>(new PvpTurnSyncController());
+  const [desyncInfo, setDesyncInfo] = useState<PvpSyncDesyncInfo | null>(null);
+  const [disconnectState, setDisconnectState] = useState<PvpDisconnectState>(() =>
+    createPvpDisconnectState(PVP_DISCONNECT_TIMEOUT_SECONDS)
+  );
+  const [claimedDisconnectWin, setClaimedDisconnectWin] = useState(false);
+
   const [lastEvents, setLastEvents] = useState<BattleVisualEvent[]>([]);
   const [animKey, setAnimKey] = useState(0);
 
@@ -115,7 +146,12 @@ export function PvpBattleScreen({
   const submittedTurnRef = useRef<number>(0);
   const winnerSfxPlayedRef = useRef(false);
 
-  const isMyTurn = battle.winner === null && battle.activePlayer === localSide;
+  const effectiveWinner: BattleSide | null =
+    battle.winner ?? (claimedDisconnectWin ? localSide : null);
+  const duelHalted =
+    effectiveWinner !== null || desyncInfo !== null || disconnectState.timedOut;
+
+  const isMyTurn = !duelHalted && battle.activePlayer === localSide;
   const selfState = battle.players[localSide];
   const rivalState = battle.players[rivalSide];
 
@@ -139,33 +175,56 @@ export function PvpBattleScreen({
 
   // Victory / Defeat SFX once
   useEffect(() => {
-    if (!battle.winner || winnerSfxPlayedRef.current) return;
+    if (!effectiveWinner || winnerSfxPlayedRef.current || desyncInfo) return;
     winnerSfxPlayedRef.current = true;
-    playSfx(battle.winner === localSide ? 'victory' : 'defeat', sfxEnabled);
-  }, [battle.winner, localSide, sfxEnabled]);
+    playSfx(effectiveWinner === localSide ? 'victory' : 'defeat', sfxEnabled);
+  }, [effectiveWinner, localSide, sfxEnabled, desyncInfo]);
 
-  const applyAction = useCallback(
-    (action: PvpTurnAction, expectedTurn: number) => {
-      if (submittedTurnRef.current >= expectedTurn) return;
+  // 60-second rival disconnect monitor (P2P mode only)
+  useEffect(() => {
+    if (isAiPractice || effectiveWinner !== null || desyncInfo !== null) return;
+    setDisconnectState((prev) =>
+      updatePvpDisconnectState(prev, peerConnected, performance.now(), PVP_DISCONNECT_TIMEOUT_SECONDS)
+    );
+    if (peerConnected) return;
+
+    const id = window.setInterval(() => {
+      setDisconnectState((prev) =>
+        updatePvpDisconnectState(prev, false, performance.now(), PVP_DISCONNECT_TIMEOUT_SECONDS)
+      );
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [isAiPractice, peerConnected, effectiveWinner, desyncInfo]);
+
+  // Execute a validated turn synchronously and return its deterministic post-turn state hash
+  const executeTurn = useCallback(
+    (action: PvpTurnAction, expectedTurn: number): string | null => {
+      const prev = battleRef.current;
+      if (
+        prev.winner !== null ||
+        prev.turn !== expectedTurn ||
+        prev.activePlayer !== action.actor ||
+        submittedTurnRef.current >= expectedTurn
+      ) {
+        return null;
+      }
       submittedTurnRef.current = expectedTurn;
-      setBattle((prev) => {
-        if (prev.winner !== null || prev.turn !== expectedTurn || prev.activePlayer !== action.actor) {
-          return prev;
-        }
-        const res = stepPvpTurnDetailed(prev, action);
-        setLastEvents(res.events);
-        setAnimKey((k) => k + 1);
-        playBattleTurnSfx(res.events, sfxEnabled);
-        return res.state;
-      });
+      const res = stepPvpTurnDetailed(prev, action);
+      battleRef.current = res.state;
+      setBattle(res.state);
+      setLastEvents(res.events);
+      setAnimKey((k) => k + 1);
+      playBattleTurnSfx(res.events, sfxEnabled);
+      return hashPvpBattleState(res.state);
     },
     [sfxEnabled]
   );
 
-  // Submit local player's staged turn action
+  // Submit local player's staged turn action with sequence numbering & post-turn state hash
   const handleConfirmTurn = useCallback(
     (isTimeout = false) => {
-      if (!isMyTurn || submittedTurnRef.current >= battle.turn) return;
+      if (!isMyTurn || submittedTurnRef.current >= battleRef.current.turn) return;
+      const currentBattle = battleRef.current;
       const action: PvpTurnAction = isTimeout
         ? stagedDeployments.length > 0 || stagedPowerup
           ? {
@@ -173,26 +232,31 @@ export function PvpBattleScreen({
               deployments: stagedDeployments.slice(0, maxDeploysThisTurn),
               ...(stagedPowerup ? { powerupUse: stagedPowerup } : {}),
             }
-          : createSafeTimeoutAction(battle)
+          : createSafeTimeoutAction(currentBattle)
         : {
             actor: localSide,
             deployments: stagedDeployments.slice(0, maxDeploysThisTurn),
             ...(stagedPowerup ? { powerupUse: stagedPowerup } : {}),
           };
 
-      const turnNum = battle.turn;
-      onSendTurnAction(turnNum, action);
-      applyAction(action, turnNum);
+      const turnNum = currentBattle.turn;
+      const postHash = executeTurn(action, turnNum);
+      if (!postHash) return;
+
+      const packet = syncControllerRef.current.recordLocalTurn(turnNum, action, postHash);
+      if (packet && !isAiPractice) {
+        onSendTurnAction(packet);
+      }
     },
     [
       isMyTurn,
-      battle,
       localSide,
       stagedDeployments,
       stagedPowerup,
       maxDeploysThisTurn,
+      executeTurn,
+      isAiPractice,
       onSendTurnAction,
-      applyAction,
     ]
   );
 
@@ -202,36 +266,92 @@ export function PvpBattleScreen({
 
   // Per-turn local countdown interval
   useEffect(() => {
-    if (battle.winner !== null) return;
+    if (duelHalted) return;
     const id = window.setInterval(() => {
       const left = Math.max(0, (turnDeadlineRef.current - performance.now()) / 1000);
       setTurnRemaining(left);
-      if (left <= 0 && battle.activePlayer === localSide && submittedTurnRef.current < battle.turn) {
+      if (
+        left <= 0 &&
+        battleRef.current.activePlayer === localSide &&
+        submittedTurnRef.current < battleRef.current.turn
+      ) {
         confirmTurnRef.current(true);
       }
     }, 200);
     return () => window.clearInterval(id);
-  }, [battle.winner, battle.activePlayer, battle.turn, localSide]);
+  }, [duelHalted, battle.turn, localSide]);
 
-  // Apply incoming P2P rival turn action
+  // Periodically resend any unacknowledged outgoing TURN_ACTION packets until ACKed
   useEffect(() => {
-    if (!incomingAction) return;
-    if (incomingAction.turn !== battle.turn) return;
-    if (incomingAction.action.actor !== rivalSide) return;
-    applyAction(incomingAction.action, incomingAction.turn);
-  }, [incomingAction, battle.turn, rivalSide, applyAction]);
+    if (isAiPractice || desyncInfo !== null || disconnectState.timedOut) return;
+    const id = window.setInterval(() => {
+      const pending = syncControllerRef.current.getPendingResends();
+      for (const packet of pending) {
+        onSendTurnAction(packet);
+      }
+    }, 1200);
+    return () => window.clearInterval(id);
+  }, [isAiPractice, desyncInfo, disconnectState.timedOut, onSendTurnAction]);
+
+  // Handle incoming numbered P2P rival turn action (ignore repeats, send ACK, compare state hash)
+  const lastHandledActionIdRef = useRef<number>(0);
+  useEffect(() => {
+    if (!incomingAction || incomingAction.arrivalId === lastHandledActionIdRef.current) return;
+    lastHandledActionIdRef.current = incomingAction.arrivalId;
+    if (isAiPractice || disconnectState.timedOut) return;
+
+    const { packet } = incomingAction;
+    if (packet.action.actor !== rivalSide) return;
+
+    const result = syncControllerRef.current.receiveTurnAction(packet, (action, turn) =>
+      executeTurn(action, turn)
+    );
+
+    if (result.status === 'duplicate') {
+      // Re-send cached ACK so rival stops resending, without re-applying the turn
+      onSendTurnAck(result.ack);
+      return;
+    }
+
+    if (result.status === 'applied') {
+      onSendTurnAck(result.ack);
+      return;
+    }
+
+    if (result.status === 'mismatch') {
+      onSendTurnAck(result.ack);
+      setDesyncInfo(result.info);
+    }
+  }, [incomingAction, isAiPractice, disconnectState.timedOut, rivalSide, executeTurn, onSendTurnAck]);
+
+  // Handle incoming TURN_ACK (stops resending and checks state hash match)
+  const lastHandledAckIdRef = useRef<number>(0);
+  useEffect(() => {
+    if (!incomingAck || incomingAck.arrivalId === lastHandledAckIdRef.current) return;
+    lastHandledAckIdRef.current = incomingAck.arrivalId;
+    if (isAiPractice) return;
+
+    const result = syncControllerRef.current.receiveTurnAck(incomingAck.ack);
+    if (result.status === 'mismatch') {
+      setDesyncInfo(result.info);
+    }
+  }, [incomingAck, isAiPractice]);
 
   // Solo Practice AI turn automation
   useEffect(() => {
-    if (!isAiPractice || battle.winner !== null) return;
+    if (!isAiPractice || duelHalted) return;
     if (battle.activePlayer !== rivalSide) return;
     const turnNum = battle.turn;
     const timer = window.setTimeout(() => {
-      const aiAction = chooseAiPvpTurnAction(battle);
-      applyAction(aiAction, turnNum);
+      const currentBattle = battleRef.current;
+      const aiAction = chooseAiPvpTurnAction(currentBattle);
+      const postHash = executeTurn(aiAction, turnNum);
+      if (postHash) {
+        syncControllerRef.current.recordLocalTurn(turnNum, aiAction, postHash);
+      }
     }, 780);
     return () => window.clearTimeout(timer);
-  }, [isAiPractice, battle, rivalSide, applyAction]);
+  }, [isAiPractice, duelHalted, battle.turn, battle.activePlayer, rivalSide, executeTurn]);
 
   // Staging helpers
   const stagedBySlot = useMemo(() => {
@@ -405,9 +525,9 @@ export function PvpBattleScreen({
 
   // Post-battle summary mapped to perspective
   const battleSummary = useMemo(() => {
-    if (!battle.winner) return null;
+    if (!effectiveWinner) return null;
     return getPvpBattleSummary(battle);
-  }, [battle]);
+  }, [battle, effectiveWinner]);
 
   const selfHpPct = Math.max(0, Math.min(100, Math.round((selfState.currentHp / selfState.maxHp) * 100)));
   const rivalHpPct = Math.max(
@@ -440,13 +560,17 @@ export function PvpBattleScreen({
                   : 'bg-rose-500/20 border border-rose-500/40 text-rose-200'
               }`}
             >
-              {battle.winner
+              {desyncInfo
+                ? 'Out of Sync'
+                : effectiveWinner
                 ? 'Duel Complete'
+                : disconnectState.timedOut
+                ? 'Rival Disconnected'
                 : isMyTurn
                 ? 'Your Turn'
                 : `${rivalState.name}'s Turn`}
             </span>
-            {battle.winner === null && (
+            {!duelHalted && (
               <span
                 className={`inline-flex items-center gap-1 font-mono font-bold tabular-nums whitespace-nowrap ${
                   timerUrgent ? 'text-rose-400 animate-pulse' : 'text-slate-200'
@@ -459,10 +583,12 @@ export function PvpBattleScreen({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {!isAiPractice && !peerConnected && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-rose-400 font-semibold mr-1">
+            {!isAiPractice && !peerConnected && !duelHalted && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-rose-400 font-semibold mr-1 tabular-nums">
                 <WifiOff className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Peer Offline</span>
+                <span>
+                  Offline · {Math.ceil(disconnectState.remainingSeconds)}s
+                </span>
               </span>
             )}
             <button
@@ -1077,8 +1203,81 @@ export function PvpBattleScreen({
         </div>
       )}
 
+      {/* Match Out of Sync Blocking Modal */}
+      {desyncInfo && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Match out of sync"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-rose-500/55 bg-[#101624] p-5 shadow-2xl text-center space-y-4">
+            <div className="mx-auto w-12 h-12 rounded-xl border border-rose-500/50 bg-rose-950/40 flex items-center justify-center">
+              <AlertTriangle className="w-6 h-6 text-rose-400" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="font-display text-xl font-bold text-rose-300">Match out of sync</h2>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Battle state hashes diverged after Turn {desyncInfo.turn}. The duel has been stopped
+                to prevent an unfair outcome.
+              </p>
+              <p className="text-[11px] font-mono text-slate-500">
+                Local {desyncInfo.localHash.slice(0, 8)} ≠ Rival {desyncInfo.remoteHash.slice(0, 8)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onExitToMenu}
+              className="w-full px-4 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold transition-colors"
+            >
+              Leave
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 60-Second Rival Disconnect Modal */}
+      {!desyncInfo && disconnectState.timedOut && !effectiveWinner && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Rival disconnected"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-amber-500/50 bg-[#101624] p-5 shadow-2xl text-center space-y-4">
+            <div className="mx-auto w-12 h-12 rounded-xl border border-amber-500/45 bg-amber-950/30 flex items-center justify-center">
+              <WifiOff className="w-6 h-6 text-amber-300" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="font-display text-xl font-bold text-amber-200">Rival Disconnected</h2>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {rivalState.name} has been disconnected for {PVP_DISCONNECT_TIMEOUT_SECONDS} seconds.
+                The duel has ended.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setClaimedDisconnectWin(true)}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition-colors whitespace-nowrap"
+              >
+                <Trophy className="w-4 h-4" />
+                Claim win
+              </button>
+              <button
+                type="button"
+                onClick={onExitToMenu}
+                className="flex-1 px-4 py-2.5 rounded-lg border border-slate-700 hover:border-slate-500 text-slate-200 font-semibold text-sm transition-colors whitespace-nowrap"
+              >
+                Leave
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Post-Duel Victory / Defeat MVP Summary Modal */}
-      {battle.winner && battleSummary && (
+      {!desyncInfo && effectiveWinner && battleSummary && (
         <div
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4"
           role="dialog"
@@ -1087,7 +1286,7 @@ export function PvpBattleScreen({
         >
           <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-xl border border-slate-700 bg-[#101624] p-5 sm:p-6 shadow-2xl text-center space-y-4">
             <div className="mx-auto w-14 h-14 rounded-xl border border-amber-500/40 bg-slate-950 flex items-center justify-center">
-              {battle.winner === localSide ? (
+              {effectiveWinner === localSide ? (
                 <Trophy className="w-7 h-7 text-amber-400" />
               ) : (
                 <Skull className="w-7 h-7 text-rose-400" />
@@ -1097,13 +1296,15 @@ export function PvpBattleScreen({
             <div>
               <h2
                 className={`font-display text-3xl font-bold ${
-                  battle.winner === localSide ? 'text-amber-300' : 'text-rose-400'
+                  effectiveWinner === localSide ? 'text-amber-300' : 'text-rose-400'
                 }`}
               >
-                {battle.winner === localSide ? 'Duel Victory!' : 'Duel Defeat'}
+                {effectiveWinner === localSide ? 'Duel Victory!' : 'Duel Defeat'}
               </h2>
               <p className="mt-1 text-xs sm:text-sm text-slate-400">
-                {selfState.name} vs {rivalState.name} · Concluded on Turn {battle.turn}
+                {claimedDisconnectWin
+                  ? `${rivalState.name} disconnected for ${PVP_DISCONNECT_TIMEOUT_SECONDS}s · Victory claimed on Turn ${battle.turn}`
+                  : `${selfState.name} vs ${rivalState.name} · Concluded on Turn ${battle.turn}`}
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
                 Friend Duel awards 0 permanent Gold, XP, or cards — Solo Campaign save untouched.

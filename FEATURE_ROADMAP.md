@@ -111,7 +111,7 @@ Daily features use the device clock. Players can cheat by changing it, which is 
 
 ## Friend PvP (`P2P`) `[COMPLETED]`
 
-Serverless 1v1 WebRTC (`trystero`) Friend Duel mode running alongside Solo Campaign (`P2C`) without touching `chronicles-of-lineria-save-v1`: Wait Lounge (`LIN-XXXX` room code, `?pvp=CODE` invite link, `mailto:` invite, Host-selectable Starting Gold `0–5,000` & Campaign Tokens `10–100` dropdowns, Solo Practice vs. AI Blitz), Stage 1 5-Minute Blitz Prep (`usePvpBlitzStore`, default `1,000` Gold, `20` Campaign Battle Tokens, `0`-token Thief Hunts), Stage 2 1-Minute War Council Lock-In (4 Tactical Powerups), and Stage 3 deterministic 3-Zone Manual Arena (`src/engine/pvpEngine.ts`).
+Serverless 1v1 WebRTC (`trystero`) Friend Duel mode running alongside Solo Campaign (`P2C`) without touching `chronicles-of-lineria-save-v1`: Wait Lounge (6-character room codes, single-opponent peer lock, game version check, `?pvp=CODE` invite link, `mailto:` invite, Host-selectable Starting Gold `0–5,000` & Campaign Tokens `10–100` dropdowns, Solo Practice vs. AI Blitz), Stage 1 5-Minute Blitz Prep (`usePvpBlitzStore`, default `1,000` Gold, `20` Campaign Battle Tokens, `0`-token Thief Hunts), Stage 2 1-Minute War Council Lock-In (strict rival loadout validation + 4 Tactical Powerups), and Stage 3 deterministic 3-Zone Manual Arena (`src/engine/pvpEngine.ts`, numbered turn ACK/resend + hash verification, 60s rival disconnect handling).
 
 ## Later, only if wanted
 

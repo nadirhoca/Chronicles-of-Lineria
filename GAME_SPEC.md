@@ -517,16 +517,18 @@ Before shipping any new phase from [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md), ver
 3. **Asset Resolution:** All 100 `.webp` card faces + `_back.webp`, `thief.png`, and `bgmusic01`–`bgmusic05.mp3` resolve via `import.meta.env.BASE_URL` with `base: './'`.
 4. **Pure Deterministic Combat:** Zero React/`Math.random`/`Date.now` inside `src/engine/`; `runBattleToEnd` produces identical `BattleState` to manual `stepTurn` stepping; 5★ Legendary Resolve (`50%`), Turn-12 scaling Fatigue (`150 + 50n`), Banish-blocks-Resurrection, and DOT caster attribution all pass unit tests.
 5. **Economy & Save Safety:** Expected salvage value of every pack stays strictly below pack price (`24.0 < 50` Standard; `216.9 < 600` Lineria); Zustand `persist` `version` is incremented with a tested `migrateGameState` handler whenever persisted fields change.
-6. **Friend PvP (`P2P`) Isolation & Determinism:** Ephemeral `usePvpBlitzStore` never writes to `chronicles-of-lineria-save-v1`; Host-selectable Campaign Battle Token budgets (`10/20/30/40/50/100`, default `20`, `0` for Thief Hunts) and Starting Gold (`0–5,000`, default `1,000`) are enforced; 3-Zone PvP rules (2 initial Wait Zone + 1 Zone 1 cooling, cap 5, fixed 5 positional Arena slots with no compaction on death, all 4 Powerups, Player 2 `+150` HP) and lockstep determinism across two independent engine instances pass unit tests.
+6. **Friend PvP (`P2P`) Isolation & Determinism:** Ephemeral `usePvpBlitzStore` never writes to `chronicles-of-lineria-save-v1`; Host-selectable Campaign Battle Token budgets (`10/20/30/40/50/100`, default `20`, `0` for Thief Hunts) and Starting Gold (`0–5,000`, default `1,000`) are enforced; 6-character room codes, single-opponent peer locking, game version matching, lock-in rival loadout validation, numbered turn actions with resend/ACK/duplicate suppression and post-turn state hash verification (`Match out of sync`), 60-second rival disconnect timeout, and 3-Zone PvP rules (exact Hero Max HP with no second-player bonus, 2 initial Wait Zone + 1 Zone 1 cooling, cap 5, fixed 5 positional Arena slots with no compaction on death, all 4 Powerups) pass unit tests.
 
 ---
 
 ## 13. Friend PvP (`P2P`) — Serverless 1v1 Blitz Mode
 
-Friend PvP runs 100% client-side over WebRTC (`trystero`) with room codes (`LIN-XXXX`), `?pvp=<CODE>` invite deep-links, `mailto:` invites, and a **Solo Practice vs. AI Blitz** mode. It never alters Solo Campaign (`P2C`) rules or `chronicles-of-lineria-save-v1`.
+Friend PvP runs 100% client-side over WebRTC (`trystero`) with 6-character room codes (e.g., `A7K9P2`), `?pvp=<CODE>` invite deep-links, `mailto:` invites, and a **Solo Practice vs. AI Blitz** mode. It never alters Solo Campaign (`P2C`) rules or `chronicles-of-lineria-save-v1`.
 
-### Wait Lounge & Synchronized Launch (`src/utils/pvpTransport.ts`, `src/screens/PvpLobbyScreen.tsx`)
-- **Host Controls:** Room Code `LIN-XXXX`, Copy Invite Link (`?pvp=CODE`), Invite via Email, plus Host-configurable dropdowns on both the entrance screen and Wait Lounge: **Campaign Tokens** (`10`, `20`, `30`, `40`, `50`, `100` for time-limit-only; default `20`), **Starting Gold** (`0`, `1,000`, `2,000`, `3,000`, `4,000`, `5,000`; default `1,000`), and timers (default: **5:00 Prep**, **1:00 Lock-In**, **30s Duel Turn**). Editing any setting automatically resets both Ready toggles.
+### Wait Lounge, Peer Isolation & Version Check (`src/utils/pvpTransport.ts`, `src/screens/PvpLobbyScreen.tsx`)
+- **6-Character Room Codes & Peer Locking:** Rooms use 6-character uppercase alphanumeric codes (`^[A-Z0-9]{6}$`, unambiguous alphabet). Once the first opponent peer joins the room, `PvpPeerLockGate` locks the session to that peer and strictly ignores join, message, and leave events from all other peers.
+- **Game Version Enforcement:** Both `JOIN` and `START_BLITZ` carry `gameVersion` (`package.json` version). Matches between different or missing game versions are rejected immediately with a version mismatch error.
+- **Host Controls:** 6-character Room Code, Copy Invite Link (`?pvp=CODE`), Invite via Email, plus Host-configurable dropdowns on both the entrance screen and Wait Lounge: **Campaign Tokens** (`10`, `20`, `30`, `40`, `50`, `100` for time-limit-only; default `20`), **Starting Gold** (`0`, `1,000`, `2,000`, `3,000`, `4,000`, `5,000`; default `1,000`), and timers (default: **5:00 Prep**, **1:00 Lock-In**, **30s Duel Turn**). Editing any setting automatically resets both Ready toggles.
 - **No Early Timer:** The match timer does not start until both players connect and click **Ready ✓**, upon which Host generates a shared `matchSeed` and broadcasts `START_BLITZ` for a synced `3 → 2 → 1 → GO!` launch.
 - **Clock-Skew-Proof Timers:** Both peers count down locally via `performance.now()` on phase start, synced by a lightweight Host `HEARTBEAT` every 5 seconds.
 
@@ -536,6 +538,7 @@ Friend PvP runs 100% client-side over WebRTC (`trystero`) with room codes (`LIN-
 
 ### Stage 2 — War Council Lock-In (`src/screens/PvpLockInScreen.tsx`, `src/data/pvpPowerups.json`)
 - Locks PvE Campaign battles. Players have `1:00` to finalize their War Deck and spend leftover Blitz Gold on up to **3 one-time PvP Powerups** (max 1 per Duel turn):
+- **Rival Loadout Validation (`validatePvpLoadout`):** On receiving `LOCK_IN`, each peer strictly validates the rival's Hero `level` (`1..100`), exact `maxHp === getHeroMaxHp(level)`, deck slot count (`1..getMaxDeckSlots(level)`), deck cost cap (`<= getMaxDeckCost(level)`), unique `instanceId`s, valid `cardId`s and card `level` (`0..10`), and `powerups` (valid IDs, max `3`). Invalid loadouts are rejected and block entry into Stage 3.
 
 | Powerup ID | Name | Cost | Effect |
 | :--- | :--- | :---: | :--- |
@@ -544,10 +547,12 @@ Friend PvP runs 100% client-side over WebRTC (`trystero`) with room codes (`LIN-
 | `tactical_overdrive` | Tactical Overdrive | `250` G | Deploy up to `2` cards from Wait Zone into open Arena slots this turn. |
 | `wardens_mend` | Warden's Mend | `200` G | Restore `+400` Hero HP (capped at Hero Max HP). |
 
-### Stage 3 — 3-Zone Manual PvP Arena (`src/engine/pvpEngine.ts`, `src/screens/PvpBattleScreen.tsx`)
-- **Coin Flip & Compensation:** Seeded coin flip from `matchSeed` picks `firstPlayer`; the second player starts with **`+150` Max/Current Hero HP**.
+### Stage 3 — 3-Zone Manual PvP Arena (`src/engine/pvpEngine.ts`, `src/engine/pvpSync.ts`, `src/screens/PvpBattleScreen.tsx`)
+- **Coin Flip:** Seeded coin flip from `matchSeed` picks `firstPlayer`. Both players start with their exact Hero Max HP (no second-player HP bonus).
 - **Zone 1 (`Deck` — Active Draw Queue):** Match starts with `2` cards directly in Zone 2 (`Wait Zone`, `CD = 0`) and `1` card cooling in Zone 1 (`currentCD = waitTime`), with the rest in `reserveDeck`. On each turn transition, all cooling Zone 1 cards tick `-1 CD`, `1` card enters Zone 1 from the next active player's `reserveDeck`, and `CD === 0` cards auto-promote to Zone 2 (up to `5/5`; if full, ready cards wait at `CD === 0` in Zone 1 until space opens). `cd_haste` (`Gale Haste`), `cd_delay` (`Time Shackles`), and `resurrection` target Zone 1 (`deck`).
 - **Zone 2 (`Wait Zone`, max 5):** Ready cards (`CD = 0`), **manual deployment only** (never auto-deploys).
 - **Zone 3 (`Battle Arena`, fixed 5 positional slots `0..4`):** `Array<BattleCardUnit | null>` of length 5. **No leftward compaction on death**; sparse adjacency (`slot - 1`, `slot + 1`) governs `Cleave`, `Shield Wall`, and `Nova Frost`.
+- **Reliable Turn Sync & Desync Detection (`PvpTurnSyncController`, `hashPvpBattleState`):** Every `TURN_ACTION` carries a sequential number `seq` and post-turn deterministic 64-bit `stateHash`. Senders periodically resend unacknowledged actions until `TURN_ACK` is received; receivers ignore duplicate `seq` numbers (re-emitting cached `TURN_ACK` without re-applying). Both peers compare `stateHash` after every turn — on any mismatch, the duel stops immediately and displays **"Match out of sync"**.
+- **60-Second Rival Disconnect Handling:** If the rival remains disconnected for `60` continuous seconds during a P2P duel, the duel ends immediately and presents **"Claim win"** or **"Leave"**.
 - **Manual Turn (`30s` timer):** Choose up to `1` card (`2` with `Tactical Overdrive`) + exact empty Arena slot `0..4`, optionally trigger `1` owned Powerup, and confirm. Both peers execute the exact same `stepPvpTurnDetailed(state, action)` deterministically using `skillResolver.ts` (all 43 skills, `5★` Legendary Resolve, Turn-12 Fatigue). Awards **0 permanent Gold/XP/cards**, with synced **Rematch (Back to Wait Lounge)** and **Exit to Main Menu**.
 

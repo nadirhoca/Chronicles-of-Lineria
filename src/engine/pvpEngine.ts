@@ -4,8 +4,15 @@ import type {
   BattleLogEntry,
   BattleState,
 } from '../types/game';
-import { getCard } from '../data';
-import { PVP_POWERUP_BY_ID } from '../data/pvpPowerups';
+import { CARD_BY_ID, getCard } from '../data';
+import { PVP_MAX_POWERUPS, PVP_POWERUP_BY_ID } from '../data/pvpPowerups';
+import {
+  getHeroMaxHp,
+  getMaxDeckCost,
+  getMaxDeckSlots,
+  MAX_HERO_LEVEL,
+} from './heroProgression';
+import { MAX_CARD_LEVEL } from './stats';
 import {
   createBattleUnit,
   getBattleSummary,
@@ -32,7 +39,6 @@ import {
   type StatusKey,
 } from './skillResolver';
 
-export const PVP_SECOND_PLAYER_HP_BONUS = 150;
 export const PVP_WAIT_ZONE_CAP = 5;
 export const PVP_ARENA_SLOTS = 5;
 export const PVP_INITIAL_READY_CARDS = 2;
@@ -146,8 +152,7 @@ export function clonePvpBattleState(state: PvpBattleState): PvpBattleState {
 function buildInitialSideState(
   side: BattleSide,
   config: PvpPlayerConfig,
-  shuffledCards: BattleCardUnit[],
-  hpBonus: number
+  shuffledCards: BattleCardUnit[]
 ): PvpPlayerState {
   const queue = [...shuffledCards];
   const hand: BattleCardUnit[] = [];
@@ -174,10 +179,10 @@ function buildInitialSideState(
     r.currentCD = getCard(r.definitionId).waitTime;
   }
 
-  const maxHp = config.maxHp + hpBonus;
+  const maxHp = config.maxHp;
   const powerups: PvpOwnedPowerup[] = (config.powerups ?? [])
     .filter((id) => Boolean(PVP_POWERUP_BY_ID[id]))
-    .slice(0, 3)
+    .slice(0, PVP_MAX_POWERUPS)
     .map((powerupId, idx) => ({
       instanceId: `${side}_pw_${idx}`,
       powerupId,
@@ -229,7 +234,7 @@ function promoteReadyZone1Cards(
 /**
  * Initializes a deterministic 3-Zone Manual PvP match from a shared `matchSeed`.
  * Canonical sides: `'player'` = Host, `'enemy'` = Guest.
- * Coin flip from `matchSeed` picks `firstPlayer`; second player receives `+150` Hero HP compensation.
+ * Coin flip from `matchSeed` picks `firstPlayer`; both players start with their exact Hero Max HP.
  */
 export function createPvpBattle(
   matchSeed: number,
@@ -241,7 +246,6 @@ export function createPvpBattle(
   const coin = nextInt(rngState, 2);
   rngState = coin.nextState;
   const firstPlayer: BattleSide = coin.value === 0 ? 'player' : 'enemy';
-  const secondPlayer: BattleSide = opponentOf(firstPlayer);
 
   const rawHostDeck = hostConfig.deck.map((cfg, idx) =>
     createBattleUnit('player', cfg, idx)
@@ -255,21 +259,10 @@ export function createPvpBattle(
   const guestShuffled = shuffle(rawGuestDeck, rngState);
   rngState = guestShuffled.nextState;
 
-  const playerState = buildInitialSideState(
-    'player',
-    hostConfig,
-    hostShuffled.value,
-    secondPlayer === 'player' ? PVP_SECOND_PLAYER_HP_BONUS : 0
-  );
-  const enemyState = buildInitialSideState(
-    'enemy',
-    guestConfig,
-    guestShuffled.value,
-    secondPlayer === 'enemy' ? PVP_SECOND_PLAYER_HP_BONUS : 0
-  );
+  const playerState = buildInitialSideState('player', hostConfig, hostShuffled.value);
+  const enemyState = buildInitialSideState('enemy', guestConfig, guestShuffled.value);
 
   const firstName = firstPlayer === 'player' ? playerState.name : enemyState.name;
-  const secondName = secondPlayer === 'player' ? playerState.name : enemyState.name;
 
   return {
     turn: 1,
@@ -284,7 +277,7 @@ export function createPvpBattle(
       {
         turn: 1,
         actor: 'system',
-        message: `PvP Duel begins! ${firstName} wins the coin flip and acts first. ${secondName} gains +${PVP_SECOND_PLAYER_HP_BONUS} Hero HP.`,
+        message: `PvP Duel begins! ${firstName} wins the coin flip and acts first.`,
       },
     ],
     winner: null,
@@ -641,4 +634,196 @@ export function stepPvpTurn(
 
 export function getPvpBattleSummary(state: PvpBattleState): BattleSummary {
   return getBattleSummary(state as unknown as BattleState);
+}
+
+export interface PvpLoadoutValidationResult {
+  valid: boolean;
+  errors: string[];
+}
+
+/**
+ * Validates an incoming rival PvP loadout on Stage 2 Lock-In before entering Stage 3 Duel.
+ * Checks hero level, deck slots, cost cap, card IDs/levels, exact hero max HP, and powerups.
+ */
+export function validatePvpLoadout(loadout: unknown): PvpLoadoutValidationResult {
+  const errors: string[] = [];
+
+  if (!loadout || typeof loadout !== 'object') {
+    return { valid: false, errors: ['Loadout payload is missing or invalid.'] };
+  }
+
+  const candidate = loadout as Partial<PvpPlayerConfig>;
+
+  if (typeof candidate.name !== 'string' || candidate.name.trim().length === 0) {
+    errors.push('Hero name must be a non-empty string.');
+  }
+
+  const level = candidate.level;
+  const validLevel =
+    typeof level === 'number' &&
+    Number.isInteger(level) &&
+    level >= 1 &&
+    level <= MAX_HERO_LEVEL;
+
+  if (!validLevel) {
+    errors.push(`Hero level must be an integer between 1 and ${MAX_HERO_LEVEL}.`);
+  }
+
+  if (validLevel) {
+    const expectedMaxHp = getHeroMaxHp(level);
+    if (
+      typeof candidate.maxHp !== 'number' ||
+      !Number.isInteger(candidate.maxHp) ||
+      candidate.maxHp !== expectedMaxHp
+    ) {
+      errors.push(
+        `Hero Max HP (${String(candidate.maxHp)}) does not match Lv ${level} (${expectedMaxHp}).`
+      );
+    }
+  } else if (typeof candidate.maxHp !== 'number' || !Number.isInteger(candidate.maxHp)) {
+    errors.push('Hero Max HP must be an integer.');
+  }
+
+  if (!Array.isArray(candidate.deck) || candidate.deck.length === 0) {
+    errors.push('War Deck must contain at least 1 card.');
+  } else {
+    const maxSlots = validLevel ? getMaxDeckSlots(level) : 0;
+    const maxCost = validLevel ? getMaxDeckCost(level) : 0;
+
+    if (validLevel && candidate.deck.length > maxSlots) {
+      errors.push(`War Deck exceeds slot limit (${candidate.deck.length}/${maxSlots}).`);
+    }
+
+    const seenInstanceIds = new Set<string>();
+    let totalCost = 0;
+
+    for (let i = 0; i < candidate.deck.length; i++) {
+      const entry = candidate.deck[i] as Partial<PvpPlayerConfig['deck'][number]> | null | undefined;
+      if (!entry || typeof entry !== 'object') {
+        errors.push(`Deck entry #${i + 1} is malformed.`);
+        continue;
+      }
+
+      if (typeof entry.instanceId !== 'string' || entry.instanceId.trim().length === 0) {
+        errors.push(`Deck entry #${i + 1} is missing a valid instanceId.`);
+      } else if (seenInstanceIds.has(entry.instanceId)) {
+        errors.push(`Duplicate card instanceId "${entry.instanceId}" in deck.`);
+      } else {
+        seenInstanceIds.add(entry.instanceId);
+      }
+
+      const def = typeof entry.cardId === 'string' ? CARD_BY_ID[entry.cardId] : undefined;
+      if (!def) {
+        errors.push(`Unknown card ID "${String(entry.cardId)}" in deck.`);
+      } else {
+        totalCost += def.cost;
+      }
+
+      if (
+        typeof entry.level !== 'number' ||
+        !Number.isInteger(entry.level) ||
+        entry.level < 0 ||
+        entry.level > MAX_CARD_LEVEL
+      ) {
+        errors.push(
+          `Card "${String(entry.cardId)}" has invalid level (${String(entry.level)}); must be 0–${MAX_CARD_LEVEL}.`
+        );
+      }
+    }
+
+    if (validLevel && totalCost > maxCost) {
+      errors.push(`War Deck exceeds cost cap (${totalCost}/${maxCost}).`);
+    }
+  }
+
+  if (!Array.isArray(candidate.powerups)) {
+    errors.push('Powerups must be an array.');
+  } else {
+    if (candidate.powerups.length > PVP_MAX_POWERUPS) {
+      errors.push(
+        `Powerups exceed cap (${candidate.powerups.length}/${PVP_MAX_POWERUPS}).`
+      );
+    }
+    for (const pwId of candidate.powerups) {
+      if (typeof pwId !== 'string' || !PVP_POWERUP_BY_ID[pwId]) {
+        errors.push(`Unknown powerup ID "${String(pwId)}".`);
+      }
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+  };
+}
+
+function serializeUnitForHash(u: BattleCardUnit | null): unknown {
+  if (!u) return null;
+  const sortedStatuses = Object.keys(u.statuses)
+    .sort()
+    .map((k) => [k, u.statuses[k as StatusKey]]);
+  return [
+    u.instanceId,
+    u.definitionId,
+    u.level,
+    u.owner,
+    u.zone,
+    u.currentCD,
+    u.baseAtk,
+    u.currentAtk,
+    u.atkModifier,
+    u.hpModifier,
+    u.maxHp,
+    u.currentHp,
+    u.shield,
+    u.resurrected,
+    u.quickStrikeFired,
+    sortedStatuses,
+    u.burnDamage ?? 0,
+    u.burnSourceId ?? '',
+    u.poisonSourceId ?? '',
+  ];
+}
+
+function serializePlayerForHash(ps: PvpPlayerState): unknown {
+  return [
+    ps.level,
+    ps.maxHp,
+    ps.currentHp,
+    ps.fatigueTurns,
+    ps.reserveDeck.map(serializeUnitForHash),
+    ps.deck.map(serializeUnitForHash),
+    ps.hand.map(serializeUnitForHash),
+    ps.battlefield.map(serializeUnitForHash),
+    ps.cemetery.map(serializeUnitForHash),
+    ps.exile.map(serializeUnitForHash),
+    ps.powerups.map((p) => [p.instanceId, p.powerupId, p.used]),
+  ];
+}
+
+/**
+ * Pure, deterministic 64-bit (dual FNV-1a) state hash of `PvpBattleState`
+ * used to verify lockstep synchronization after every turn.
+ */
+export function hashPvpBattleState(state: PvpBattleState): string {
+  const canonical = JSON.stringify([
+    state.turn,
+    state.activePlayer,
+    state.firstPlayer,
+    state.rngState,
+    state.winner,
+    serializePlayerForHash(state.players.player),
+    serializePlayerForHash(state.players.enemy),
+  ]);
+
+  let h1 = 0x811c9dc5;
+  let h2 = 0x050c5d1f;
+  for (let i = 0; i < canonical.length; i++) {
+    const ch = canonical.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + (i & 0xff);
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
 }

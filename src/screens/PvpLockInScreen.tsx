@@ -28,7 +28,9 @@ interface PvpLockInScreenProps {
   rivalName: string;
   rivalLocked: boolean;
   isAiPractice: boolean;
+  loadoutError?: string | null;
   onLockIn: () => void;
+  onLeaveMatch?: () => void;
 }
 
 function formatClock(sec: number): string {
@@ -44,7 +46,9 @@ export function PvpLockInScreen({
   rivalName,
   rivalLocked,
   isAiPractice,
+  loadoutError,
   onLockIn,
+  onLeaveMatch,
 }: PvpLockInScreenProps) {
   const hero = usePvpBlitzStore((s) => s.hero);
   const purchasedPowerups = usePvpBlitzStore((s) => s.purchasedPowerups);
@@ -183,7 +187,22 @@ export function PvpLockInScreen({
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
-        {localLocked && (
+        {loadoutError && (
+          <div className="rounded-xl border border-rose-500/55 bg-rose-950/40 p-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-rose-200">
+            <span className="font-semibold">{loadoutError}</span>
+            {onLeaveMatch && (
+              <button
+                type="button"
+                onClick={onLeaveMatch}
+                className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold whitespace-nowrap"
+              >
+                Leave
+              </button>
+            )}
+          </div>
+        )}
+
+        {localLocked && !loadoutError && (
           <div className="rounded-xl border border-emerald-500/45 bg-emerald-950/25 p-4 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-emerald-200">
             <span className="inline-flex items-center gap-2 font-semibold">
               <Check className="w-4 h-4 text-emerald-400" />
@@ -442,7 +461,7 @@ export function PvpLockInScreen({
                 {localLocked ? 'Locked In — Waiting for Rival' : 'Lock In War Deck & Enter Duel'}
               </button>
               <p className="text-[11px] text-center text-slate-500">
-                Coin flip picks first turn; second player receives +150 starting Hero HP.
+                Coin flip picks first turn. Both players start with their exact Hero Max HP.
               </p>
             </div>
           </section>

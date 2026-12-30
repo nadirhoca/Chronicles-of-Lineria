@@ -10,14 +10,19 @@ import { CollectionScreen } from './screens/CollectionScreen';
 import { BattleScreen } from './screens/BattleScreen';
 import { PvpLobbyScreen } from './screens/PvpLobbyScreen';
 import { PvpLockInScreen } from './screens/PvpLockInScreen';
-import { PvpBattleScreen, type IncomingPvpTurnPacket } from './screens/PvpBattleScreen';
+import {
+  PvpBattleScreen,
+  type IncomingPvpAckEnvelope,
+  type IncomingPvpTurnEnvelope,
+} from './screens/PvpBattleScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { MatchupPreviewModal } from './components/MatchupPreviewModal';
 import { ThiefEncounterModal } from './components/ThiefEncounterModal';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { PvpBlitzTopBar } from './components/PvpBlitzTopBar';
 import type { ThiefEncounter } from './engine/thiefHunt';
-import type { PvpPlayerConfig, PvpTurnAction } from './engine/pvpEngine';
+import { validatePvpLoadout, type PvpPlayerConfig } from './engine/pvpEngine';
+import type { PvpTurnAckPacket, PvpTurnActionPacket } from './engine/pvpSync';
 import { buildAiBlitzLoadout } from './engine/pvpAi';
 import type { CampaignStage } from './types/game';
 import { useGameStore } from './store/useGameStore';
@@ -27,11 +32,13 @@ import {
 } from './store/usePvpBlitzStore';
 import { ActiveStoreContext, getActiveGameState } from './store/activeStore';
 import {
+  checkPvpVersionCompatibility,
   clearPvpCodeFromUrl,
   DEFAULT_PVP_LOBBY_CONFIG,
   generateRoomCode,
   getPvpCodeFromUrl,
   normalizeRoomCode,
+  PVP_GAME_VERSION,
   PvpRoomTransport,
   type PvpLobbyConfig,
   type PvpMessage,
@@ -98,9 +105,11 @@ export default function App() {
   const [rivalLocked, setRivalLocked] = useState(false);
   const [hostLoadout, setHostLoadout] = useState<PvpPlayerConfig | null>(null);
   const [guestLoadout, setGuestLoadout] = useState<PvpPlayerConfig | null>(null);
+  const [lockInError, setLockInError] = useState<string | null>(null);
 
   // Stage 3 Duel sync state
-  const [incomingTurnAction, setIncomingTurnAction] = useState<IncomingPvpTurnPacket | null>(null);
+  const [incomingTurnAction, setIncomingTurnAction] = useState<IncomingPvpTurnEnvelope | null>(null);
+  const [incomingTurnAck, setIncomingTurnAck] = useState<IncomingPvpAckEnvelope | null>(null);
   const [localWantsRematch, setLocalWantsRematch] = useState(false);
   const [rivalWantsRematch, setRivalWantsRematch] = useState(false);
 
@@ -111,6 +120,7 @@ export default function App() {
   const countdownTimersRef = useRef<number[]>([]);
   const launchTriggeredRef = useRef(false);
   const lockInTriggeredRef = useRef(false);
+  const packetArrivalIdRef = useRef(0);
 
   // Keep latest values in refs for P2P message callbacks
   const stateRef = useRef({
@@ -215,7 +225,9 @@ export default function App() {
       setRivalLocked(false);
       setHostLoadout(null);
       setGuestLoadout(null);
+      setLockInError(null);
       setIncomingTurnAction(null);
+      setIncomingTurnAck(null);
       setLocalWantsRematch(false);
       setRivalWantsRematch(false);
 
@@ -263,6 +275,7 @@ export default function App() {
       setRivalLocked(false);
       setHostLoadout(null);
       setGuestLoadout(null);
+      setLockInError(null);
       phaseDeadlineRef.current = performance.now() + lockInSeconds * 1000;
       setPhaseRemainingSeconds(lockInSeconds);
       setPvpPhase('lockin');
@@ -307,7 +320,9 @@ export default function App() {
     setRivalLocked(false);
     setHostLoadout(null);
     setGuestLoadout(null);
+    setLockInError(null);
     setIncomingTurnAction(null);
+    setIncomingTurnAck(null);
     setLocalWantsRematch(false);
     setRivalWantsRematch(false);
     setPvpPhase('lobby');
@@ -332,15 +347,34 @@ export default function App() {
       setGuestReady(false);
       setCountdownValue(null);
       setPvpError(null);
+      setLockInError(null);
       setShowWelcome(false);
       setPvpPhase('lobby');
+
+      const rejectVersionMismatch = (reason: string) => {
+        closeTransport();
+        setPvpRoomCode(null);
+        setPvpRole(null);
+        setPeerConnected(false);
+        setRivalName(null);
+        setHostReady(false);
+        setGuestReady(false);
+        setCountdownValue(null);
+        setPvpPhase('lobby');
+        setPvpError(reason);
+      };
 
       const transport = new PvpRoomTransport(cleanCode, {
         onPeerJoin: () => {
           setPeerConnected(true);
           setPvpError(null);
           const cur = stateRef.current;
-          transport.send({ type: 'JOIN', name: cur.pvpDisplayName, role });
+          transport.send({
+            type: 'JOIN',
+            name: cur.pvpDisplayName,
+            role,
+            gameVersion: PVP_GAME_VERSION,
+          });
           if (role === 'host') {
             transport.send({ type: 'LOBBY_CONFIG', config: cur.lobbyConfig });
             transport.send({ type: 'READY_TOGGLE', role: 'host', ready: cur.hostReady });
@@ -361,15 +395,35 @@ export default function App() {
         onMessage: (msg: PvpMessage) => {
           const cur = stateRef.current;
           switch (msg.type) {
-            case 'JOIN':
+            case 'JOIN': {
+              const versionCheck = checkPvpVersionCompatibility(PVP_GAME_VERSION, msg.gameVersion);
+              if (!versionCheck.compatible) {
+                transport.send({ type: 'VERSION_MISMATCH', gameVersion: PVP_GAME_VERSION });
+                rejectVersionMismatch(versionCheck.reason ?? 'Game version mismatch.');
+                return;
+              }
               setPeerConnected(true);
               setRivalName(msg.name);
               if (role === 'host' && msg.role === 'guest') {
-                transport.send({ type: 'JOIN', name: cur.pvpDisplayName, role: 'host' });
+                transport.send({
+                  type: 'JOIN',
+                  name: cur.pvpDisplayName,
+                  role: 'host',
+                  gameVersion: PVP_GAME_VERSION,
+                });
                 transport.send({ type: 'LOBBY_CONFIG', config: cur.lobbyConfig });
                 transport.send({ type: 'READY_TOGGLE', role: 'host', ready: cur.hostReady });
               }
               break;
+            }
+            case 'VERSION_MISMATCH': {
+              const versionCheck = checkPvpVersionCompatibility(PVP_GAME_VERSION, msg.gameVersion);
+              rejectVersionMismatch(
+                versionCheck.reason ??
+                  `Game version mismatch (yours: v${PVP_GAME_VERSION}, rival: v${msg.gameVersion}).`
+              );
+              break;
+            }
             case 'LOBBY_CONFIG':
               if (role === 'guest') {
                 setLobbyConfig(msg.config);
@@ -381,9 +435,16 @@ export default function App() {
               if (msg.role === 'host') setHostReady(msg.ready);
               if (msg.role === 'guest') setGuestReady(msg.ready);
               break;
-            case 'START_BLITZ':
+            case 'START_BLITZ': {
+              const versionCheck = checkPvpVersionCompatibility(PVP_GAME_VERSION, msg.gameVersion);
+              if (!versionCheck.compatible) {
+                transport.send({ type: 'VERSION_MISMATCH', gameVersion: PVP_GAME_VERSION });
+                rejectVersionMismatch(versionCheck.reason ?? 'Game version mismatch.');
+                return;
+              }
               startSyncedBlitzLaunch(msg);
               break;
+            }
             case 'HEARTBEAT':
               if (role === 'guest' && cur.pvpPhase === msg.phase) {
                 const localRem = Math.max(0, (phaseDeadlineRef.current - performance.now()) / 1000);
@@ -400,13 +461,43 @@ export default function App() {
             case 'START_LOCKIN':
               enterLockInPhase(msg.lockInSeconds);
               break;
-            case 'LOCK_IN':
+            case 'LOCK_IN': {
+              const validation = validatePvpLoadout(msg.loadout);
+              if (!validation.valid) {
+                const summary = validation.errors[0] ?? 'Invalid rival loadout.';
+                transport.send({ type: 'LOADOUT_REJECTED', reason: summary });
+                setLockInError(`Rival loadout rejected: ${summary}`);
+                return;
+              }
               setRivalLocked(true);
               if (msg.role === 'host') setHostLoadout(msg.loadout);
               if (msg.role === 'guest') setGuestLoadout(msg.loadout);
               break;
+            }
+            case 'LOADOUT_REJECTED':
+              setLockInError(`Match rejected on lock-in: ${msg.reason}`);
+              break;
             case 'TURN_ACTION':
-              setIncomingTurnAction({ turn: msg.turn, action: msg.action });
+              packetArrivalIdRef.current += 1;
+              setIncomingTurnAction({
+                packet: {
+                  seq: msg.seq,
+                  turn: msg.turn,
+                  action: msg.action,
+                  stateHash: msg.stateHash,
+                },
+                arrivalId: packetArrivalIdRef.current,
+              });
+              break;
+            case 'TURN_ACK':
+              packetArrivalIdRef.current += 1;
+              setIncomingTurnAck({
+                ack: {
+                  seq: msg.seq,
+                  stateHash: msg.stateHash,
+                },
+                arrivalId: packetArrivalIdRef.current,
+              });
               break;
             case 'PING':
               transport.send({ type: 'PONG', seq: msg.seq });
@@ -440,6 +531,7 @@ export default function App() {
     const seed = ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) & 0x7fffffff) || 1;
     const payload = {
       type: 'START_BLITZ' as const,
+      gameVersion: PVP_GAME_VERSION,
       prepSeconds: lobbyConfig.prepSeconds,
       campaignTokens: lobbyConfig.campaignTokens,
       startingGold: lobbyConfig.startingGold,
@@ -524,13 +616,13 @@ export default function App() {
     return () => window.clearInterval(hb);
   }, [pvpPhase, isAiPractice, pvpRole]);
 
-  // Transition Stage 2 -> Stage 3 once both loadouts are locked in
+  // Transition Stage 2 -> Stage 3 once both loadouts are valid & locked in
   useEffect(() => {
-    if (pvpPhase !== 'lockin') return;
+    if (pvpPhase !== 'lockin' || lockInError) return;
     if (hostLoadout && guestLoadout) {
       setPvpPhase('duel');
     }
-  }, [pvpPhase, hostLoadout, guestLoadout]);
+  }, [pvpPhase, lockInError, hostLoadout, guestLoadout]);
 
   // Handle agreed Rematch after Stage 3 Duel
   useEffect(() => {
@@ -784,7 +876,9 @@ export default function App() {
         rivalName={rivalName || (isAiPractice ? 'Iron Vanguard AI' : 'Friend')}
         rivalLocked={rivalLocked}
         isAiPractice={isAiPractice}
+        loadoutError={lockInError}
         onLockIn={submitLocalLockIn}
+        onLeaveMatch={handleExitPvpToMenu}
       />
     );
   }
@@ -803,11 +897,27 @@ export default function App() {
         isAiPractice={isAiPractice}
         peerConnected={peerConnected}
         incomingAction={incomingTurnAction}
+        incomingAck={incomingTurnAck}
         rivalWantsRematch={rivalWantsRematch}
         localWantsRematch={localWantsRematch}
-        onSendTurnAction={(turn, action: PvpTurnAction) => {
+        onSendTurnAction={(packet: PvpTurnActionPacket) => {
           if (!isAiPractice) {
-            transportRef.current?.send({ type: 'TURN_ACTION', turn, action });
+            transportRef.current?.send({
+              type: 'TURN_ACTION',
+              seq: packet.seq,
+              turn: packet.turn,
+              action: packet.action,
+              stateHash: packet.stateHash,
+            });
+          }
+        }}
+        onSendTurnAck={(ack: PvpTurnAckPacket) => {
+          if (!isAiPractice) {
+            transportRef.current?.send({
+              type: 'TURN_ACK',
+              seq: ack.seq,
+              stateHash: ack.stateHash,
+            });
           }
         }}
         onRequestRematch={() => {
