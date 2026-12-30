@@ -166,6 +166,48 @@ export default function App() {
     setGlobalSfxVolume(sfxVolume);
   }, [sfxVolume]);
 
+  // Listen for invite link changes (hashchange / popstate) when not already in a match
+  useEffect(() => {
+    const syncUrlCode = () => {
+      if (stateRef.current.pvpPhase !== 'off' && stateRef.current.pvpPhase !== 'lobby') return;
+      const detected = getPvpCodeFromUrl();
+      if (detected) {
+        setDeepLinkCode(detected);
+      }
+    };
+    window.addEventListener('hashchange', syncUrlCode);
+    window.addEventListener('popstate', syncUrlCode);
+    return () => {
+      window.removeEventListener('hashchange', syncUrlCode);
+      window.removeEventListener('popstate', syncUrlCode);
+    };
+  }, []);
+
+  // Live P2P-only name update (never modifies Solo Campaign useGameStore)
+  const handleUpdatePvpName = useCallback(
+    (nextName: string) => {
+      setPvpDisplayName(nextName);
+      const effectiveName = nextName.trim() || soloHeroName;
+      stateRef.current.pvpDisplayName = effectiveName;
+
+      if (stateRef.current.pvpPhase === 'prep' || stateRef.current.pvpPhase === 'lockin') {
+        usePvpBlitzStore.getState().setHeroName(effectiveName);
+      }
+      if (
+        !stateRef.current.isAiPractice &&
+        stateRef.current.pvpRole &&
+        transportRef.current
+      ) {
+        transportRef.current.send({
+          type: 'NAME_UPDATE',
+          role: stateRef.current.pvpRole,
+          name: effectiveName,
+        });
+      }
+    },
+    [soloHeroName]
+  );
+
   const clearCountdownTimers = useCallback(() => {
     for (const t of countdownTimersRef.current) {
       window.clearTimeout(t);
@@ -249,7 +291,7 @@ export default function App() {
       const t4 = window.setTimeout(() => {
         setCountdownValue(null);
         usePvpBlitzStore.getState().initBlitzSession({
-          heroName: stateRef.current.pvpDisplayName || soloHeroName,
+          heroName: stateRef.current.pvpDisplayName.trim() || soloHeroName,
           campaignTokens: payload.campaignTokens,
           startingGold: payload.startingGold,
         });
@@ -337,6 +379,15 @@ export default function App() {
 
       launchTriggeredRef.current = false;
       lockInTriggeredRef.current = false;
+      stateRef.current = {
+        ...stateRef.current,
+        pvpPhase: 'lobby',
+        pvpRole: role,
+        pvpDisplayName: cleanName,
+        hostReady: false,
+        guestReady: false,
+        isAiPractice: false,
+      };
       setIsAiPractice(false);
       setPvpDisplayName(cleanName);
       setPvpRoomCode(cleanCode);
@@ -371,7 +422,7 @@ export default function App() {
           const cur = stateRef.current;
           transport.send({
             type: 'JOIN',
-            name: cur.pvpDisplayName,
+            name: cur.pvpDisplayName.trim() || soloHeroName,
             role,
             gameVersion: PVP_GAME_VERSION,
           });
@@ -407,12 +458,19 @@ export default function App() {
               if (role === 'host' && msg.role === 'guest') {
                 transport.send({
                   type: 'JOIN',
-                  name: cur.pvpDisplayName,
+                  name: cur.pvpDisplayName.trim() || soloHeroName,
                   role: 'host',
                   gameVersion: PVP_GAME_VERSION,
                 });
                 transport.send({ type: 'LOBBY_CONFIG', config: cur.lobbyConfig });
                 transport.send({ type: 'READY_TOGGLE', role: 'host', ready: cur.hostReady });
+              }
+              break;
+            }
+            case 'NAME_UPDATE': {
+              const trimmed = msg.name.trim();
+              if (trimmed) {
+                setRivalName(trimmed);
               }
               break;
             }
@@ -515,6 +573,26 @@ export default function App() {
     },
     [closeTransport, enterLockInPhase, soloHeroName, startSyncedBlitzLaunch]
   );
+
+  // Retry JOIN handshake while connected in Wait Lounge until rival's JOIN arrives
+  useEffect(() => {
+    if (pvpPhase !== 'lobby' || !peerConnected || rivalName || isAiPractice || !pvpRole) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      const cur = stateRef.current;
+      transportRef.current?.send({
+        type: 'JOIN',
+        name: cur.pvpDisplayName.trim() || soloHeroName,
+        role: pvpRole,
+        gameVersion: PVP_GAME_VERSION,
+      });
+      if (pvpRole === 'host') {
+        transportRef.current?.send({ type: 'LOBBY_CONFIG', config: cur.lobbyConfig });
+      }
+    }, 1500);
+    return () => window.clearInterval(id);
+  }, [pvpPhase, peerConnected, rivalName, isAiPractice, pvpRole, soloHeroName]);
 
   // Host triggers synchronized START_BLITZ as soon as both players are Ready in Wait Lounge
   useEffect(() => {
@@ -728,6 +806,7 @@ export default function App() {
             e.preventDefault();
             const code = deepLinkCode;
             const chosenName = deepLinkNameInput.trim() || soloHeroName;
+            clearPvpCodeFromUrl();
             setDeepLinkCode(null);
             connectToRoom(code, 'guest', chosenName);
           }}
@@ -800,7 +879,7 @@ export default function App() {
     return (
       <PvpLobbyScreen
         localName={pvpDisplayName}
-        onUpdateLocalName={(n) => setPvpDisplayName(n)}
+        onUpdateLocalName={handleUpdatePvpName}
         roomCode={pvpRoomCode}
         role={pvpRole}
         peerConnected={peerConnected}
@@ -872,11 +951,13 @@ export default function App() {
     return (
       <PvpLockInScreen
         remainingSeconds={phaseRemainingSeconds}
+        localName={pvpDisplayName}
         localLocked={localLocked}
         rivalName={rivalName || (isAiPractice ? 'Iron Vanguard AI' : 'Friend')}
         rivalLocked={rivalLocked}
         isAiPractice={isAiPractice}
         loadoutError={lockInError}
+        onUpdateLocalName={handleUpdatePvpName}
         onLockIn={submitLocalLockIn}
         onLeaveMatch={handleExitPvpToMenu}
       />

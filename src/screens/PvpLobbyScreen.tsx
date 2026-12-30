@@ -19,8 +19,8 @@ import {
 import {
   buildPvpInviteUrl,
   buildPvpMailtoUrl,
-  isValidRoomCode,
-  normalizeRoomCode,
+  copyTextToClipboard,
+  extractPvpCodeFromUrl,
   PVP_STARTING_GOLD_OPTIONS,
   PVP_TOKEN_OPTIONS,
   type PvpLobbyConfig,
@@ -92,34 +92,32 @@ export function PvpLobbyScreen({
 
   const handleJoinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const norm = normalizeRoomCode(joinInput);
-    if (!isValidRoomCode(norm)) {
-      setJoinError('Enter a valid 6-character room code (e.g. A7K9P2).');
+    const code = extractPvpCodeFromUrl(joinInput);
+    if (!code) {
+      setJoinError('Enter a valid 6-character room code (e.g. A7K9P2) or paste an invite link.');
       return;
     }
     setJoinError(null);
-    onJoinRoom(norm);
+    onJoinRoom(code);
   };
 
+  const inviteUrl = roomCode ? buildPvpInviteUrl(roomCode) : '';
+
   const handleCopyLink = async () => {
-    if (!roomCode) return;
-    try {
-      await navigator.clipboard.writeText(buildPvpInviteUrl(roomCode));
+    if (!inviteUrl) return;
+    const ok = await copyTextToClipboard(inviteUrl);
+    if (ok) {
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 1800);
-    } catch {
-      // Fallback ignored in restricted contexts
     }
   };
 
   const handleCopyCode = async () => {
     if (!roomCode) return;
-    try {
-      await navigator.clipboard.writeText(roomCode);
+    const ok = await copyTextToClipboard(roomCode);
+    if (ok) {
       setCopiedCode(true);
       window.setTimeout(() => setCopiedCode(false), 1800);
-    } catch {
-      // Fallback ignored
     }
   };
 
@@ -239,15 +237,14 @@ export function PvpLobbyScreen({
                   <div>
                     <input
                       type="text"
-                      maxLength={8}
                       value={joinInput}
                       onChange={(e) => {
-                        setJoinInput(e.target.value.toUpperCase());
+                        setJoinInput(e.target.value);
                         if (joinError) setJoinError(null);
                       }}
-                      placeholder="A7K9P2"
-                      aria-label="Room Code"
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm tracking-wider uppercase text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-sky-400"
+                      placeholder="A7K9P2 or invite link"
+                      aria-label="Room Code or Invite Link"
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm tracking-wider text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-sky-400"
                     />
                     {joinError && <p className="mt-1 text-[11px] text-rose-400">{joinError}</p>}
                   </div>
@@ -477,6 +474,21 @@ export function PvpLobbyScreen({
                 </div>
               </div>
 
+              {inviteUrl && (
+                <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/75 px-3 py-2">
+                  <Link2 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  <input
+                    type="text"
+                    readOnly
+                    value={inviteUrl}
+                    aria-label="Shareable invite link"
+                    onFocus={(e) => e.currentTarget.select()}
+                    onClick={(e) => e.currentTarget.select()}
+                    className="w-full bg-transparent font-mono text-[11px] text-slate-300 focus:outline-none truncate"
+                  />
+                </div>
+              )}
+
               <p className="text-xs text-slate-400">
                 No countdown starts until both Host and Guest are connected and click{' '}
                 <strong className="text-slate-200">Ready ✓</strong>.
@@ -502,9 +514,30 @@ export function PvpLobbyScreen({
                     {isHost || peerConnected ? 'Connected' : 'Connecting...'}
                   </span>
                 </div>
-                <div className="font-display text-xl font-bold text-slate-100 truncate">
-                  {isHost ? localName : rivalName || 'Connecting to Host...'}
-                </div>
+                {isHost ? (
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="lounge-host-name"
+                      className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+                    >
+                      Your Duel Name (P2P Only)
+                    </label>
+                    <input
+                      id="lounge-host-name"
+                      type="text"
+                      maxLength={28}
+                      disabled={countdownValue !== null}
+                      value={localName}
+                      onChange={(e) => onUpdateLocalName(e.target.value)}
+                      placeholder="Warden of Lineria"
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 font-display text-base font-bold text-slate-100 focus:outline-none focus:border-amber-400 disabled:opacity-60"
+                    />
+                  </div>
+                ) : (
+                  <div className="font-display text-xl font-bold text-slate-100 truncate">
+                    {rivalName || 'Connecting to Host...'}
+                  </div>
+                )}
                 <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
                   <span
                     className={`text-xs font-semibold ${
@@ -561,9 +594,30 @@ export function PvpLobbyScreen({
                     )}
                   </span>
                 </div>
-                <div className="font-display text-xl font-bold text-slate-100 truncate">
-                  {!isHost ? localName : peerConnected ? rivalName || 'Friend' : 'Open Seat...'}
-                </div>
+                {!isHost ? (
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="lounge-guest-name"
+                      className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+                    >
+                      Your Duel Name (P2P Only)
+                    </label>
+                    <input
+                      id="lounge-guest-name"
+                      type="text"
+                      maxLength={28}
+                      disabled={countdownValue !== null}
+                      value={localName}
+                      onChange={(e) => onUpdateLocalName(e.target.value)}
+                      placeholder="Warden of Lineria"
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 font-display text-base font-bold text-slate-100 focus:outline-none focus:border-sky-400 disabled:opacity-60"
+                    />
+                  </div>
+                ) : (
+                  <div className="font-display text-xl font-bold text-slate-100 truncate">
+                    {peerConnected ? rivalName || 'Friend' : 'Open Seat...'}
+                  </div>
+                )}
                 <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
                   <span
                     className={`text-xs font-semibold ${

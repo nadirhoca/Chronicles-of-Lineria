@@ -24,11 +24,13 @@ import { playSfx } from '../utils/sfx';
 
 interface PvpLockInScreenProps {
   remainingSeconds: number;
+  localName: string;
   localLocked: boolean;
   rivalName: string;
   rivalLocked: boolean;
   isAiPractice: boolean;
   loadoutError?: string | null;
+  onUpdateLocalName?: (name: string) => void;
   onLockIn: () => void;
   onLeaveMatch?: () => void;
 }
@@ -42,11 +44,13 @@ function formatClock(sec: number): string {
 
 export function PvpLockInScreen({
   remainingSeconds,
+  localName,
   localLocked,
   rivalName,
   rivalLocked,
   isAiPractice,
   loadoutError,
+  onUpdateLocalName,
   onLockIn,
   onLeaveMatch,
 }: PvpLockInScreenProps) {
@@ -245,6 +249,28 @@ export function PvpLockInScreen({
                 </div>
               </div>
             </div>
+
+            {/* Editable Duel Name (P2P Only) */}
+            {onUpdateLocalName && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2.5">
+                <label
+                  htmlFor="lockin-duel-name"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap"
+                >
+                  Duel Name (P2P Only)
+                </label>
+                <input
+                  id="lockin-duel-name"
+                  type="text"
+                  maxLength={28}
+                  disabled={localLocked}
+                  value={localName}
+                  onChange={(e) => onUpdateLocalName(e.target.value)}
+                  placeholder="Warden of Lineria"
+                  className="w-full sm:w-64 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-100 focus:outline-none focus:border-amber-400 disabled:opacity-60"
+                />
+              </div>
+            )}
 
             {/* Active Deck Cards */}
             <div className="space-y-2">

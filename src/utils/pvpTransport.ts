@@ -6,6 +6,7 @@ const APP_ID = 'chronicles-of-lineria-pvp-v1';
 
 export const PVP_GAME_VERSION: string = pkg.version;
 export const PVP_ROOM_CODE_LENGTH = 6;
+export const PVP_PUBLISHED_APP_URL = 'https://chronicles-of-lineria.ai.studio';
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export const PVP_TOKEN_OPTIONS = [10, 20, 30, 40, 50, 100] as const;
@@ -31,6 +32,7 @@ export type PvpRole = 'host' | 'guest';
 
 export type PvpMessage =
   | { type: 'JOIN'; name: string; role: PvpRole; gameVersion: string }
+  | { type: 'NAME_UPDATE'; role: PvpRole; name: string }
   | { type: 'VERSION_MISMATCH'; gameVersion: string }
   | { type: 'LOBBY_CONFIG'; config: PvpLobbyConfig }
   | { type: 'READY_TOGGLE'; role: PvpRole; ready: boolean }
@@ -116,14 +118,69 @@ export function isValidRoomCode(code: string): boolean {
   return /^[A-Z0-9]{6}$/.test(code);
 }
 
+function findPvpParamInString(segment: string): string | null {
+  if (!segment) return null;
+  const cleaned = segment.replace(/^[#?]+/, '');
+  const queryPart = cleaned.includes('?') ? cleaned.slice(cleaned.indexOf('?') + 1) : cleaned;
+  const params = new URLSearchParams(queryPart);
+  for (const [key, value] of params.entries()) {
+    if (key.toLowerCase() === 'pvp' && value) {
+      const norm = normalizeRoomCode(value);
+      if (isValidRoomCode(norm)) return norm;
+    }
+  }
+  const match = cleaned.match(/(?:^|[&/?#])pvp=([A-Za-z0-9-]{6,10})/i);
+  if (match) {
+    const norm = normalizeRoomCode(match[1]);
+    if (isValidRoomCode(norm)) return norm;
+  }
+  return null;
+}
+
+/**
+ * Extracts a valid 6-character room code from a full URL, query string, hash fragment,
+ * or raw room code input.
+ */
+export function extractPvpCodeFromUrl(urlOrInput: string): string | null {
+  const trimmed = urlOrInput.trim();
+  if (!trimmed) return null;
+
+  // Try parsing as full URL first (supports both ?pvp=CODE and #pvp=CODE)
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      const fromSearch = findPvpParamInString(parsed.search);
+      if (fromSearch) return fromSearch;
+      const fromHash = findPvpParamInString(parsed.hash);
+      if (fromHash) return fromHash;
+    } catch {
+      // Fall through to regex extraction
+    }
+  }
+
+  // Try query/hash parameter extraction on relative strings (?pvp=CODE or #pvp=CODE)
+  if (trimmed.includes('=') || trimmed.includes('?') || trimmed.includes('#')) {
+    const hashIdx = trimmed.indexOf('#');
+    const searchPart = hashIdx >= 0 ? trimmed.slice(0, hashIdx) : trimmed;
+    const hashPart = hashIdx >= 0 ? trimmed.slice(hashIdx + 1) : '';
+    const fromSearch = findPvpParamInString(searchPart);
+    if (fromSearch) return fromSearch;
+    const fromHash = findPvpParamInString(hashPart);
+    if (fromHash) return fromHash;
+  }
+
+  const direct = normalizeRoomCode(trimmed);
+  return isValidRoomCode(direct) ? direct : null;
+}
+
 export function getPvpCodeFromUrl(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    const params = new URLSearchParams(window.location.search);
-    const raw = params.get('pvp');
-    if (!raw) return null;
-    const norm = normalizeRoomCode(raw);
-    return isValidRoomCode(norm) ? norm : null;
+    return (
+      findPvpParamInString(window.location.search) ??
+      findPvpParamInString(window.location.hash) ??
+      extractPvpCodeFromUrl(window.location.href)
+    );
   } catch {
     return null;
   }
@@ -133,8 +190,16 @@ export function clearPvpCodeFromUrl(): void {
   if (typeof window === 'undefined') return;
   try {
     const url = new URL(window.location.href);
+    let changed = false;
     if (url.searchParams.has('pvp')) {
       url.searchParams.delete('pvp');
+      changed = true;
+    }
+    if (url.hash && /pvp=/i.test(url.hash)) {
+      url.hash = '';
+      changed = true;
+    }
+    if (changed) {
       window.history.replaceState({}, '', url.pathname + url.search + url.hash);
     }
   } catch {
@@ -142,9 +207,55 @@ export function clearPvpCodeFromUrl(): void {
   }
 }
 
-export function buildPvpInviteUrl(roomCode: string): string {
-  if (typeof window === 'undefined') return `?pvp=${roomCode}`;
-  return `${window.location.origin}${window.location.pathname}?pvp=${encodeURIComponent(roomCode)}`;
+/**
+ * Builds a shareable invite link using the published app URL by default (never an internal
+ * AI Studio preview/iframe URL), carrying the room code in both `?pvp=CODE` and `#pvp=CODE`.
+ */
+export function buildPvpInviteUrl(
+  roomCode: string,
+  baseHref: string = PVP_PUBLISHED_APP_URL
+): string {
+  const cleanCode = normalizeRoomCode(roomCode);
+  if (!baseHref) return `?pvp=${cleanCode}#pvp=${cleanCode}`;
+  try {
+    const url = new URL(baseHref);
+    url.searchParams.set('pvp', cleanCode);
+    url.hash = `pvp=${encodeURIComponent(cleanCode)}`;
+    return url.toString();
+  } catch {
+    return `?pvp=${encodeURIComponent(cleanCode)}#pvp=${encodeURIComponent(cleanCode)}`;
+  }
+}
+
+/**
+ * Copies text to the clipboard with an execCommand fallback for restricted/iframe contexts.
+ */
+export async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to textarea fallback
+    }
+  }
+  if (typeof document === 'undefined') return false;
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    textarea.style.pointerEvents = 'none';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 export function buildPvpMailtoUrl(roomCode: string, hostName: string): string {

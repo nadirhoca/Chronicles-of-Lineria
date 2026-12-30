@@ -27,11 +27,14 @@ import {
   usePvpBlitzStore,
 } from '../store/usePvpBlitzStore';
 import {
+  buildPvpInviteUrl,
   checkPvpVersionCompatibility,
+  extractPvpCodeFromUrl,
   generateRoomCode,
   isValidRoomCode,
   normalizeRoomCode,
   PVP_GAME_VERSION,
+  PVP_PUBLISHED_APP_URL,
   PVP_ROOM_CODE_LENGTH,
   PVP_STARTING_GOLD_OPTIONS,
   PVP_TOKEN_OPTIONS,
@@ -177,6 +180,48 @@ describe('Friend PvP (P2P) — Blitz Store Isolation & Token Budget', () => {
     expect(isValidRoomCode('LIN-4829')).toBe(false);
     expect(isValidRoomCode('ABC12')).toBe(false);
     expect(isValidRoomCode('ABC1234')).toBe(false);
+  });
+
+  it('builds resilient invite links (?pvp + #pvp) on the published app URL and extracts room codes', () => {
+    const defaultInvite = buildPvpInviteUrl('a7k-9p2');
+    expect(defaultInvite).toBe(`${PVP_PUBLISHED_APP_URL}/?pvp=A7K9P2#pvp=A7K9P2`);
+    expect(extractPvpCodeFromUrl(defaultInvite)).toBe('A7K9P2');
+
+    const inviteUrl = buildPvpInviteUrl('a7k-9p2', 'https://example.com/lineria?mode=web');
+    expect(inviteUrl).toContain('mode=web');
+    expect(inviteUrl).toContain('pvp=A7K9P2');
+    expect(inviteUrl).toContain('#pvp=A7K9P2');
+    expect(extractPvpCodeFromUrl(inviteUrl)).toBe('A7K9P2');
+
+    // Query-only URL
+    expect(extractPvpCodeFromUrl('https://example.com/play?pvp=A7K9P2')).toBe('A7K9P2');
+    // Hash-only URL (survives redirects that strip query parameters)
+    expect(extractPvpCodeFromUrl('https://example.com/play#pvp=A7K9P2')).toBe('A7K9P2');
+    expect(extractPvpCodeFromUrl('https://example.com/play#?pvp=a7k9p2')).toBe('A7K9P2');
+    expect(extractPvpCodeFromUrl('https://example.com/play#tab=1&pvp=a7k-9p2')).toBe('A7K9P2');
+    // Bare room code or query fragment
+    expect(extractPvpCodeFromUrl('a7k9p2')).toBe('A7K9P2');
+    expect(extractPvpCodeFromUrl('?pvp=A7K9P2')).toBe('A7K9P2');
+
+    // Rejects invalid URLs and invalid room code lengths
+    expect(extractPvpCodeFromUrl('https://example.com/play')).toBeNull();
+    expect(extractPvpCodeFromUrl('https://example.com/play?pvp=1234')).toBeNull();
+    expect(extractPvpCodeFromUrl('not-a-valid-code')).toBeNull();
+  });
+
+  it('updates P2P duel name in Blitz store without modifying Solo Campaign hero name', () => {
+    useGameStore.getState().resetSave();
+    useGameStore.getState().setHeroName('Permanent Solo Warden');
+
+    usePvpBlitzStore.getState().initBlitzSession({ heroName: 'Initial Duelist' });
+    expect(buildPvpPlayerConfigFromBlitz().name).toBe('Initial Duelist');
+
+    usePvpBlitzStore.getState().setHeroName('Renamed Arena Rival');
+    expect(usePvpBlitzStore.getState().hero.name).toBe('Renamed Arena Rival');
+    expect(buildPvpPlayerConfigFromBlitz().name).toBe('Renamed Arena Rival');
+
+    // Solo Campaign hero name must remain completely untouched
+    expect(useGameStore.getState().hero.name).toBe('Permanent Solo Warden');
   });
 });
 
