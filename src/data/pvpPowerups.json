@@ -1,0 +1,38 @@
+[
+  {
+    "id": "chronos_spark",
+    "name": "Chronos Spark",
+    "cost": 150,
+    "effectType": "cd_reduce",
+    "value": 2,
+    "targetType": "deck_cooling",
+    "description": "Reduce CD of 1 cooling card in your Deck (Zone 1) by 2."
+  },
+  {
+    "id": "iron_ward",
+    "name": "Iron Ward",
+    "cost": 200,
+    "effectType": "unit_shield",
+    "value": 220,
+    "targetType": "ally_unit",
+    "description": "Grant +220 Shield to 1 allied unit on the Battle Arena."
+  },
+  {
+    "id": "tactical_overdrive",
+    "name": "Tactical Overdrive",
+    "cost": 250,
+    "effectType": "extra_deploy",
+    "value": 2,
+    "targetType": "none",
+    "description": "Deploy up to 2 cards from your Wait Zone this turn instead of 1."
+  },
+  {
+    "id": "wardens_mend",
+    "name": "Warden's Mend",
+    "cost": 200,
+    "effectType": "hero_heal",
+    "value": 400,
+    "targetType": "none",
+    "description": "Restore +400 HP to your Hero."
+  }
+]

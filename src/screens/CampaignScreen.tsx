@@ -4,7 +4,8 @@ import { CARD_BY_ID, cardImageUrl, getCard } from '../data';
 import { CAMPAIGN_STAGES } from '../data/campaignStages';
 import { getMaxDeckCost, getMaxDeckSlots } from '../engine/heroProgression';
 import { validateDeck } from '../engine/deckValidator';
-import { useGameStore } from '../store/useGameStore';
+import { useActiveGameStore, useGameMode } from '../store/activeStore';
+import { usePvpBlitzStore } from '../store/usePvpBlitzStore';
 import { CardInspectModal } from '../components/CardFace';
 
 interface CampaignScreenProps {
@@ -13,12 +14,16 @@ interface CampaignScreenProps {
 }
 
 export function CampaignScreen({ onLaunchStage, onGoToDeck }: CampaignScreenProps) {
-  const hero = useGameStore((s) => s.hero);
-  const clearedStages = useGameStore((s) => s.clearedStages);
+  const mode = useGameMode();
+  const hero = useActiveGameStore((s) => s.hero);
+  const clearedStages = useActiveGameStore((s) => s.clearedStages);
+  const blitzTokens = usePvpBlitzStore((s) => s.campaignTokensRemaining);
+  const blitzTokensMax = usePvpBlitzStore((s) => s.campaignTokensMax);
   const [inspectTarget, setInspectTarget] = useState<{ cardId: string; level: number } | null>(null);
 
   const deckCheck = validateDeck(hero.level, CARD_BY_ID, hero.ownedCards, hero.deckInstanceIds);
-  const canFight = hero.deckInstanceIds.length > 0 && deckCheck.valid;
+  const hasToken = mode !== 'pvp_blitz' || blitzTokens > 0;
+  const canFight = hero.deckInstanceIds.length > 0 && deckCheck.valid && hasToken;
 
   return (
     <div className="space-y-6">
@@ -30,12 +35,33 @@ export function CampaignScreen({ onLaunchStage, onGoToDeck }: CampaignScreenProp
             earn Gold and Hero XP.
           </p>
         </div>
-        <div className="text-sm text-slate-300 tabular-nums shrink-0">
-          Cleared: <span className="font-bold text-amber-300">{clearedStages.length} / 10</span>
+        <div className="text-sm text-slate-300 tabular-nums shrink-0 flex flex-wrap items-center gap-3">
+          {mode === 'pvp_blitz' && (
+            <span>
+              Blitz Tokens:{' '}
+              <span
+                className={`font-bold ${
+                  blitzTokens > 0 ? 'text-sky-300' : 'text-rose-400'
+                }`}
+              >
+                {blitzTokens} / {blitzTokensMax}
+              </span>
+            </span>
+          )}
+          <span>
+            Cleared: <span className="font-bold text-amber-300">{clearedStages.length} / 10</span>
+          </span>
         </div>
       </section>
 
-      {!canFight && (
+      {mode === 'pvp_blitz' && blitzTokens <= 0 && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-950/25 p-4 text-sm text-amber-200">
+          All Blitz Campaign Battle Tokens have been spent. Summon packs, forge upgrades, finalize
+          your War Deck, or click <strong>Ready Early</strong> in the top bar!
+        </div>
+      )}
+
+      {!(hero.deckInstanceIds.length > 0 && deckCheck.valid) && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-rose-200">
             Your War Deck must contain at least 1 valid card within your Hero Cost &amp; Slot caps

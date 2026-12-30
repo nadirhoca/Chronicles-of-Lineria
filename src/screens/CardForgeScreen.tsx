@@ -19,15 +19,17 @@ import {
   MAX_CARD_LEVEL,
 } from '../engine/stats';
 import { useGameStore } from '../store/useGameStore';
+import { getActiveGameState, useActiveGameStore, useGameMode } from '../store/activeStore';
 import { CardFace, FACTION_META, formatSkillLabel } from '../components/CardFace';
 import { playSfx } from '../utils/sfx';
 
 export function CardForgeScreen() {
-  const hero = useGameStore((s) => s.hero);
+  const mode = useGameMode();
+  const hero = useActiveGameStore((s) => s.hero);
   const sfxEnabled = useGameStore((s) => s.sfxEnabled);
-  const upgradeCardWithGold = useGameStore((s) => s.upgradeCardWithGold);
-  const upgradeCardWithDuplicate = useGameStore((s) => s.upgradeCardWithDuplicate);
-  const salvageCard = useGameStore((s) => s.salvageCard);
+  const upgradeCardWithGold = useActiveGameStore((s) => s.upgradeCardWithGold);
+  const upgradeCardWithDuplicate = useActiveGameStore((s) => s.upgradeCardWithDuplicate);
+  const salvageCard = useActiveGameStore((s) => s.salvageCard);
 
   const [selectedId, setSelectedId] = useState<string>(
     () => hero.ownedCards[0]?.instanceId ?? ''
@@ -127,7 +129,7 @@ export function CardForgeScreen() {
     setConfirmSalvageId(null);
     if (res.ok) {
       playSfx('salvage', sfxEnabled);
-      const remaining = useGameStore.getState().hero.ownedCards;
+      const remaining = getActiveGameState(mode).hero.ownedCards;
       setSelectedId(remaining[0]?.instanceId ?? '');
       setForgeAnimKey(0);
       setUnlockedMilestoneLevel(null);

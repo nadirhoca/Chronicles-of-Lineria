@@ -8,7 +8,8 @@ import {
   getXpForNextLevel,
 } from '../engine/heroProgression';
 import { validateDeck } from '../engine/deckValidator';
-import { useGameStore } from '../store/useGameStore';
+import { useActiveGameStore, useGameMode } from '../store/activeStore';
+import { usePvpBlitzStore } from '../store/usePvpBlitzStore';
 import { CardFace } from '../components/CardFace';
 
 export type ScreenId = 'hub' | 'campaign' | 'deck' | 'forge' | 'summon' | 'collection' | 'battle';
@@ -19,8 +20,10 @@ interface HubScreenProps {
 }
 
 export function HubScreen({ onNavigate, onStartStage }: HubScreenProps) {
-  const hero = useGameStore((s) => s.hero);
-  const clearedStages = useGameStore((s) => s.clearedStages);
+  const mode = useGameMode();
+  const hero = useActiveGameStore((s) => s.hero);
+  const clearedStages = useActiveGameStore((s) => s.clearedStages);
+  const blitzTokens = usePvpBlitzStore((s) => s.campaignTokensRemaining);
 
   const maxHp = getHeroMaxHp(hero.level);
   const maxCost = getMaxDeckCost(hero.level);
@@ -39,7 +42,8 @@ export function HubScreen({ onNavigate, onStartStage }: HubScreenProps) {
 
   const uniqueOwnedCount = new Set(hero.ownedCards.map((c) => c.definitionId)).size;
 
-  const canLaunchBattle = activeDeckCards.length > 0 && deckCheck.valid;
+  const canLaunchBattle =
+    activeDeckCards.length > 0 && deckCheck.valid && (mode !== 'pvp_blitz' || blitzTokens > 0);
 
   return (
     <div className="space-y-8">

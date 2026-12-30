@@ -4,7 +4,8 @@ import type { CampaignStage } from '../types/game';
 import { CARD_BY_ID, cardImageUrl, getCard } from '../data';
 import { getHeroMaxHp, getMaxDeckCost, getMaxDeckSlots } from '../engine/heroProgression';
 import { validateDeck } from '../engine/deckValidator';
-import { useGameStore } from '../store/useGameStore';
+import { useActiveGameStore, useGameMode } from '../store/activeStore';
+import { usePvpBlitzStore } from '../store/usePvpBlitzStore';
 import { CardInspectModal } from './CardFace';
 
 interface MatchupPreviewModalProps {
@@ -20,12 +21,15 @@ export function MatchupPreviewModal({
   onFight,
   onEditDeck,
 }: MatchupPreviewModalProps) {
-  const hero = useGameStore((s) => s.hero);
-  const clearedStages = useGameStore((s) => s.clearedStages);
+  const mode = useGameMode();
+  const hero = useActiveGameStore((s) => s.hero);
+  const clearedStages = useActiveGameStore((s) => s.clearedStages);
+  const blitzTokens = usePvpBlitzStore((s) => s.campaignTokensRemaining);
   const [inspectTarget, setInspectTarget] = useState<{ cardId: string; level: number } | null>(null);
 
   const deckCheck = validateDeck(hero.level, CARD_BY_ID, hero.ownedCards, hero.deckInstanceIds);
-  const canFight = hero.deckInstanceIds.length > 0 && deckCheck.valid;
+  const hasToken = mode !== 'pvp_blitz' || blitzTokens > 0;
+  const canFight = hero.deckInstanceIds.length > 0 && deckCheck.valid && hasToken;
   const playerDeckCards = hero.deckInstanceIds
     .map((id) => hero.ownedCards.find((c) => c.instanceId === id))
     .filter((c): c is NonNullable<typeof c> => Boolean(c));
@@ -223,7 +227,11 @@ export function MatchupPreviewModal({
                 className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 text-xs font-bold transition-colors whitespace-nowrap"
               >
                 <Swords className="w-3.5 h-3.5" />
-                Fight!
+                {mode === 'pvp_blitz'
+                  ? hasToken
+                    ? 'Fight! (-1 Token)'
+                    : 'No Tokens Left'
+                  : 'Fight!'}
               </button>
             </div>
           </div>

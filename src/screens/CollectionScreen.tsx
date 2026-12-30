@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import type { Faction, StarRating } from '../types/game';
 import { CARDS } from '../data';
-import { useGameStore } from '../store/useGameStore';
+import { useActiveGameStore } from '../store/activeStore';
 import { CardFace, FACTION_META } from '../components/CardFace';
 
 export function CollectionScreen() {
-  const ownedCards = useGameStore((s) => s.hero.ownedCards);
+  const ownedCards = useActiveGameStore((s) => s.hero.ownedCards);
 
   const [factionFilter, setFactionFilter] = useState<'all' | Faction>('all');
   const [starFilter, setStarFilter] = useState<'all' | StarRating>('all');

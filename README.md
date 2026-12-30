@@ -35,6 +35,10 @@ A tactical, 100% client-side dark-fantasy lane card battler built with **React 1
   - Personalized Welcome Screen (`Name Your Warden` for new players, quick stage continuation for returning saves).
   - 5-track medieval soundtrack (`bgmusic01.mp3` intro theme + non-repeating random gameplay rotation across `bgmusic02`–`bgmusic05`) with navbar mute toggle, independent music & SFX volume sliders, and track skip.
   - Procedural `0 KB` Web Audio RPG SFX synthesizer (`28` layered oscillator + filtered-noise cues with staggered multi-cue turn choreography `playBattleTurnSfx`), `5★` holographic foil sheen, `4★`/`5★` Summon anticipation & shockwave bursts, Card Forge anvil strike sparks, and Thief ambush stings.
+- **Friend PvP (`P2P`) — Serverless 1v1 Blitz Mode:**
+  - Choose **Solo Campaign (`P2C`)** or **Friend Duel (`P2P`)** from the Welcome Screen, or open an invite deep-link (`?pvp=LIN-XXXX`).
+  - **100% Client-Side WebRTC (`trystero`) Wait Lounge:** Private `LIN-XXXX` rooms, Copy Invite Link, `mailto:` email invite, Host-configurable dropdowns for Campaign Tokens (`10/20/30/40/50/100`, default `20`) & Starting Gold (`0–5,000`, default `1,000`) plus timers, synchronized `3 → 2 → 1 → GO!` launch, clock-skew-proof `performance.now()` + 5s `HEARTBEAT` timers, plus **Solo Practice vs. AI Blitz**.
+  - **3-Stage Match Loop:** Isolated Stage 1 **5-Min Blitz Prep** (Host-selected Starting Gold & Campaign Battle Tokens, `0`-token Thief Hunts, Solo save untouched) → Stage 2 **1-Min War Council Lock-In** (4 one-time Tactical Powerups: *Chronos Spark*, *Iron Ward*, *Tactical Overdrive*, *Warden's Mend*) → Stage 3 **3-Zone Manual Arena** (Zone 1 cooling queue, Zone 2 Wait Zone max 5, Zone 3 fixed 5 positional Arena slots with no death compaction, 30s turn timer, `+150` HP second-player compensation, lockstep deterministic engine).
 - **Versioned Local Saves (`localStorage`):**
   - Zustand `persist` store (`version: 4` with headless `safeStorage` fallback) and automatic non-destructive migrations (`v1 → v2 → v3 → v4`) plus confirmed save reset in Settings.
 
@@ -64,13 +68,13 @@ npm test         # Run the Vitest automated test suite
 │       ├── music/              # 5 medieval MP3 tracks (bgmusic01..bgmusic05.mp3)
 │       └── thief.png           # Thief Hunt encounter portrait
 ├── src/
-│   ├── data/                   # cards.json (100), skills.json (43), campaignStages.ts, index.ts
-│   ├── engine/                 # Pure TS engine: battleEngine, skillResolver, thiefHunt, stats, heroProgression, deckValidator, rng
-│   ├── store/                  # Persisted Zustand game state & migrations (useGameStore.ts)
-│   ├── components/             # CardFace, BattleUnitTile, MatchupPreviewModal, ThiefEncounterModal, WelcomeScreen, SettingsModal
-│   ├── screens/                # Hub, Campaign, Battle, DeckBuilder, CardForge, Summon, Collection
-│   ├── utils/                  # bgMusic.ts, sfx.ts (Web Audio), battleLogExport.ts
-│   └── __tests__/              # Vitest suites for data schema, battle rules, Thief Hunt, and audio/migrations
+│   ├── data/                   # cards.json (100), skills.json (43), pvpPowerups.json (4), campaignStages.ts, index.ts
+│   ├── engine/                 # Pure TS engine: battleEngine, pvpEngine, pvpAi, skillResolver, thiefHunt, stats, heroProgression, deckValidator, rng
+│   ├── store/                  # Persisted Solo store (useGameStore.ts), isolated PvP Blitz store (usePvpBlitzStore.ts), activeStore.ts
+│   ├── components/             # CardFace, BattleUnitTile, MatchupPreviewModal, ThiefEncounterModal, WelcomeScreen, PvpBlitzTopBar, SettingsModal
+│   ├── screens/                # Hub, Campaign, Battle, DeckBuilder, CardForge, Summon, Collection, PvpLobby, PvpLockIn, PvpBattle
+│   ├── utils/                  # bgMusic.ts, sfx.ts (Web Audio), battleLogExport.ts, pvpTransport.ts (trystero WebRTC)
+│   └── __tests__/              # Vitest suites for data schema, battle rules, Thief Hunt, Friend PvP 3-Zone engine, and audio/migrations
 ├── GAME_SPEC.md                # Complete authoritative game design & combat specification
 ├── FEATURE_ROADMAP.md          # Phased roadmap & Ground Rules for future expansions
 ├── AI_STUDIO_GUIDE.md          # Workflow guide for Google AI Studio + GitHub syncing

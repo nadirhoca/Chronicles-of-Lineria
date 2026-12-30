@@ -3,6 +3,7 @@ import { Coins, Sparkles } from 'lucide-react';
 import type { CardDefinition } from '../types/game';
 import { cardImageUrl, getSkill } from '../data';
 import { PACK_CONFIG, type PackType, useGameStore } from '../store/useGameStore';
+import { useActiveGameStore } from '../store/activeStore';
 import {
   CardBack,
   CardInspectModal,
@@ -19,11 +20,11 @@ interface PullHistoryItem {
 }
 
 export function SummonScreen() {
-  const hero = useGameStore((s) => s.hero);
+  const hero = useActiveGameStore((s) => s.hero);
   const sfxEnabled = useGameStore((s) => s.sfxEnabled);
-  const summonPack = useGameStore((s) => s.summonPack);
-  const lineriaPullsSince4Plus = useGameStore((s) => s.lineriaPullsSince4Plus ?? 0);
-  const lineriaPullsSince5 = useGameStore((s) => s.lineriaPullsSince5 ?? 0);
+  const summonPack = useActiveGameStore((s) => s.summonPack);
+  const lineriaPullsSince4Plus = useActiveGameStore((s) => s.lineriaPullsSince4Plus ?? 0);
+  const lineriaPullsSince5 = useActiveGameStore((s) => s.lineriaPullsSince5 ?? 0);
 
   const [revealedCard, setRevealedCard] = useState<CardDefinition | null>(null);
   const [isFlipped, setIsFlipped] = useState(false);

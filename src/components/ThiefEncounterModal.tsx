@@ -3,6 +3,7 @@ import { Coins, Shield, Sparkles, Swords } from 'lucide-react';
 import { THIEF_IMAGE_URL, cardImageUrl, getCard, statsAtLevel } from '../data';
 import { getThiefRewardRates, type ThiefEncounter } from '../engine/thiefHunt';
 import { useGameStore } from '../store/useGameStore';
+import { useActiveGameStore, useGameMode } from '../store/activeStore';
 import { playSfx } from '../utils/sfx';
 import { CardInspectModal } from './CardFace';
 
@@ -17,8 +18,9 @@ export function ThiefEncounterModal({
   onCatch,
   onLetGo,
 }: ThiefEncounterModalProps) {
-  const currentGold = useGameStore((s) => s.hero.gold);
-  const winsWithout4Plus = useGameStore((s) => s.thiefWinsWithout4Plus);
+  const mode = useGameMode();
+  const currentGold = useActiveGameStore((s) => s.hero.gold);
+  const winsWithout4Plus = useActiveGameStore((s) => s.thiefWinsWithout4Plus);
   const sfxEnabled = useGameStore((s) => s.sfxEnabled);
   const [inspectCard, setInspectCard] = useState<{ cardId: string; level: number } | null>(null);
   const playedRef = useRef(false);
@@ -88,7 +90,9 @@ export function ThiefEncounterModal({
                 <Coins className="w-4 h-4 text-amber-400 shrink-0" />
                 Gold at Risk: {liveStake.toLocaleString()} Gold
               </span>
-              <span className="text-[11px] text-rose-300/90">No rematch</span>
+              <span className="text-[11px] text-rose-300/90">
+                {mode === 'pvp_blitz' ? '0 Blitz Tokens · No rematch' : 'No rematch'}
+              </span>
             </div>
             <p className="text-slate-300 leading-relaxed">
               Choosing <strong>Catch him</strong> takes{' '}

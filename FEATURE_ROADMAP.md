@@ -17,6 +17,7 @@ After each phase, play it, run `npm test` and `npm run build`, and commit to Git
 - **Phase 4B–4D (Demon Invasion, Elemental Towers, Warden's Trial):** `PENDING`
 - **Phase 5 (Reasons to come back):** `PENDING`
 - **Phase 6 (Polish & PWA):** `PENDING`
+- **Friend PvP (`P2P` — 3-Stage Serverless Blitz & 3-Zone Manual Arena):** `COMPLETED`
 
 ## Ground Rules (for the AI, apply to every phase)
 
@@ -108,6 +109,10 @@ Daily features use the device clock. Players can cheat by changing it, which is 
 - Save export and import as a file, with validation before overwriting.
 - Installable offline app (PWA).
 
+## Friend PvP (`P2P`) `[COMPLETED]`
+
+Serverless 1v1 WebRTC (`trystero`) Friend Duel mode running alongside Solo Campaign (`P2C`) without touching `chronicles-of-lineria-save-v1`: Wait Lounge (`LIN-XXXX` room code, `?pvp=CODE` invite link, `mailto:` invite, Host-selectable Starting Gold `0–5,000` & Campaign Tokens `10–100` dropdowns, Solo Practice vs. AI Blitz), Stage 1 5-Minute Blitz Prep (`usePvpBlitzStore`, default `1,000` Gold, `20` Campaign Battle Tokens, `0`-token Thief Hunts), Stage 2 1-Minute War Council Lock-In (4 Tactical Powerups), and Stage 3 deterministic 3-Zone Manual Arena (`src/engine/pvpEngine.ts`).
+
 ## Later, only if wanted
 
-Friend battles, clans and leaderboards need a server and anti-cheat. Treat them as a separate project.
+Ranked clans and global leaderboards need a server and anti-cheat. Treat them as a separate project.

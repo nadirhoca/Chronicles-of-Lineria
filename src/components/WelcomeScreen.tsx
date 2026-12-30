@@ -8,6 +8,7 @@ import {
   Shield,
   Sparkles,
   Swords,
+  Users,
   VolumeX,
 } from 'lucide-react';
 import { CARDS, cardImageUrl, getCard } from '../data';
@@ -19,6 +20,7 @@ import { playSfx } from '../utils/sfx';
 interface WelcomeScreenProps {
   onEnterHub: () => void;
   onQuickBattle: (stageNumber: number) => void;
+  onEnterPvp: (displayName: string) => void;
 }
 
 const FEATURED_CHAMPIONS = [
@@ -28,7 +30,7 @@ const FEATURED_CHAMPIONS = [
   { id: 'a5_leviathan', order: 'Air', rotate: 'rotate-6 translate-y-3' },
 ] as const;
 
-export function WelcomeScreen({ onEnterHub, onQuickBattle }: WelcomeScreenProps) {
+export function WelcomeScreen({ onEnterHub, onQuickBattle, onEnterPvp }: WelcomeScreenProps) {
   const hero = useGameStore((s) => s.hero);
   const clearedStages = useGameStore((s) => s.clearedStages);
   const setHeroName = useGameStore((s) => s.setHeroName);
@@ -60,6 +62,12 @@ export function WelcomeScreen({ onEnterHub, onQuickBattle }: WelcomeScreenProps)
       setHeroName(trimmed);
     }
     onQuickBattle(nextStage.stage);
+  };
+
+  const handleOpenPvp = () => {
+    playSfx('click', sfxEnabled);
+    const trimmed = nameInput.trim();
+    onEnterPvp(trimmed || hero.name);
   };
 
   return (
@@ -218,25 +226,43 @@ export function WelcomeScreen({ onEnterHub, onQuickBattle }: WelcomeScreenProps)
             </div>
           )}
 
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <button
-              type="submit"
-              className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-sm shadow-[0_6px_24px_rgba(245,158,11,0.35)] transition-all whitespace-nowrap"
-            >
-              <span>{isReturning ? 'Continue Chronicle' : 'Enter Command Hub'}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-
-            {hasDeck && (
+          <div className="space-y-2.5">
+            {/* Path 1: Solo Campaign (P2C) */}
+            <div className="flex flex-col sm:flex-row gap-2.5">
               <button
-                type="button"
-                onClick={handleQuickStart}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-slate-700 hover:border-amber-500/60 bg-slate-900/90 hover:bg-slate-800/90 text-slate-200 hover:text-amber-200 font-semibold text-sm transition-colors whitespace-nowrap"
+                type="submit"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-sm shadow-[0_6px_24px_rgba(245,158,11,0.35)] transition-all whitespace-nowrap"
               >
-                <Swords className="w-4 h-4 text-amber-400" />
-                <span>Stage {nextStage.stage}</span>
+                <span>{isReturning ? 'Solo Campaign (P2C)' : 'Solo Campaign (P2C)'}</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
-            )}
+
+              {hasDeck && (
+                <button
+                  type="button"
+                  onClick={handleQuickStart}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-slate-700 hover:border-amber-500/60 bg-slate-900/90 hover:bg-slate-800/90 text-slate-200 hover:text-amber-200 font-semibold text-sm transition-colors whitespace-nowrap"
+                >
+                  <Swords className="w-4 h-4 text-amber-400" />
+                  <span>Stage {nextStage.stage}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Path 2: Friend Duel (P2P) */}
+            <button
+              type="button"
+              onClick={handleOpenPvp}
+              className="w-full inline-flex items-center justify-between gap-2 px-4 py-3 rounded-xl border border-sky-500/45 bg-sky-950/30 hover:bg-sky-950/50 hover:border-sky-400 text-sky-100 transition-all"
+            >
+              <span className="inline-flex items-center gap-2 font-bold text-sm">
+                <Users className="w-4 h-4 text-sky-400 shrink-0" />
+                <span>Friend Duel (P2P)</span>
+              </span>
+              <span className="text-[11px] font-medium text-sky-300/90 whitespace-nowrap">
+                1v1 Blitz · Host / Join
+              </span>
+            </button>
           </div>
         </form>
 

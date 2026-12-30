@@ -48,6 +48,10 @@ export interface BattleContext {
   state: BattleState;
   events: BattleVisualEvent[];
   banishedIds: Set<string>;
+  /** Preserve fixed 5-slot Arena positions (0..4) without compacting on death (3-Zone PvP). */
+  positionalSlots?: boolean;
+  /** Route cd_haste / cd_delay and resurrection to Zone 1 (deck cooling queue) instead of hand (3-Zone PvP). */
+  cdTargetsDeckQueue?: boolean;
 }
 
 export function opponentOf(side: BattleSide): BattleSide {
@@ -113,7 +117,7 @@ export interface ActiveAuraInfo {
  */
 export function getActiveAurasForUnit(
   unit: BattleCardUnit,
-  allies: BattleCardUnit[]
+  allies: Array<BattleCardUnit | null | undefined>
 ): ActiveAuraInfo[] {
   const faction = getUnitCard(unit).faction;
   const powerSkillId = powerSkillForFaction(faction);
@@ -122,7 +126,7 @@ export function getActiveAurasForUnit(
   const result: ActiveAuraInfo[] = [];
 
   for (const ally of allies) {
-    if (ally.instanceId === unit.instanceId || ally.currentHp <= 0) continue;
+    if (!ally || ally.instanceId === unit.instanceId || ally.currentHp <= 0) continue;
     const allyName = getUnitCard(ally).name;
 
     const powerVal = getSkillValue(ally, powerSkillId);
@@ -197,7 +201,7 @@ export function findUnitByInstanceId(
   for (const side of ['player', 'enemy'] as const) {
     const ps = state.players[side];
     for (const zone of [ps.battlefield, ps.hand, ps.cemetery, ps.exile, ps.deck]) {
-      const found = zone.find((u) => u.instanceId === instanceId);
+      const found = zone.find((u) => Boolean(u) && u.instanceId === instanceId);
       if (found) return found;
     }
   }
@@ -215,7 +219,7 @@ export function applyPowerAurasOnEnter(
   const enterPowerSkill = powerSkillForFaction(enterFaction);
 
   for (const other of sideState.battlefield) {
-    if (other.instanceId === enteringUnit.instanceId) continue;
+    if (!other || other.instanceId === enteringUnit.instanceId) continue;
     const otherFaction = getUnitCard(other).faction;
 
     // Existing ally boosts entering unit (faction power + battle_hymn)
@@ -246,7 +250,7 @@ export function removePowerAurasOnLeave(
   leavingUnit: BattleCardUnit
 ): void {
   for (const other of sideState.battlefield) {
-    if (other.instanceId === leavingUnit.instanceId) continue;
+    if (!other || other.instanceId === leavingUnit.instanceId) continue;
     const otherFaction = getUnitCard(other).faction;
     const bonusProvided =
       getSkillValue(leavingUnit, powerSkillForFaction(otherFaction)) +
@@ -265,12 +269,13 @@ export function removePowerAurasOnLeave(
  */
 export function syncGuardAuras(sideState: BattlePlayerState): void {
   for (const unit of sideState.battlefield) {
+    if (!unit) continue;
     const faction = getUnitCard(unit).faction;
     const guardSkillId = guardSkillForFaction(faction);
     let desiredGuard = 0;
 
     for (const other of sideState.battlefield) {
-      if (other.instanceId === unit.instanceId) continue;
+      if (!other || other.instanceId === unit.instanceId) continue;
       desiredGuard += getSkillValue(other, guardSkillId);
     }
 
@@ -651,7 +656,7 @@ export function resolveQuickStrike(
       }
 
       case 'mass_shield': {
-        const livingAllies = myState.battlefield.filter((u) => u.currentHp > 0);
+        const livingAllies = myState.battlefield.filter((u) => Boolean(u) && u.currentHp > 0);
         for (const ally of livingAllies) {
           ally.shield += slot.value;
           ctx.events.push({
@@ -686,9 +691,14 @@ export function resolveQuickStrike(
       }
 
       case 'cd_haste': {
-        if (myState.hand.length > 0) {
-          const candidates = myState.hand.filter((c) => c.currentCD > 0);
-          const pool = candidates.length > 0 ? candidates : myState.hand;
+        const cdZone = ctx.cdTargetsDeckQueue ? myState.deck : myState.hand;
+        if (cdZone.length > 0) {
+          const candidates = cdZone.filter((c) => c.currentCD > 0);
+          const pool = ctx.cdTargetsDeckQueue
+            ? candidates
+            : candidates.length > 0
+            ? candidates
+            : cdZone;
           const pick = pickRandom(pool, ctx.state.rngState);
           ctx.state.rngState = pick.nextState;
           if (pick.value) {
@@ -706,8 +716,13 @@ export function resolveQuickStrike(
       }
 
       case 'cd_delay': {
-        if (oppState.hand.length > 0) {
-          const pick = pickRandom(oppState.hand, ctx.state.rngState);
+        const cdZone = ctx.cdTargetsDeckQueue ? oppState.deck : oppState.hand;
+        if (cdZone.length > 0) {
+          const candidates = ctx.cdTargetsDeckQueue
+            ? cdZone.filter((c) => c.currentCD > 0)
+            : cdZone;
+          const pool = candidates.length > 0 ? candidates : cdZone;
+          const pick = pickRandom(pool, ctx.state.rngState);
           ctx.state.rngState = pick.nextState;
           if (pick.value) {
             const target = pick.value;
@@ -745,7 +760,9 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
 
   for (const slot of skills) {
     if (unit.currentHp <= 0 || ctx.state.winner) return;
-    const slotIndex = myState.battlefield.findIndex((u) => u.instanceId === unit.instanceId);
+    const slotIndex = myState.battlefield.findIndex(
+      (u) => Boolean(u) && u.instanceId === unit.instanceId
+    );
     if (slotIndex === -1) return;
 
     switch (slot.skillId) {
@@ -755,7 +772,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
       }
 
       case 'healing': {
-        const livingAllies = myState.battlefield.filter((u) => u.currentHp > 0);
+        const livingAllies = myState.battlefield.filter((u) => Boolean(u) && u.currentHp > 0);
         if (livingAllies.length > 0) {
           let target = livingAllies[0];
           let maxMissing = target.maxHp - target.currentHp;
@@ -797,7 +814,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
       }
 
       case 'mass_heal': {
-        const livingAllies = myState.battlefield.filter((u) => u.currentHp > 0);
+        const livingAllies = myState.battlefield.filter((u) => Boolean(u) && u.currentHp > 0);
         for (const ally of livingAllies) {
           healUnit(ctx, ally, slot.value, side, `${unitName} (Mass Heal)`, unit);
         }
@@ -825,7 +842,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
       }
 
       case 'cleanse': {
-        const livingAllies = myState.battlefield.filter((u) => u.currentHp > 0);
+        const livingAllies = myState.battlefield.filter((u) => Boolean(u) && u.currentHp > 0);
         let cleansedCount = 0;
         for (const ally of livingAllies) {
           if (Object.keys(ally.statuses).length > 0) {
@@ -855,7 +872,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
       }
 
       case 'fireball': {
-        const enemies = oppState.battlefield.filter((u) => u.currentHp > 0);
+        const enemies = oppState.battlefield.filter((u) => Boolean(u) && u.currentHp > 0);
         if (enemies.length > 0) {
           const pick = pickRandom(enemies, ctx.state.rngState);
           ctx.state.rngState = pick.nextState;
@@ -879,7 +896,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
       }
 
       case 'lightning_chain': {
-        const enemies = oppState.battlefield.filter((u) => u.currentHp > 0);
+        const enemies = oppState.battlefield.filter((u) => Boolean(u) && u.currentHp > 0);
         if (enemies.length > 0) {
           // Pick up to 3 distinct enemies deterministically
           const pool = [...enemies];
@@ -940,7 +957,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
       }
 
       case 'snipe': {
-        const enemies = oppState.battlefield.filter((u) => u.currentHp > 0);
+        const enemies = oppState.battlefield.filter((u) => Boolean(u) && u.currentHp > 0);
         if (enemies.length > 0) {
           let target = enemies[0];
           for (const enemy of enemies) {
@@ -958,7 +975,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
       }
 
       case 'poison_cloud': {
-        const enemies = oppState.battlefield.filter((u) => u.currentHp > 0);
+        const enemies = oppState.battlefield.filter((u) => Boolean(u) && u.currentHp > 0);
         if (enemies.length > 0) {
           for (const target of enemies) {
             if (unit.currentHp <= 0) break;
@@ -996,7 +1013,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
       }
 
       case 'meteor_storm': {
-        const enemies = oppState.battlefield.filter((u) => u.currentHp > 0);
+        const enemies = oppState.battlefield.filter((u) => Boolean(u) && u.currentHp > 0);
         if (enemies.length > 0) {
           for (const target of enemies) {
             if (unit.currentHp <= 0) break;
@@ -1019,7 +1036,7 @@ export function resolveActiveSkills(ctx: BattleContext, unit: BattleCardUnit): v
       }
 
       case 'chain_tempest': {
-        const enemies = oppState.battlefield.filter((u) => u.currentHp > 0);
+        const enemies = oppState.battlefield.filter((u) => Boolean(u) && u.currentHp > 0);
         if (enemies.length > 0) {
           for (const target of enemies) {
             if (unit.currentHp <= 0) break;
@@ -1057,7 +1074,9 @@ export function resolveNormalAttack(ctx: BattleContext, attacker: BattleCardUnit
   const oppSide = opponentOf(side);
   const myState = ctx.state.players[side];
   const oppState = ctx.state.players[oppSide];
-  const slotIndex = myState.battlefield.findIndex((u) => u.instanceId === attacker.instanceId);
+  const slotIndex = myState.battlefield.findIndex(
+    (u) => Boolean(u) && u.instanceId === attacker.instanceId
+  );
   if (slotIndex === -1) return;
 
   const attackerName = getUnitCard(attacker).name;
@@ -1236,7 +1255,7 @@ export function resolveDeaths(ctx: BattleContext): void {
     for (const side of ['player', 'enemy'] as const) {
       const bf = ctx.state.players[side].battlefield;
       for (const u of bf) {
-        if (u.currentHp <= 0) {
+        if (u && u.currentHp <= 0) {
           deadUnits.push(u);
         }
       }
@@ -1246,18 +1265,24 @@ export function resolveDeaths(ctx: BattleContext): void {
       break;
     }
 
-    // Remove dead units from battlefields first (compacts lanes & removes auras)
+    // Remove dead units from battlefields first (compacts lanes in P2C; keeps fixed 0..4 slots in PvP)
     for (const dead of deadUnits) {
       const ownerState = ctx.state.players[dead.owner];
-      const idx = ownerState.battlefield.findIndex((u) => u.instanceId === dead.instanceId);
+      const idx = ownerState.battlefield.findIndex(
+        (u) => Boolean(u) && u.instanceId === dead.instanceId
+      );
       if (idx !== -1) {
-        ownerState.battlefield.splice(idx, 1);
+        if (ctx.positionalSlots) {
+          (ownerState.battlefield as Array<BattleCardUnit | null>)[idx] = null;
+        } else {
+          ownerState.battlefield.splice(idx, 1);
+        }
       }
       removePowerAurasOnLeave(ownerState, dead);
       syncGuardAuras(ownerState);
     }
 
-    // Now fire DESPERATION skills and route to Hand (Resurrection), Exile, or Cemetery
+    // Now fire DESPERATION skills and route to Hand/Deck (Resurrection), Exile, or Cemetery
     for (const dead of deadUnits) {
       const ownerState = ctx.state.players[dead.owner];
       const oppSide = opponentOf(dead.owner);
@@ -1268,7 +1293,7 @@ export function resolveDeaths(ctx: BattleContext): void {
 
       for (const slot of getUnitSkills(dead)) {
         if (slot.skillId === 'desp_blast') {
-          const enemies = [...oppState.battlefield].filter((u) => u.currentHp > 0);
+          const enemies = oppState.battlefield.filter((u) => Boolean(u) && u.currentHp > 0);
           if (enemies.length > 0) {
             pushLog(ctx, dead.owner, `${cardDef.name} erupts in Final Nova (${slot.value} MAGIC to all enemies)!`);
             for (const enemy of enemies) {
@@ -1287,7 +1312,7 @@ export function resolveDeaths(ctx: BattleContext): void {
               `${cardDef.name}'s Resurrection is blocked — banished cards cannot return from Exile.`
             );
           } else if (!dead.resurrected) {
-            if (ownerState.hand.length >= 5) {
+            if (!ctx.cdTargetsDeckQueue && ownerState.hand.length >= 5) {
               pushLog(
                 ctx,
                 dead.owner,
@@ -1318,13 +1343,23 @@ export function resolveDeaths(ctx: BattleContext): void {
                 delete dead.poisonSourceId;
                 dead.quickStrikeFired = false;
                 dead.currentCD = cardDef.waitTime;
-                dead.zone = 'hand';
-                ownerState.hand.push(dead);
-                pushLog(
-                  ctx,
-                  dead.owner,
-                  `${cardDef.name} resurrects into the Waiting Zone (full HP, CD ${cardDef.waitTime})!`
-                );
+                if (ctx.cdTargetsDeckQueue) {
+                  dead.zone = 'deck';
+                  ownerState.deck.push(dead);
+                  pushLog(
+                    ctx,
+                    dead.owner,
+                    `${cardDef.name} resurrects into the Deck Queue (full HP, CD ${cardDef.waitTime})!`
+                  );
+                } else {
+                  dead.zone = 'hand';
+                  ownerState.hand.push(dead);
+                  pushLog(
+                    ctx,
+                    dead.owner,
+                    `${cardDef.name} resurrects into the Waiting Zone (full HP, CD ${cardDef.waitTime})!`
+                  );
+                }
                 ctx.events.push({
                   type: 'resurrect',
                   actorSide: dead.owner,

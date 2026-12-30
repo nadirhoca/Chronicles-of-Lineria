@@ -42,6 +42,13 @@ import {
   type VictoryClaimResult,
 } from '../store/useGameStore';
 import {
+  getActiveGameState,
+  useActiveGameStore,
+  useGameMode,
+  type ActiveStoreMode,
+} from '../store/activeStore';
+import { usePvpBlitzStore } from '../store/usePvpBlitzStore';
+import {
   CardBack,
   CardFace,
   CardInspectModal,
@@ -352,9 +359,10 @@ function LaneGhostOverlay({ ghost }: { ghost: LaneGhost }) {
 function buildBattleForStage(
   stage: CampaignStage,
   seed: number,
+  mode: ActiveStoreMode,
   thiefEncounter?: ThiefEncounter | null
 ): { state: BattleState; playerDeck: BattleDeckCardConfig[] } {
-  const hero = useGameStore.getState().hero;
+  const hero = getActiveGameState(mode).hero;
   const playerDeck: BattleDeckCardConfig[] = hero.deckInstanceIds
     .map((id) => hero.ownedCards.find((c) => c.instanceId === id))
     .filter((c): c is NonNullable<typeof c> => Boolean(c))
@@ -399,15 +407,18 @@ export function BattleScreen({
   onExitToDeck,
   onNextStage,
 }: BattleScreenProps) {
+  const mode = useGameMode();
   const isThief = Boolean(thiefEncounter);
   const arenaTheme = useMemo(
     () => getArenaTheme(stage.stage, isThief),
     [stage.stage, isThief]
   );
   const sfxEnabled = useGameStore((s) => s.sfxEnabled);
-  const claimBattleVictory = useGameStore((s) => s.claimBattleVictory);
-  const claimThiefVictory = useGameStore((s) => s.claimThiefVictory);
-  const saveBattleLog = useGameStore((s) => s.saveBattleLog);
+  const claimBattleVictory = useActiveGameStore((s) => s.claimBattleVictory);
+  const claimThiefVictory = useActiveGameStore((s) => s.claimThiefVictory);
+  const saveBattleLog = useActiveGameStore((s) => s.saveBattleLog);
+  const blitzTokens = usePvpBlitzStore((s) => s.campaignTokensRemaining);
+  const spendCampaignToken = usePvpBlitzStore((s) => s.spendCampaignToken);
 
   const initialMatchRef = useRef<{
     seed: number;
@@ -416,7 +427,7 @@ export function BattleScreen({
   } | null>(null);
   if (initialMatchRef.current === null) {
     const seed = thiefEncounter ? thiefEncounter.seed : Date.now() & 0x7fffffff;
-    const built = buildBattleForStage(stage, seed, thiefEncounter);
+    const built = buildBattleForStage(stage, seed, mode, thiefEncounter);
     initialMatchRef.current = { seed, playerDeck: built.playerDeck, state: built.state };
   }
 
@@ -607,6 +618,9 @@ export function BattleScreen({
   }, [autoBattle, battle.winner, battle.turn, battle.activePlayer, speed, executeStep]);
 
   const handleRematch = () => {
+    if (mode === 'pvp_blitz' && !isThief) {
+      if (!spendCampaignToken()) return;
+    }
     if (ghostTimerRef.current !== null) {
       window.clearTimeout(ghostTimerRef.current);
       ghostTimerRef.current = null;
@@ -616,7 +630,7 @@ export function BattleScreen({
       levelUpTimerRef.current = null;
     }
     const nextSeed = (Date.now() + Math.floor(Math.random() * 10000)) & 0x7fffffff;
-    const built = buildBattleForStage(stage, nextSeed);
+    const built = buildBattleForStage(stage, nextSeed, mode);
     setMatchSeed(nextSeed);
     setStartingDeck(built.playerDeck);
     setBattle(built.state);
@@ -1694,20 +1708,22 @@ export function BattleScreen({
               {!isThief && battle.winner === 'player' && nextStageExists && (
                 <button
                   type="button"
+                  disabled={mode === 'pvp_blitz' && blitzTokens <= 0}
                   onClick={() => onNextStage(stage.stage + 1)}
-                  className="flex-1 px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm transition-colors whitespace-nowrap"
+                  className="flex-1 px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-semibold text-sm transition-colors whitespace-nowrap"
                 >
-                  Next Stage
+                  {mode === 'pvp_blitz' && blitzTokens <= 0 ? '0 Tokens' : 'Next Stage'}
                 </button>
               )}
               {!isThief && (
                 <button
                   type="button"
+                  disabled={mode === 'pvp_blitz' && blitzTokens <= 0}
                   onClick={handleRematch}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-slate-100 font-semibold text-sm transition-colors whitespace-nowrap"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-slate-700 hover:border-slate-500 disabled:opacity-45 bg-slate-900 text-slate-100 font-semibold text-sm transition-colors whitespace-nowrap"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  Rematch
+                  {mode === 'pvp_blitz' ? 'Rematch (-1)' : 'Rematch'}
                 </button>
               )}
               {battle.winner === 'enemy' && (

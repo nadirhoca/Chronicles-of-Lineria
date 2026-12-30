@@ -4,14 +4,15 @@ import type { Faction, StarRating } from '../types/game';
 import { CARD_BY_ID, getCard, statsAtLevel } from '../data';
 import { validateDeck } from '../engine/deckValidator';
 import { useGameStore } from '../store/useGameStore';
+import { useActiveGameStore } from '../store/activeStore';
 import { CardFace, CardInspectModal, FACTION_META } from '../components/CardFace';
 import { playSfx } from '../utils/sfx';
 
 export function DeckBuilderScreen() {
-  const hero = useGameStore((s) => s.hero);
+  const hero = useActiveGameStore((s) => s.hero);
   const sfxEnabled = useGameStore((s) => s.sfxEnabled);
-  const addCardToDeck = useGameStore((s) => s.addCardToDeck);
-  const removeCardFromDeck = useGameStore((s) => s.removeCardFromDeck);
+  const addCardToDeck = useActiveGameStore((s) => s.addCardToDeck);
+  const removeCardFromDeck = useActiveGameStore((s) => s.removeCardFromDeck);
 
   const [factionFilter, setFactionFilter] = useState<'all' | Faction>('all');
   const [starFilter, setStarFilter] = useState<'all' | StarRating>('all');
