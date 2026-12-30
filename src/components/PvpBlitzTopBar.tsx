@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Clock, LogOut, Shield, Star, Swords, Users } from 'lucide-react';
+import { Check, Clock, LogOut, Shield, Swords, Users } from 'lucide-react';
 import { usePvpBlitzStore } from '../store/usePvpBlitzStore';
 
 interface PvpBlitzTopBarProps {
@@ -8,7 +8,6 @@ interface PvpBlitzTopBarProps {
   localReadyEarly: boolean;
   rivalName: string;
   rivalHeroLevel: number;
-  rivalFiveStarCount?: number;
   rivalReadyEarly: boolean;
   rivalConnected: boolean;
   onToggleReadyEarly: () => void;
@@ -28,7 +27,6 @@ export function PvpBlitzTopBar({
   localReadyEarly,
   rivalName,
   rivalHeroLevel,
-  rivalFiveStarCount = 0,
   rivalReadyEarly,
   rivalConnected,
   onToggleReadyEarly,
@@ -89,18 +87,6 @@ export function PvpBlitzTopBar({
             <span className="font-mono text-amber-200/90 tabular-nums whitespace-nowrap">
               Lv {rivalHeroLevel}
             </span>
-            {rivalFiveStarCount > 0 && (
-              <>
-                <span className="text-slate-500">·</span>
-                <span
-                  className="inline-flex items-center gap-0.5 font-mono font-bold text-amber-300 tabular-nums whitespace-nowrap"
-                  title={`${rivalName} pulled ${rivalFiveStarCount} 5★ card${rivalFiveStarCount > 1 ? 's' : ''} during Blitz Prep`}
-                >
-                  <Star className="w-3 h-3 fill-amber-300 text-amber-200 shrink-0" />
-                  5★{rivalFiveStarCount > 1 ? ` ×${rivalFiveStarCount}` : ''}
-                </span>
-              </>
-            )}
             <span className="text-slate-500">·</span>
             <span
               className={`font-semibold whitespace-nowrap ${
@@ -147,16 +133,8 @@ export function PvpBlitzTopBar({
 
         {/* Compact mobile rival line */}
         <div className="sm:hidden border-t border-slate-800/80 px-3 py-1 flex items-center justify-between text-[11px] text-slate-300 tabular-nums">
-          <span className="truncate flex items-center gap-1.5 min-w-0">
-            <span className="truncate">
-              Rival: <strong className="text-slate-100">{rivalName}</strong> (Lv {rivalHeroLevel})
-            </span>
-            {rivalFiveStarCount > 0 && (
-              <span className="inline-flex items-center gap-0.5 font-mono font-bold text-amber-300 shrink-0">
-                <Star className="w-3 h-3 fill-amber-300 text-amber-200 shrink-0" />
-                5★{rivalFiveStarCount > 1 ? `×${rivalFiveStarCount}` : ''}
-              </span>
-            )}
+          <span className="truncate">
+            Rival: <strong className="text-slate-100">{rivalName}</strong> (Lv {rivalHeroLevel})
           </span>
           <span
             className={`font-semibold whitespace-nowrap ${

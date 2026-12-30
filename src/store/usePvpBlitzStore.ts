@@ -20,7 +20,6 @@ import {
 } from '../engine/thiefHunt';
 import type { PvpPlayerConfig } from '../engine/pvpEngine';
 import type { BattleLogRecord } from '../utils/battleLogExport';
-import type { FiveStarPullSource } from '../utils/pvpTransport';
 import {
   PACK_CONFIG,
   type ActionResult,
@@ -40,11 +39,6 @@ export interface PvpBlitzInitOptions {
   startingGold?: number;
 }
 
-export interface BlitzFiveStarPullEvent {
-  id: number;
-  source: FiveStarPullSource;
-}
-
 export interface PvpBlitzStoreState {
   hero: HeroProfile;
   clearedStages: number[];
@@ -59,7 +53,6 @@ export interface PvpBlitzStoreState {
   campaignTokensRemaining: number;
   campaignTokensMax: number;
   purchasedPowerups: string[];
-  lastFiveStarPull: BlitzFiveStarPullEvent | null;
 
   // Lifecycle
   initBlitzSession: (options?: PvpBlitzInitOptions) => void;
@@ -130,7 +123,6 @@ function createInitialBlitzData(options?: PvpBlitzInitOptions) {
     campaignTokensRemaining: tokens,
     campaignTokensMax: tokens,
     purchasedPowerups: [] as string[],
-    lastFiveStarPull: null as BlitzFiveStarPullEvent | null,
   };
 }
 
@@ -385,9 +377,6 @@ export const usePvpBlitzStore = create<PvpBlitzStoreState>()((set, get) => ({
       nextInstanceSeq: nextInstanceSeq + 1,
       lineriaPullsSince4Plus: nextP4,
       lineriaPullsSince5: nextP5,
-      ...(pickedDef.stars === 5
-        ? { lastFiveStarPull: { id: nextInstanceSeq, source: 'summon_altar' as const } }
-        : {}),
     });
 
     return { ok: true, ownedCard: newCard, cardDef: pickedDef };
@@ -494,9 +483,6 @@ export const usePvpBlitzStore = create<PvpBlitzStoreState>()((set, get) => ({
       },
       nextInstanceSeq: nextInstanceSeq + 1,
       thiefWinsWithout4Plus: reward.nextWinsWithout4Plus,
-      ...(reward.cardDef.stars === 5
-        ? { lastFiveStarPull: { id: nextInstanceSeq, source: 'catching_thief' as const } }
-        : {}),
     });
 
     return {
