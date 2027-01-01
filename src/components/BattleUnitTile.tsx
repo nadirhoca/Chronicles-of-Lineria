@@ -8,6 +8,7 @@ interface BattleUnitTileProps {
   slotIndex: number;
   events: BattleVisualEvent[];
   animKey: number;
+  fill?: boolean;
   onInspect: (unit: BattleCardUnit) => void;
   onInspectStatus?: (info: StatusInspectInfo) => void;
 }
@@ -81,6 +82,7 @@ export function BattleUnitTile({
   slotIndex,
   events,
   animKey,
+  fill = false,
   onInspect,
   onInspectStatus,
 }: BattleUnitTileProps) {
@@ -172,7 +174,11 @@ export function BattleUnitTile({
   return (
     <div
       key={`${unit.instanceId}-${animKey}`}
-      className={`relative w-full max-w-[146px] ml:max-w-none ml:h-full flex flex-col items-center justify-center ${animClass}`}
+      className={`relative ${
+        fill
+          ? 'aspect-[5/7] h-full max-h-full max-w-full mx-auto'
+          : 'w-full max-w-[146px] ml:max-w-none ml:h-full'
+      } flex flex-col items-center justify-center ${animClass}`}
     >
       {/* Combat feedback ring */}
       {ringClass && (
@@ -187,6 +193,7 @@ export function BattleUnitTile({
         level={unit.level}
         variant="tile"
         unit={unit}
+        fill={fill}
         onClick={() => onInspect(unit)}
         onInspectStatus={onInspectStatus}
       />

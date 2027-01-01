@@ -522,6 +522,7 @@ export interface CardFaceProps {
   enableZoom?: boolean;
   selected?: boolean;
   dimmed?: boolean;
+  fill?: boolean;
   onClick?: () => void;
   onInspectStatus?: (info: StatusInspectInfo) => void;
   className?: string;
@@ -535,6 +536,7 @@ export function CardFace({
   enableZoom = false,
   selected = false,
   dimmed = false,
+  fill = false,
   onClick,
   onInspectStatus,
   className = '',
@@ -713,6 +715,99 @@ export function CardFace({
   const currentAtk = unit ? unit.currentAtk : stats.atk;
   const shield = unit ? unit.shield : 0;
   const hpPct = maxHp > 0 ? Math.max(0, Math.min(100, (currentHp / maxHp) * 100)) : 0;
+
+  // FULL-FRAME BATTLEFIELD TILE (PvP / Free Duel): shows the entire 5:7 card cleanly
+  // with a sleek live HP/ATK strip replacing the printed bottom stat boxes.
+  if (fill) {
+    return (
+      <>
+        <div
+          onClick={handleClick}
+          className={`relative aspect-[5/7] h-full max-h-full max-w-full mx-auto rounded-lg border overflow-hidden bg-slate-950 select-none ${
+            faction.border
+          } ${rarityGlowClass(card.stars)} ${
+            onClick || enableZoom ? 'cursor-pointer hover:border-amber-400/90' : ''
+          } ${className}`}
+        >
+          {!imgFailed ? (
+            <img
+              src={cardImageUrl(card.id)}
+              alt={card.name}
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="pixelated w-full h-full object-contain block"
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center gap-1">
+              <span className="text-[10px] font-mono text-amber-300">C{card.cost}</span>
+              <span className="text-xs font-bold text-slate-100 leading-tight">{card.name}</span>
+              <span className="text-[10px] font-mono text-slate-400">Lv {effectiveLevel}</span>
+            </div>
+          )}
+
+          {card.stars === 5 && (
+            <div
+              aria-hidden="true"
+              className="legendary-foil-sheen pointer-events-none absolute inset-0 rounded-lg"
+            />
+          )}
+
+          {/* Shield overlay badge */}
+          {shield > 0 && (
+            <div className="absolute top-[11%] right-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-950/95 border border-sky-400/70 text-[10px] lg:text-xs ml:text-[9px] font-mono font-bold text-sky-200 tabular-nums leading-none shadow-md z-10">
+              <Shield className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-sky-300" />
+              {shield}
+            </div>
+          )}
+
+          {/* Status row overlay above bottom live bar */}
+          {unit && Object.keys(unit.statuses).length > 0 && (
+            <div className="absolute inset-x-1 bottom-[16%] z-10">
+              <StatusIconsRow
+                statuses={unit.statuses}
+                burnDamage={unit.burnDamage}
+                onInspectStatus={onInspectStatus}
+              />
+            </div>
+          )}
+
+          {/* Live HP & ATK/HP overlay covering only the static printed bottom stat boxes */}
+          <div className="absolute inset-x-0 bottom-0 h-[14.5%] min-h-[26px] ml:min-h-[20px] bg-slate-950/95 border-t border-slate-700/80 px-1.5 sm:px-2 ml:px-1 flex flex-col justify-center gap-0.5 sm:gap-1 ml:gap-0.5">
+            <div className="w-full h-1.5 sm:h-2 ml:h-1 rounded-full bg-slate-800 overflow-hidden">
+              <div
+                className={`h-full transition-all duration-200 ${
+                  hpPct > 50 ? 'bg-emerald-500' : hpPct > 25 ? 'bg-amber-500' : 'bg-rose-500'
+                }`}
+                style={{ width: `${hpPct}%` }}
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-[9px] sm:text-[11px] lg:text-xs ml:text-[8px] font-mono font-bold tabular-nums leading-none tracking-tighter sm:tracking-normal">
+              <span className="inline-flex items-center gap-0.5 text-rose-300">
+                <Swords className="w-2.5 h-2.5 sm:w-3 sm:h-3 ml:w-2 ml:h-2 shrink-0" />
+                {currentAtk}
+              </span>
+              <span className="hidden sm:inline ml:hidden text-[9px] text-slate-400 font-semibold">
+                L{effectiveLevel}
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-emerald-300">
+                <Heart className="w-2.5 h-2.5 sm:w-3 sm:h-3 ml:w-2 ml:h-2 shrink-0" />
+                {currentHp}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {zoomOpen && (
+          <CardInspectModal
+            card={card}
+            level={effectiveLevel}
+            onClose={() => setZoomOpen(false)}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <>

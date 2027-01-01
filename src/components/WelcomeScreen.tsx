@@ -128,9 +128,14 @@ export function WelcomeScreen({
 
       <div className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col items-center justify-center text-center">
         {/* Emblem & Eyebrow */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-amber-500/35 bg-amber-950/25 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-300">
-          <Sparkles className="w-3.5 h-3.5" />
-          Tactical Fantasy Lane Card Battler
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-amber-500/35 bg-amber-950/25 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-300">
+            <Sparkles className="w-3.5 h-3.5" />
+            Tactical Fantasy Lane Card Battler
+          </div>
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full border border-sky-400/40 bg-sky-950/35 font-mono text-[11px] font-bold uppercase tracking-wider text-sky-200">
+            v0.8.0 Alpha
+          </span>
         </div>
 
         {/* Title */}
