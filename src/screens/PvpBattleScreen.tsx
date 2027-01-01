@@ -85,6 +85,7 @@ interface PvpBattleScreenProps {
   localWantsRematch: boolean;
   modeLabel?: string;
   rematchLabel?: string;
+  showLegendaryDeployAlert?: boolean;
   onEditDeckOrRules?: () => void;
   onSendTurnAction: (packet: PvpTurnActionPacket) => void;
   onSendTurnAck: (ack: PvpTurnAckPacket) => void;
@@ -106,6 +107,7 @@ export function PvpBattleScreen({
   localWantsRematch,
   modeLabel = 'Friend Duel',
   rematchLabel,
+  showLegendaryDeployAlert = true,
   onEditDeckOrRules,
   onSendTurnAction,
   onSendTurnAck,
@@ -227,7 +229,7 @@ export function PvpBattleScreen({
       setLastEvents(res.events);
       setAnimKey((k) => k + 1);
       playBattleTurnSfx(res.events, sfxEnabled);
-      if (action.actor === rivalSide) {
+      if (showLegendaryDeployAlert && action.actor === rivalSide) {
         const deployedFiveStar = res.events.some((ev) => {
           if (ev.type !== 'deploy' || !ev.targetInstanceId) return false;
           const unit = res.state.players[rivalSide].battlefield.find(
@@ -245,7 +247,7 @@ export function PvpBattleScreen({
       }
       return hashPvpBattleState(res.state);
     },
-    [rivalSide, sfxEnabled]
+    [rivalSide, sfxEnabled, showLegendaryDeployAlert]
   );
 
   // Submit local player's staged turn action with sequence numbering & post-turn state hash
@@ -1580,7 +1582,7 @@ export function PvpBattleScreen({
         </div>
       )}
 
-      {rivalLegendaryDeploy && (
+      {showLegendaryDeployAlert && rivalLegendaryDeploy && (
         <PvpLegendaryAlertOverlay
           key={rivalLegendaryDeploy.id}
           opponentName={rivalLegendaryDeploy.opponentName}

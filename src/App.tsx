@@ -1541,6 +1541,7 @@ export default function App() {
         rivalWantsRematch={rivalWantsRematch}
         localWantsRematch={localWantsRematch}
         modeLabel="Free Duel"
+        showLegendaryDeployAlert={false}
         rematchLabel={
           isAiPractice ? 'Instant Rematch (Same Decks)' : 'Rematch (Edit Decks / Rules)'
         }
