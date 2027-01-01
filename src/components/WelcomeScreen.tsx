@@ -12,10 +12,11 @@ import {
   Users,
   VolumeX,
 } from 'lucide-react';
+import type { CardDefinition } from '../types/game';
 import { CARDS, cardImageUrl, getCard } from '../data';
 import { CAMPAIGN_STAGES } from '../data/campaignStages';
 import { useGameStore } from '../store/useGameStore';
-import { rarityGlowClass } from './CardFace';
+import { CardInspectModal, rarityGlowClass } from './CardFace';
 import { playSfx } from '../utils/sfx';
 
 interface WelcomeScreenProps {
@@ -49,6 +50,7 @@ export function WelcomeScreen({
     clearedStages.length > 0 || hero.level > 1 || hero.ownedCards.length > 6;
 
   const [nameInput, setNameInput] = useState(hero.name);
+  const [inspectCard, setInspectCard] = useState<CardDefinition | null>(null);
   const uniqueOwned = new Set(hero.ownedCards.map((c) => c.definitionId)).size;
   const nextStage =
     CAMPAIGN_STAGES.find((s) => !clearedStages.includes(s.stage)) ?? CAMPAIGN_STAGES[9];
@@ -146,9 +148,16 @@ export function WelcomeScreen({
           {FEATURED_CHAMPIONS.map((champ) => {
             const def = getCard(champ.id);
             return (
-              <div
+              <button
                 key={champ.id}
-                className={`group relative transition-transform duration-300 hover:-translate-y-2 hover:scale-105 hover:z-20 ${champ.rotate}`}
+                type="button"
+                onClick={() => {
+                  playSfx('click', sfxEnabled);
+                  setInspectCard(def);
+                }}
+                aria-label={`Inspect ${def.name}`}
+                title={`Click to inspect ${def.name}`}
+                className={`group relative cursor-pointer transition-transform duration-300 hover:-translate-y-2 hover:scale-105 hover:z-20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg ${champ.rotate}`}
               >
                 <div className="rounded-lg border border-amber-400/40 bg-slate-950 p-1 shadow-2xl">
                   <img
@@ -163,7 +172,7 @@ export function WelcomeScreen({
                 <div className="mt-2 hidden sm:block text-[10px] font-semibold uppercase tracking-wider text-slate-400 group-hover:text-amber-300 transition-colors">
                   {champ.order}
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -310,6 +319,14 @@ export function WelcomeScreen({
           </div>
         </div>
       </div>
+
+      {inspectCard && (
+        <CardInspectModal
+          card={inspectCard}
+          level={0}
+          onClose={() => setInspectCard(null)}
+        />
+      )}
     </div>
   );
 }

@@ -290,7 +290,7 @@ export function CardInspectModal({ card, level, unit, allies, onClose }: CardIns
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2.5 sm:p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2.5 sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

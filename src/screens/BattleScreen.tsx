@@ -9,6 +9,7 @@ import {
   Coins,
   Copy,
   Download,
+  Eye,
   FastForward,
   Flame,
   Pause,
@@ -446,6 +447,10 @@ export function BattleScreen({
   const [logOpen, setLogOpen] = useState(false);
   const [copiedLog, setCopiedLog] = useState(false);
   const [inspectUnitId, setInspectUnitId] = useState<string | null>(null);
+  const [inspectRewardCard, setInspectRewardCard] = useState<{
+    cardId: string;
+    level: number;
+  } | null>(null);
   const [inspectStatus, setInspectStatus] = useState<StatusInspectInfo | null>(null);
   const [summaryTab, setSummaryTab] = useState<'player' | 'enemy'>('player');
   const [victoryClaim, setVictoryClaim] = useState<VictoryClaimResult | null>(null);
@@ -1303,6 +1308,20 @@ export function BattleScreen({
                           }
                         }}
                       />
+                      {deployMode === 'manual' && isReadyNext && upcomingReadyPlayer.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setInspectUnitId(unit.instanceId);
+                          }}
+                          aria-label={`Inspect ${getCard(unit.definitionId).name}`}
+                          title="Inspect card"
+                          className="absolute top-6 right-1 p-1 rounded bg-slate-950/90 border border-slate-700 text-slate-200 hover:text-amber-300 transition-colors"
+                        >
+                          <Eye className="w-3 h-3" />
+                        </button>
+                      )}
                     </div>
                   );
                 })}
@@ -1337,17 +1356,9 @@ export function BattleScreen({
                     const isTopPriority =
                       deployMode === 'manual' && manualIdx === 0 && upcomingReadyPlayer.length > 1;
                     return (
-                      <button
+                      <div
                         key={unit.instanceId}
-                        type="button"
-                        onClick={() => {
-                          if (deployMode === 'manual' && isReadyNext && upcomingReadyPlayer.length > 1) {
-                            toggleManualPriority(unit.instanceId);
-                          } else {
-                            setInspectUnitId(unit.instanceId);
-                          }
-                        }}
-                        className={`w-full flex items-center gap-1.5 rounded-lg border p-1 text-left transition-colors ${
+                        className={`w-full flex items-center gap-1 rounded-lg border p-1 transition-colors ${
                           isTopPriority
                             ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/50'
                             : unit.currentCD === 0
@@ -1355,29 +1366,52 @@ export function BattleScreen({
                             : 'border-slate-800 bg-slate-950/80 hover:border-slate-600'
                         }`}
                       >
-                        <img
-                          src={cardImageUrl(def.id)}
-                          alt={def.name}
-                          className="pixelated w-7 h-9 object-cover rounded shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[11px] font-bold text-slate-100 truncate leading-tight">
-                            {def.name}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (deployMode === 'manual' && isReadyNext && upcomingReadyPlayer.length > 1) {
+                              toggleManualPriority(unit.instanceId);
+                            } else {
+                              setInspectUnitId(unit.instanceId);
+                            }
+                          }}
+                          className="flex items-center gap-1.5 min-w-0 flex-1 text-left"
+                        >
+                          <img
+                            src={cardImageUrl(def.id)}
+                            alt={def.name}
+                            className="pixelated w-7 h-9 object-cover rounded shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[11px] font-bold text-slate-100 truncate leading-tight">
+                              {def.name}
+                            </div>
+                            <div className="text-[9px] font-mono text-slate-400 tabular-nums leading-tight">
+                              ATK {unit.currentAtk} · HP {unit.currentHp}
+                            </div>
                           </div>
-                          <div className="text-[9px] font-mono text-slate-400 tabular-nums leading-tight">
-                            ATK {unit.currentAtk} · HP {unit.currentHp}
+                          <div className="text-right font-mono text-[10px] font-bold tabular-nums shrink-0">
+                            {deployMode === 'manual' && isReadyNext && manualIdx !== -1 ? (
+                              <span className="text-amber-300">#{manualIdx + 1}</span>
+                            ) : unit.currentCD === 0 ? (
+                              <span className="text-emerald-300">RDY</span>
+                            ) : (
+                              <span className="text-amber-300">CD {unit.currentCD}</span>
+                            )}
                           </div>
-                        </div>
-                        <div className="text-right font-mono text-[10px] font-bold tabular-nums shrink-0">
-                          {deployMode === 'manual' && isReadyNext && manualIdx !== -1 ? (
-                            <span className="text-amber-300">#{manualIdx + 1}</span>
-                          ) : unit.currentCD === 0 ? (
-                            <span className="text-emerald-300">RDY</span>
-                          ) : (
-                            <span className="text-amber-300">CD {unit.currentCD}</span>
-                          )}
-                        </div>
-                      </button>
+                        </button>
+                        {deployMode === 'manual' && isReadyNext && upcomingReadyPlayer.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setInspectUnitId(unit.instanceId)}
+                            aria-label={`Inspect ${def.name}`}
+                            title="Inspect card"
+                            className="p-1 rounded text-slate-400 hover:text-amber-300 shrink-0"
+                          >
+                            <Eye className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -1682,6 +1716,14 @@ export function BattleScreen({
         />
       )}
 
+      {inspectRewardCard && (
+        <CardInspectModal
+          card={getCard(inspectRewardCard.cardId)}
+          level={inspectRewardCard.level}
+          onClose={() => setInspectRewardCard(null)}
+        />
+      )}
+
       {/* Thief Retreat Confirmation Modal */}
       {confirmRetreatOpen && thiefEncounter && (
         <div
@@ -1777,7 +1819,14 @@ export function BattleScreen({
                       <Coins className="w-4 h-4" />+{thiefClaim.goldReturned.toLocaleString()}
                     </span>
                   </div>
-                  <div className="pt-2.5 border-t border-slate-800 flex items-center gap-3 text-left">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInspectRewardCard({ cardId: thiefClaim.cardDef.id, level: 0 })
+                    }
+                    className="w-full pt-2.5 border-t border-slate-800 flex items-center gap-3 text-left hover:opacity-90 transition-opacity"
+                    title={`Inspect ${thiefClaim.cardDef.name}`}
+                  >
                     <img
                       src={cardImageUrl(thiefClaim.cardDef.id)}
                       alt={thiefClaim.cardDef.name}
@@ -1794,7 +1843,7 @@ export function BattleScreen({
                         {'★'.repeat(thiefClaim.cardDef.stars)} · Lv 0
                       </div>
                     </div>
-                  </div>
+                  </button>
                 </div>
               ) : (
                 <div className="rounded-lg border border-rose-500/35 bg-rose-950/25 p-3.5 text-xs text-rose-200 leading-relaxed">
@@ -1892,7 +1941,12 @@ export function BattleScreen({
                   return (
                     <>
                       {top && (
-                        <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/40 bg-amber-950/20 p-2">
+                        <button
+                          type="button"
+                          onClick={() => setInspectUnitId(top.instanceId)}
+                          className="w-full flex items-center gap-2.5 rounded-lg border border-amber-500/40 hover:border-amber-400 bg-amber-950/20 p-2 text-left transition-colors"
+                          title={`Inspect ${getCard(top.definitionId).name}`}
+                        >
                           <img
                             src={cardImageUrl(top.definitionId)}
                             alt={getCard(top.definitionId).name}
@@ -1914,16 +1968,19 @@ export function BattleScreen({
                               </div>
                             )}
                           </div>
-                        </div>
+                        </button>
                       )}
 
                       <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
                         {rows.map((row) => {
                           const def = getCard(row.definitionId);
                           return (
-                            <div
+                            <button
                               key={row.instanceId}
-                              className="flex items-center justify-between gap-2 text-xs tabular-nums"
+                              type="button"
+                              onClick={() => setInspectUnitId(row.instanceId)}
+                              className="w-full flex items-center justify-between gap-2 rounded-md px-1 py-0.5 hover:bg-slate-800/70 text-xs tabular-nums text-left transition-colors"
+                              title={`Inspect ${def.name}`}
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 <img
@@ -1941,7 +1998,7 @@ export function BattleScreen({
                                   {row.healingDone.toLocaleString()} HEAL
                                 </span>
                               </div>
-                            </div>
+                            </button>
                           );
                         })}
                       </div>

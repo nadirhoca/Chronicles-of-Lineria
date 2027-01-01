@@ -829,7 +829,12 @@ export function PvpBattleScreen({
                           )}
                         </div>
                       ) : stagedDef && stagedUnit ? (
-                        <div className="w-full h-full flex flex-col items-center justify-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setInspectUnitId(stagedUnit.instanceId)}
+                          title={`Inspect ${stagedDef.name}`}
+                          className="w-full h-full flex flex-col items-center justify-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 text-center hover:opacity-90 transition-opacity"
+                        >
                           <img
                             src={cardImageUrl(stagedDef.id)}
                             alt={stagedDef.name}
@@ -841,7 +846,7 @@ export function PvpBattleScreen({
                           <div className="text-[8px] sm:text-[9px] font-mono text-emerald-300/90 leading-none">
                             STAGED
                           </div>
-                        </div>
+                        </button>
                       ) : (
                         <button
                           type="button"
@@ -1141,11 +1146,9 @@ export function PvpBattleScreen({
                       isMyTurn && armedPowerup?.effect === 'haste_queue' && unit.currentCD > 0;
                     const isSparkTargeted = stagedPowerup?.targetInstanceId === unit.instanceId;
                     return (
-                      <button
+                      <div
                         key={unit.instanceId}
-                        type="button"
-                        onClick={() => handleSelectCoolingCard(unit)}
-                        className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 ml:px-1.5 ml:py-1 text-left transition-all ml:w-full ${
+                        className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 ml:px-1.5 ml:py-1 transition-all ml:w-full ${
                           isSparkTargetable
                             ? 'border-amber-400 bg-amber-500/20 ring-2 ring-amber-400/50'
                             : isSparkTargeted
@@ -1153,28 +1156,45 @@ export function PvpBattleScreen({
                             : 'border-slate-800 hover:border-slate-600 bg-slate-950/80'
                         }`}
                       >
-                        <img
-                          src={cardImageUrl(def.id)}
-                          alt={def.name}
-                          className="pixelated w-7 h-9 ml:w-6 ml:h-8 object-cover rounded shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[11px] ml:text-[10px] font-semibold text-slate-200 max-w-[92px] ml:max-w-none truncate leading-tight">
-                            {def.name}
+                        <button
+                          type="button"
+                          onClick={() => handleSelectCoolingCard(unit)}
+                          className="flex items-center gap-1.5 text-left min-w-0 flex-1"
+                        >
+                          <img
+                            src={cardImageUrl(def.id)}
+                            alt={def.name}
+                            className="pixelated w-7 h-9 ml:w-6 ml:h-8 object-cover rounded shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[11px] ml:text-[10px] font-semibold text-slate-200 max-w-[92px] ml:max-w-none truncate leading-tight">
+                              {def.name}
+                            </div>
+                            <div className="text-[10px] ml:text-[9px] font-mono font-bold tabular-nums leading-tight">
+                              {unit.currentCD === 0 ? (
+                                <span className="text-amber-300">CD 0 (Wait Full)</span>
+                              ) : isSparkTargeted ? (
+                                <span className="text-amber-300">
+                                  CD {unit.currentCD} → {Math.max(0, unit.currentCD - 2)}
+                                </span>
+                              ) : (
+                                <span className="text-sky-300">CD {unit.currentCD}</span>
+                              )}
+                            </div>
                           </div>
-                          <div className="text-[10px] ml:text-[9px] font-mono font-bold tabular-nums leading-tight">
-                            {unit.currentCD === 0 ? (
-                              <span className="text-amber-300">CD 0 (Wait Full)</span>
-                            ) : isSparkTargeted ? (
-                              <span className="text-amber-300">
-                                CD {unit.currentCD} → {Math.max(0, unit.currentCD - 2)}
-                              </span>
-                            ) : (
-                              <span className="text-sky-300">CD {unit.currentCD}</span>
-                            )}
-                          </div>
-                        </div>
-                      </button>
+                        </button>
+                        {isSparkTargetable && (
+                          <button
+                            type="button"
+                            onClick={() => setInspectUnitId(unit.instanceId)}
+                            aria-label={`Inspect ${def.name}`}
+                            title="Inspect card"
+                            className="p-1 rounded text-slate-400 hover:text-amber-300 shrink-0"
+                          >
+                            <Eye className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -1470,7 +1490,12 @@ export function PvpBattleScreen({
                 return (
                   <>
                     {top && (
-                      <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/40 bg-amber-950/20 p-2">
+                      <button
+                        type="button"
+                        onClick={() => setInspectUnitId(top.instanceId)}
+                        className="w-full flex items-center gap-2.5 rounded-lg border border-amber-500/40 hover:border-amber-400 bg-amber-950/20 p-2 text-left transition-colors"
+                        title={`Inspect ${getCard(top.definitionId).name}`}
+                      >
                         <img
                           src={cardImageUrl(top.definitionId)}
                           alt={getCard(top.definitionId).name}
@@ -1492,16 +1517,19 @@ export function PvpBattleScreen({
                             </div>
                           )}
                         </div>
-                      </div>
+                      </button>
                     )}
 
                     <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
                       {rows.map((row) => {
                         const def = getCard(row.definitionId);
                         return (
-                          <div
+                          <button
                             key={row.instanceId}
-                            className="flex items-center justify-between gap-2 text-xs tabular-nums"
+                            type="button"
+                            onClick={() => setInspectUnitId(row.instanceId)}
+                            className="w-full flex items-center justify-between gap-2 rounded-md px-1 py-0.5 hover:bg-slate-800/70 text-xs tabular-nums text-left transition-colors"
+                            title={`Inspect ${def.name}`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               <img
@@ -1519,7 +1547,7 @@ export function PvpBattleScreen({
                                 {row.healingDone.toLocaleString()} HEAL
                               </span>
                             </div>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>

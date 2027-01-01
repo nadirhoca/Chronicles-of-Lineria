@@ -8,7 +8,6 @@ import {
   Clock,
   Copy,
   Edit3,
-  Eye,
   Heart,
   Layers,
   Link2,
@@ -330,23 +329,6 @@ export function FreeDuelScreen({
     const next = [...deckCardIds];
     next.splice(index, 1);
     onChangeDeckCardIds(next);
-  };
-
-  const handleCardTileTap = (card: CardDefinition) => {
-    if (localLocked) {
-      setInspectCard(card);
-      return;
-    }
-    const copies = deckCopyCounts[card.id] ?? 0;
-    if (rules.singleton && copies > 0) {
-      handleRemoveOneCard(card.id);
-      return;
-    }
-    if (getAddBlockReason(card) === null) {
-      handleAddCard(card);
-    } else if (copies > 0) {
-      handleRemoveOneCard(card.id);
-    }
   };
 
   const handleAutoBuild = (archetype: FreeDuelAutoArchetype) => {
@@ -822,10 +804,9 @@ export function FreeDuelScreen({
                           >
                             <button
                               type="button"
-                              disabled={localLocked}
-                              onClick={() => handleRemoveAtIndex(idx)}
-                              className="flex items-center gap-1.5 text-left disabled:cursor-default min-w-0"
-                              title={localLocked ? def.name : `Remove ${def.name}`}
+                              onClick={() => setInspectCard(def)}
+                              className="flex items-center gap-1.5 text-left min-w-0 hover:opacity-90 transition-opacity"
+                              title={`Inspect ${def.name}`}
                             >
                               <img
                                 src={cardImageUrl(def.id)}
@@ -841,14 +822,17 @@ export function FreeDuelScreen({
                                 </div>
                               </div>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setInspectCard(def)}
-                              className="p-1 rounded text-slate-500 hover:text-amber-300 shrink-0"
-                              aria-label={`Inspect ${def.name}`}
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
+                            {!localLocked && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveAtIndex(idx)}
+                                className="p-1 rounded text-slate-500 hover:text-rose-300 shrink-0"
+                                aria-label={`Remove ${def.name}`}
+                                title={`Remove ${def.name}`}
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         );
                       })}
@@ -986,22 +970,9 @@ export function FreeDuelScreen({
                               variant="full"
                               selected={copies > 0}
                               dimmed={dimmed}
-                              onClick={() => handleCardTileTap(card)}
+                              onClick={() => setInspectCard(card)}
                               className="w-full"
                             />
-                            {/* Inspect Modal Icon */}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setInspectCard(card);
-                              }}
-                              aria-label={`Inspect ${card.name}`}
-                              title="Inspect card details"
-                              className="absolute top-1.5 left-1.5 p-1.5 rounded-md bg-slate-950/85 hover:bg-slate-900 border border-slate-700 text-slate-200 hover:text-amber-300 transition-colors"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
 
                             {copies > 0 && (
                               <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 text-[10px] font-mono font-extrabold tabular-nums pointer-events-none">
