@@ -556,3 +556,52 @@ Friend PvP runs 100% client-side over WebRTC (`trystero`) with 6-character room 
 - **60-Second Rival Disconnect Handling:** If the rival remains disconnected for `60` continuous seconds during a P2P duel, the duel ends immediately and presents **"Claim win"** or **"Leave"**.
 - **Manual Turn (`30s` timer):** Choose up to `1` card (`2` with `Tactical Overdrive`) + exact empty Arena slot `0..4`, optionally trigger `1` owned Powerup, and confirm. Both peers execute the exact same `stepPvpTurnDetailed(state, action)` deterministically using `skillResolver.ts` (all 43 skills, `5★` Legendary Resolve, Turn-12 Fatigue). Awards **0 permanent Gold/XP/cards**, with synced **Rematch (Back to Wait Lounge)** and **Exit to Main Menu**.
 
+---
+
+## 14. Free Duel Mode — Custom-Rules Constructed Skirmish (Solo AI & 1v1 P2P)
+
+Free Duel lets players jump directly into the 3-Zone Manual Arena (`src/engine/pvpEngine.ts` + `src/screens/PvpBattleScreen.tsx`) with **all 100 cards unlocked** (regardless of Solo Campaign collection), **zero prep phase**, **zero powerups**, and **zero impact** on `chronicles-of-lineria-save-v1`.
+
+### Pure Rules, Validation & AI Deck Builder (`src/engine/freeDuel.ts`)
+- **Rule Dimensions (`FreeDuelRules`):**
+  - `costCap`: `30 | 60 | 100 | 150 | null` (`null` = Unlimited).
+  - `cardLevel`: `0 | 5 | 10` applied uniformly to every card.
+  - `starMode`: `'hierarchy'` (max `1×5★`, `2×4★`, `3×3★`, unlimited `1★–2★`) or `'custom'` (any non-empty subset of `[1, 2, 3, 4, 5]`).
+  - `allowedFactions`: non-empty subset of `['kingdom', 'forest', 'earth', 'air']`.
+  - `singleton`: `true` (max `1` copy per `cardId`) or `false` (max `2` copies per `cardId`).
+  - `mirrorMatch`: `boolean` (default `false`; in Solo AI the AI mirrors the player's deck, in P2P only the Host locks the shared deck).
+  - `minCards = 3`, `maxCards = 10`, `heroHpMode`: `'fast' | 'auto' | 'epic'` (default `'auto'`), optional `duelTurnSeconds`: `20 | 30 | 45` (default `30`).
+- **5 Built-In Presets (`FREE_DUEL_PRESETS`):**
+  1. **Standard Hierarchy** (default): Cost `60`, Lv `10`, Hierarchy (`1×5★, 2×4★, 3×3★`), all factions, Singleton, Auto HP (`4,000`).
+  2. **Grand Army**: Cost `100`, Lv `10`, Hierarchy, all factions, Singleton, Auto HP (`6,800`).
+  3. **Peasant War**: Cost `30`, Lv `10`, Custom `1★–2★`, all factions, Singleton, Auto HP (`1,900`).
+  4. **Pure 3★ Tactical**: Cost `60`, Lv `10`, Custom `3★` only, all factions, Singleton, Auto HP (`3,600`).
+  5. **Titan Chaos**: Unlimited Cost, Lv `10`, Custom `1★–5★`, all factions, Singleton, Auto HP (`14,000`).
+- **Hero Max HP Formula (`computeFreeDuelHeroMaxHp`):**
+  - `baseByCost`: `30 → 2400`, `60 → 4000`, `100 → 6800`, `150 → 10200`, `Unlimited → 14000`.
+  - `levelMul`: `Lv 0 → 0.6`, `Lv 5 → 0.8`, `Lv 10 → 1.0`.
+  - `starMul`: `1.0` for `'hierarchy'`; for `'custom'` based on highest allowed star (`1★ → 0.65`, `2★ → 0.8`, `3★ → 0.9`, `4★/5★ → 1.0`), guarded against empty `allowedStars`.
+  - `modeMul`: `fast → 0.75`, `auto → 1.0`, `epic → 1.35`.
+  - `HeroMaxHp = max(1000, round((baseByCost * levelMul * starMul * modeMul) / 50) * 50)`.
+- **Validation & Feasibility (`validateFreeDuelRules`, `validateFreeDuelDeck`):**
+  - Rejects impossible rule combinations (empty factions/stars, fewer than `3` legal card slots, or 3 cheapest legal slots exceeding `costCap`) with a clear player-facing reason.
+  - Decks are validated exclusively by `validateFreeDuelDeck(cardIds, rules)` (never Blitz's `validatePvpLoadout`), and converted into `PvpPlayerConfig` locally via `buildFreeDuelPlayerConfig(name, cardIds, rules, sideTag)` (`level: 20`, `maxHp: computeFreeDuelHeroMaxHp(rules)`, `powerups: []`, distinct per-side `instanceId`s so Mirror Matches never collide).
+- **Deterministic Builders (`buildAiFreeDuelDeck`, `autoBuildFreeDuelDeck`):**
+  - Pure `mulberry32` seeded builders supporting `'balanced' | 'aggro' | 'control' | 'random'` archetypes with feasibility lookahead so every valid ruleset produces a legal `3–10` card deck.
+
+### Saved Custom Decks (`src/utils/freeDuelDecksStorage.ts`)
+- Stored under dedicated key `'chronicles-of-lineria-free-duel-decks-v1'` (completely separate from `chronicles-of-lineria-save-v1`) with an in-memory fallback for headless tests.
+- Supports up to **5 named decks** (save, load, rename, delete). Loading a saved deck highlights any cards illegal under the current rules and offers a one-click **"Strip Illegal Cards"** button.
+
+### P2P Protocol Extensions & Rematch (`src/utils/pvpTransport.ts`, `src/screens/FreeDuelScreen.tsx`)
+- **Additive Protocol Messages:**
+  - `JOIN` adds optional `roomMode?: 'blitz' | 'free_duel'`. Guests joining via `?pvp=CODE` or a 6-character code auto-route into Free Duel or Blitz Wait Lounge based on Host's `JOIN`/`FREE_DUEL_CONFIG`/`LOBBY_CONFIG`.
+  - `FREE_DUEL_CONFIG`: Host syncs `FreeDuelRules` (resetting Ready toggles when changed).
+  - `START_FREE_DUEL_BUILD`: Host broadcasts `matchSeed`, `gameVersion`, and finalized `rules` when both peers are Ready ✓.
+  - `FREE_DUEL_LOCK`: Sends `{ cardIds: string[] }` (never raw `PvpPlayerConfig`). Receiver validates `validateFreeDuelDeck(cardIds, rules)` and constructs both `PvpPlayerConfig`s locally.
+- **Mirror Match Enforcement:** When `rules.mirrorMatch` is enabled in P2P, only the Host builds and sends `FREE_DUEL_LOCK`; the Guest sees a waiting card, validates the Host's `cardIds`, and both peers battle with the identical deck.
+- **Rematch Flow:**
+  - **Solo vs AI:** Post-duel offers **"Instant Rematch (Same Decks)"** (fresh seed, immediate battle) and **"Edit Deck / Rules"** (returns to Free Duel Deck Builder).
+  - **1v1 Friend P2P:** When both peers agree on `REMATCH`, both return to the Free Duel Rulemaker & Wait Lounge with their previous decks preserved for quick edits or re-lock.
+
+

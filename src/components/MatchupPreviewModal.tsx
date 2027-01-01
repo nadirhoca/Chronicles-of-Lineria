@@ -53,29 +53,29 @@ export function MatchupPreviewModal({
         aria-label={`Stage ${stage.stage} matchup preview`}
       >
         <div
-          className="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-xl border border-slate-700 bg-[#101624] p-4 sm:p-6 shadow-2xl space-y-5"
+          className="w-full max-w-3xl max-h-[92dvh] overflow-y-auto thin-scroll rounded-xl border border-slate-700 bg-[#101624] p-4 sm:p-6 ml:p-3.5 shadow-2xl space-y-4 sm:space-y-5 ml:space-y-3"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+          <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3 ml:pb-2">
             <div>
               <div className="text-xs font-semibold text-amber-300">
                 Stage {stage.stage} · Pre-Battle Matchup
               </div>
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-100">
+              <h2 className="font-display text-xl sm:text-2xl ml:text-lg font-bold text-slate-100">
                 {stage.name}
               </h2>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
               aria-label="Close matchup preview"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 ml:grid-cols-2 gap-3 sm:gap-4">
             {/* Player Deck Column */}
             <div className="rounded-lg border border-emerald-500/35 bg-emerald-950/15 p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">

@@ -83,6 +83,9 @@ interface PvpBattleScreenProps {
   incomingAck: IncomingPvpAckEnvelope | null;
   rivalWantsRematch: boolean;
   localWantsRematch: boolean;
+  modeLabel?: string;
+  rematchLabel?: string;
+  onEditDeckOrRules?: () => void;
   onSendTurnAction: (packet: PvpTurnActionPacket) => void;
   onSendTurnAck: (ack: PvpTurnAckPacket) => void;
   onRequestRematch: () => void;
@@ -101,6 +104,9 @@ export function PvpBattleScreen({
   incomingAck,
   rivalWantsRematch,
   localWantsRematch,
+  modeLabel = 'Friend Duel',
+  rematchLabel,
+  onEditDeckOrRules,
   onSendTurnAction,
   onSendTurnAck,
   onRequestRematch,
@@ -567,16 +573,16 @@ export function PvpBattleScreen({
   }, [stagedPowerup, selfState.powerups]);
 
   return (
-    <div className="min-h-screen bg-[#080d18] text-slate-100 flex flex-col">
+    <div className="min-h-screen ml:h-[100dvh] ml:overflow-hidden bg-[#080d18] text-slate-100 flex flex-col">
       {/* Compact Sticky Match HUD */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0d1424]/95 backdrop-blur-md px-3 sm:px-5 py-2">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 text-xs">
+      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0d1424]/95 backdrop-blur-md px-2.5 sm:px-5 ml:py-1 safe-x py-2 shrink-0">
+        <div className="max-w-6xl ml:max-w-none mx-auto flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <span className="font-display font-bold text-amber-300 whitespace-nowrap">
+            <span className="font-display font-bold text-amber-300 whitespace-nowrap ml:text-[11px]">
               Turn {battle.turn}
             </span>
             <span
-              className={`px-2 py-0.5 rounded-md font-bold text-[11px] whitespace-nowrap ${
+              className={`px-2 py-0.5 rounded-md font-bold text-[11px] ml:text-[10px] whitespace-nowrap truncate max-w-[155px] sm:max-w-none ${
                 isMyTurn
                   ? 'bg-emerald-500/20 border border-emerald-500/50 text-emerald-200'
                   : 'bg-rose-500/20 border border-rose-500/40 text-rose-200'
@@ -594,11 +600,11 @@ export function PvpBattleScreen({
             </span>
             {!duelHalted && (
               <span
-                className={`inline-flex items-center gap-1 font-mono font-bold tabular-nums whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 font-mono font-bold tabular-nums whitespace-nowrap ml:text-[11px] ${
                   timerUrgent ? 'text-rose-400 animate-pulse' : 'text-slate-200'
                 }`}
               >
-                <Clock className="w-3.5 h-3.5" />
+                <Clock className="w-3.5 h-3.5 ml:w-3 ml:h-3" />
                 {Math.ceil(turnRemaining)}s
               </span>
             )}
@@ -606,8 +612,8 @@ export function PvpBattleScreen({
 
           <div className="flex items-center gap-1.5 shrink-0">
             {!isAiPractice && !peerConnected && !duelHalted && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-rose-400 font-semibold mr-1 tabular-nums">
-                <WifiOff className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center gap-1 text-[11px] ml:text-[10px] text-rose-400 font-semibold mr-1 tabular-nums">
+                <WifiOff className="w-3.5 h-3.5 ml:w-3 ml:h-3" />
                 <span>
                   Offline · {Math.ceil(disconnectState.remainingSeconds)}s
                 </span>
@@ -616,246 +622,302 @@ export function PvpBattleScreen({
             <button
               type="button"
               onClick={() => setLogOpen((o) => !o)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-[11px] font-semibold text-slate-200 whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 ml:py-1 ml:px-2 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-[11px] ml:text-[10px] font-semibold text-slate-200 whitespace-nowrap"
             >
-              <ScrollText className="w-3.5 h-3.5 text-amber-300" />
+              <ScrollText className="w-3.5 h-3.5 ml:w-3 ml:h-3 text-amber-300" />
               <span className="hidden sm:inline">Log</span>
             </button>
             <button
               type="button"
               onClick={() => setConfirmExitOpen(true)}
-              className="p-1.5 rounded-lg border border-slate-700 hover:border-rose-500/60 text-slate-400 hover:text-rose-300"
+              className="p-1.5 ml:p-1 rounded-lg border border-slate-700 hover:border-rose-500/60 text-slate-400 hover:text-rose-300"
               aria-label="Leave Duel"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3.5 h-3.5 ml:w-3 ml:h-3" />
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-2.5 sm:px-5 py-3 sm:py-4 space-y-3">
-        {/* RIVAL HERO BAR (TOP) */}
-        <section className="rounded-xl border border-rose-500/35 bg-[#121826] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center justify-between sm:justify-start gap-3 min-w-0">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-display text-sm sm:text-base font-bold text-rose-200 truncate">
-                  {rivalState.name}
-                </span>
-                <span className="font-mono text-[11px] text-slate-400 tabular-nums shrink-0">
-                  Lv {rivalState.level}
-                </span>
-                {battle.firstPlayer === rivalSide && (
-                  <span className="text-[10px] font-bold text-amber-300 uppercase">1st</span>
-                )}
-              </div>
-              <div className="text-[11px] text-slate-400 font-mono tabular-nums flex flex-wrap gap-x-3">
-                <span>Reserve {rivalState.reserveDeck.length}</span>
-                <span>Zone 1 Cooling {rivalState.deck.length}</span>
-                <span>Wait {rivalState.hand.length}/{PVP_WAIT_ZONE_CAP}</span>
-                <span>Powerups {rivalState.powerups.filter((p) => !p.used).length}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="w-full sm:w-64 space-y-1 relative">
-            <div className="flex items-center justify-between text-xs font-mono tabular-nums">
-              <span className="inline-flex items-center gap-1 text-rose-300 font-bold">
-                <Heart className="w-3.5 h-3.5 fill-rose-500/30" />
-                {rivalState.currentHp.toLocaleString()} / {rivalState.maxHp.toLocaleString()}
-              </span>
-              <span className="text-slate-400">{rivalHpPct}%</span>
-            </div>
-            <div className="h-2.5 rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-300"
-                style={{ width: `${rivalHpPct}%` }}
-              />
-            </div>
-            {rivalHeroEvents.length > 0 && (
-              <div
-                key={`rival-hero-${animKey}`}
-                className="animate-float-up pointer-events-none absolute -top-2 right-1 font-mono text-xs font-extrabold text-rose-300 drop-shadow"
-              >
-                {rivalHeroEvents.map((e) => e.label).join(' ')}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* ZONE 3 — FIXED 5-SLOT POSITIONAL BATTLE ARENA */}
-        <section className="rounded-xl border border-slate-800 bg-[radial-gradient(ellipse_at_center,_rgba(30,41,59,0.55),_rgba(9,13,24,0.98))] p-2.5 sm:p-4 space-y-3">
-          {/* Rival 5 Fixed Positional Slots */}
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-rose-300/80 mb-1.5 flex items-center justify-between">
-              <span>Rival Arena · Fixed Slots 1–5</span>
-              <span className="font-mono text-slate-500">No compaction on death</span>
-            </div>
-            <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
-              {Array.from({ length: PVP_ARENA_SLOTS }, (_, slotIdx) => {
-                const unit = rivalState.battlefield[slotIdx];
-                return (
-                  <div
-                    key={`rival-slot-${slotIdx}`}
-                    className="min-h-[124px] sm:min-h-[172px] rounded-lg border border-slate-800/90 bg-slate-950/60 p-1 flex flex-col items-center justify-center relative"
-                  >
-                    <span className="absolute top-1 left-1.5 text-[9px] font-mono text-slate-600 pointer-events-none">
-                      {slotIdx + 1}
-                    </span>
-                    {unit ? (
-                      <div className="w-full">
-                        <BattleUnitTile
-                          unit={unit}
-                          side="enemy"
-                          slotIndex={slotIdx}
-                          events={lastEvents}
-                          animKey={animKey}
-                          onInspect={(u) => setInspectUnitId(u.instanceId)}
-                          onInspectStatus={(info) => setInspectStatus(info)}
-                        />
-                      </div>
-                    ) : (
-                      <span className="text-[10px] font-mono text-slate-700">Empty</span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Lane Divider */}
-          <div className="flex items-center gap-2 text-[10px] font-mono text-slate-500">
-            <div className="h-px flex-1 bg-slate-800" />
-            <span>FRONT LINE · OPPOSING LANES 1–5</span>
-            <div className="h-px flex-1 bg-slate-800" />
-          </div>
-
-          {/* Local Player 5 Fixed Positional Slots */}
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/80 mb-1.5 flex items-center justify-between">
-              <span>Your Arena · Fixed Slots 1–5</span>
-              <span className="text-amber-200/90">
-                {armedPowerup?.effect === 'ally_shield'
-                  ? 'Tap a living ally for +220 Shield'
-                  : selectedHandId
-                  ? 'Tap a glowing empty slot to deploy'
-                  : isMyTurn
-                  ? `Deploy up to ${maxDeploysThisTurn} card${maxDeploysThisTurn > 1 ? 's' : ''}`
-                  : 'Awaiting Rival action...'}
-              </span>
-            </div>
-            <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
-              {Array.from({ length: PVP_ARENA_SLOTS }, (_, slotIdx) => {
-                const unit = selfState.battlefield[slotIdx];
-                const stagedCmd = stagedBySlot.get(slotIdx);
-                const stagedUnit = stagedCmd
-                  ? selfState.hand.find((h) => h.instanceId === stagedCmd.instanceId)
-                  : null;
-                const stagedDef = stagedUnit ? getCard(stagedUnit.definitionId) : null;
-
-                const isShieldTargetable =
-                  isMyTurn && armedPowerup?.effect === 'ally_shield' && unit !== null && unit.currentHp > 0;
-                const isDeployTargetable = isMyTurn && selectedHandId !== null && unit === null;
-                const isShieldTargeted =
-                  stagedPowerup?.targetInstanceId !== undefined &&
-                  unit?.instanceId === stagedPowerup.targetInstanceId;
-
-                return (
-                  <div
-                    key={`self-slot-${slotIdx}`}
-                    onClick={() => {
-                      if (isShieldTargetable || (!unit && (isDeployTargetable || stagedCmd))) {
-                        handleSelectArenaSlot(slotIdx);
-                      }
-                    }}
-                    className={`min-h-[124px] sm:min-h-[172px] rounded-lg border p-1 flex flex-col items-center justify-center relative transition-all ${
-                      isShieldTargetable
-                        ? 'border-sky-400 bg-sky-500/15 ring-2 ring-sky-400/60 cursor-pointer'
-                        : isShieldTargeted
-                        ? 'border-sky-400 bg-sky-950/35 ring-1 ring-sky-400/70'
-                        : isDeployTargetable
-                        ? 'border-amber-400 bg-amber-500/15 ring-2 ring-amber-400/50 cursor-pointer hover:bg-amber-500/25'
-                        : stagedCmd
-                        ? 'border-emerald-400/75 bg-emerald-950/30 cursor-pointer'
-                        : 'border-slate-800/90 bg-slate-950/60'
-                    }`}
-                  >
-                    <span className="absolute top-1 left-1.5 text-[9px] font-mono text-slate-500 pointer-events-none">
-                      {slotIdx + 1}
-                    </span>
-
-                    {unit ? (
-                      <div className="w-full relative">
-                        <BattleUnitTile
-                          unit={unit}
-                          side="player"
-                          slotIndex={slotIdx}
-                          events={lastEvents}
-                          animKey={animKey}
-                          onInspect={(u) => {
-                            if (isShieldTargetable) {
-                              handleSelectArenaSlot(slotIdx);
-                            } else {
-                              setInspectUnitId(u.instanceId);
-                            }
-                          }}
-                          onInspectStatus={(info) => setInspectStatus(info)}
-                        />
-                        {isShieldTargeted && (
-                          <div className="absolute inset-x-1 bottom-1 rounded bg-sky-500/90 text-slate-950 text-[9px] font-extrabold text-center py-0.5 pointer-events-none">
-                            +220 SHIELD
-                          </div>
-                        )}
-                      </div>
-                    ) : stagedDef && stagedUnit ? (
-                      <div className="w-full h-full flex flex-col items-center justify-center gap-1 p-1 text-center">
-                        <img
-                          src={cardImageUrl(stagedDef.id)}
-                          alt={stagedDef.name}
-                          className="pixelated w-11 h-14 sm:w-14 sm:h-18 object-cover rounded border border-emerald-400/70"
-                        />
-                        <div className="text-[10px] font-bold text-emerald-200 truncate w-full">
-                          {stagedDef.name}
-                        </div>
-                        <div className="text-[9px] font-mono text-emerald-300/90">
-                          STAGED · tap to clear
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={!isDeployTargetable}
-                        onClick={() => handleSelectArenaSlot(slotIdx)}
-                        className="w-full h-full flex flex-col items-center justify-center text-[10px] font-mono text-slate-600 disabled:cursor-default"
-                      >
-                        {isDeployTargetable ? (
-                          <span className="text-amber-300 font-bold">+ Slot {slotIdx + 1}</span>
-                        ) : (
-                          <span>Empty</span>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* LOCAL PLAYER HERO BAR + TURN ACTIONS */}
-        <section className="rounded-xl border border-emerald-500/35 bg-[#121826] p-3 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-3 min-w-0">
+      <main className="flex-1 max-w-6xl ml:max-w-none w-full mx-auto px-2 sm:px-5 py-2.5 sm:py-4 space-y-2.5 sm:space-y-3 ml:space-y-0 ml:py-1.5 ml:min-h-0 ml:overflow-hidden ml:grid ml:grid-cols-[minmax(0,1fr)_212px] mlw:grid-cols-[minmax(0,1fr)_250px] ml:gap-2 safe-x safe-b">
+        {/* LEFT COLUMN (Desktop/Portrait: stacked top; Mobile Landscape: full-height Arena column) */}
+        <div className="space-y-2.5 sm:space-y-3 ml:space-y-0 ml:flex ml:flex-col ml:min-h-0 ml:gap-1 ml:overflow-hidden">
+          {/* RIVAL HERO BAR (TOP) */}
+          <section className="rounded-xl ml:rounded-lg border border-rose-500/35 bg-[#121826] p-2.5 sm:p-3 ml:px-2 ml:py-1 flex flex-col sm:flex-row sm:items-center ml:flex-row ml:items-center justify-between gap-2 sm:gap-2.5 ml:gap-2 ml:shrink-0">
+            <div className="flex items-center justify-between sm:justify-start gap-2 sm:gap-3 min-w-0">
               <div className="min-w-0">
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <span className="font-display text-sm sm:text-base ml:text-xs font-bold text-rose-200 truncate">
+                    {rivalState.name}
+                  </span>
+                  <span className="font-mono text-[11px] ml:text-[10px] text-slate-400 tabular-nums shrink-0">
+                    Lv {rivalState.level}
+                  </span>
+                  {battle.firstPlayer === rivalSide && (
+                    <span className="text-[10px] font-bold text-amber-300 uppercase shrink-0">1st</span>
+                  )}
+                </div>
+                <div className="text-[11px] ml:text-[9px] text-slate-400 font-mono tabular-nums flex flex-wrap gap-x-2.5 ml:gap-x-2 leading-tight">
+                  <span>Rsv {rivalState.reserveDeck.length}</span>
+                  <span>Q1 {rivalState.deck.length}</span>
+                  <span>Wait {rivalState.hand.length}/{PVP_WAIT_ZONE_CAP}</span>
+                  {rivalState.powerups.length > 0 && (
+                    <span>Pwr {rivalState.powerups.filter((p) => !p.used).length}</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="w-full sm:w-64 ml:w-44 space-y-1 ml:space-y-0.5 relative shrink-0">
+              <div className="flex items-center justify-between text-xs ml:text-[10px] font-mono tabular-nums leading-none">
+                <span className="inline-flex items-center gap-1 text-rose-300 font-bold">
+                  <Heart className="w-3.5 h-3.5 ml:w-2.5 ml:h-2.5 fill-rose-500/30" />
+                  {rivalState.currentHp.toLocaleString()} / {rivalState.maxHp.toLocaleString()}
+                </span>
+                <span className="text-slate-400">{rivalHpPct}%</span>
+              </div>
+              <div className="h-2.5 ml:h-1.5 rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-300"
+                  style={{ width: `${rivalHpPct}%` }}
+                />
+              </div>
+              {rivalHeroEvents.length > 0 && (
+                <div
+                  key={`rival-hero-${animKey}`}
+                  className="animate-float-text pointer-events-none absolute -top-2 right-1 font-mono text-xs font-extrabold text-rose-300 drop-shadow"
+                >
+                  {rivalHeroEvents.map((e) => e.label).join(' ')}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* ZONE 3 — FIXED 5-SLOT POSITIONAL BATTLE ARENA */}
+          <section className="rounded-xl ml:rounded-lg border border-slate-800 bg-[radial-gradient(ellipse_at_center,_rgba(30,41,59,0.55),_rgba(9,13,24,0.98))] p-2 sm:p-4 ml:p-1.5 space-y-2.5 sm:space-y-3 ml:space-y-1 ml:flex-1 ml:min-h-0 ml:flex ml:flex-col">
+            {/* Rival 5 Fixed Positional Slots */}
+            <div className="ml:flex-1 ml:min-h-0 ml:flex ml:flex-col">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-rose-300/80 mb-1.5 flex items-center justify-between ml:hidden">
+                <span>Rival Arena · Fixed Slots 1–5</span>
+                <span className="font-mono text-slate-500 hidden sm:inline">No compaction on death</span>
+              </div>
+              <div className="grid grid-cols-5 gap-1 sm:gap-2.5 ml:gap-1 ml:flex-1 ml:min-h-0">
+                {Array.from({ length: PVP_ARENA_SLOTS }, (_, slotIdx) => {
+                  const unit = rivalState.battlefield[slotIdx];
+                  return (
+                    <div
+                      key={`rival-slot-${slotIdx}`}
+                      className="min-h-[108px] sm:min-h-[172px] ml:min-h-0 ml:h-full rounded-lg border border-slate-800/90 bg-slate-950/60 p-0.5 sm:p-1 ml:p-0.5 flex flex-col items-center justify-center relative overflow-hidden"
+                    >
+                      <span className="absolute top-0.5 left-1 text-[8px] sm:text-[9px] font-mono text-slate-600 pointer-events-none z-10">
+                        {slotIdx + 1}
+                      </span>
+                      {unit ? (
+                        <div className="w-full ml:h-full">
+                          <BattleUnitTile
+                            unit={unit}
+                            side="enemy"
+                            slotIndex={slotIdx}
+                            events={lastEvents}
+                            animKey={animKey}
+                            onInspect={(u) => setInspectUnitId(u.instanceId)}
+                            onInspectStatus={(info) => setInspectStatus(info)}
+                          />
+                        </div>
+                      ) : (
+                        <span className="text-[9px] sm:text-[10px] font-mono text-slate-700">Empty</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Lane Divider */}
+            <div className="flex items-center gap-2 text-[10px] ml:text-[9px] font-mono text-slate-500 ml:shrink-0">
+              <div className="h-px flex-1 bg-slate-800" />
+              <span className="ml:hidden">FRONT LINE · LANES 1–5</span>
+              <span className="hidden ml:inline text-amber-200/90 truncate">
+                {armedPowerup?.effect === 'ally_shield'
+                  ? 'Tap ally for +220 Shield'
+                  : selectedHandId
+                  ? 'Tap glowing empty slot to deploy'
+                  : isMyTurn
+                  ? `LANES 1–5 · Deploy up to ${maxDeploysThisTurn}`
+                  : `LANES 1–5 · Awaiting ${rivalState.name}...`}
+              </span>
+              <div className="h-px flex-1 bg-slate-800" />
+            </div>
+
+            {/* Local Player 5 Fixed Positional Slots */}
+            <div className="ml:flex-1 ml:min-h-0 ml:flex ml:flex-col">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/80 mb-1.5 flex items-center justify-between gap-2 ml:hidden">
+                <span>Your Arena · Slots 1–5</span>
+                <span className="text-amber-200/90 truncate">
+                  {armedPowerup?.effect === 'ally_shield'
+                    ? 'Tap ally for +220 Shield'
+                    : selectedHandId
+                    ? 'Tap a glowing slot'
+                    : isMyTurn
+                    ? `Deploy up to ${maxDeploysThisTurn}`
+                    : 'Awaiting Rival...'}
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1 sm:gap-2.5 ml:gap-1 ml:flex-1 ml:min-h-0">
+                {Array.from({ length: PVP_ARENA_SLOTS }, (_, slotIdx) => {
+                  const unit = selfState.battlefield[slotIdx];
+                  const stagedCmd = stagedBySlot.get(slotIdx);
+                  const stagedUnit = stagedCmd
+                    ? selfState.hand.find((h) => h.instanceId === stagedCmd.instanceId)
+                    : null;
+                  const stagedDef = stagedUnit ? getCard(stagedUnit.definitionId) : null;
+
+                  const isShieldTargetable =
+                    isMyTurn && armedPowerup?.effect === 'ally_shield' && unit !== null && unit.currentHp > 0;
+                  const isDeployTargetable = isMyTurn && selectedHandId !== null && unit === null;
+                  const isShieldTargeted =
+                    stagedPowerup?.targetInstanceId !== undefined &&
+                    unit?.instanceId === stagedPowerup.targetInstanceId;
+
+                  return (
+                    <div
+                      key={`self-slot-${slotIdx}`}
+                      onClick={() => {
+                        if (isShieldTargetable || (!unit && (isDeployTargetable || stagedCmd))) {
+                          handleSelectArenaSlot(slotIdx);
+                        }
+                      }}
+                      className={`min-h-[108px] sm:min-h-[172px] ml:min-h-0 ml:h-full rounded-lg border p-0.5 sm:p-1 ml:p-0.5 flex flex-col items-center justify-center relative overflow-hidden transition-all ${
+                        isShieldTargetable
+                          ? 'border-sky-400 bg-sky-500/15 ring-2 ring-sky-400/60 cursor-pointer'
+                          : isShieldTargeted
+                          ? 'border-sky-400 bg-sky-950/35 ring-1 ring-sky-400/70'
+                          : isDeployTargetable
+                          ? 'border-amber-400 bg-amber-500/15 ring-2 ring-amber-400/50 cursor-pointer hover:bg-amber-500/25'
+                          : stagedCmd
+                          ? 'border-emerald-400/75 bg-emerald-950/30 cursor-pointer'
+                          : 'border-slate-800/90 bg-slate-950/60'
+                      }`}
+                    >
+                      <span className="absolute top-0.5 left-1 text-[8px] sm:text-[9px] font-mono text-slate-500 pointer-events-none z-10">
+                        {slotIdx + 1}
+                      </span>
+
+                      {unit ? (
+                        <div className="w-full ml:h-full relative">
+                          <BattleUnitTile
+                            unit={unit}
+                            side="player"
+                            slotIndex={slotIdx}
+                            events={lastEvents}
+                            animKey={animKey}
+                            onInspect={(u) => {
+                              if (isShieldTargetable) {
+                                handleSelectArenaSlot(slotIdx);
+                              } else {
+                                setInspectUnitId(u.instanceId);
+                              }
+                            }}
+                            onInspectStatus={(info) => setInspectStatus(info)}
+                          />
+                          {isShieldTargeted && (
+                            <div className="absolute inset-x-1 bottom-1 rounded bg-sky-500/90 text-slate-950 text-[8px] sm:text-[9px] font-extrabold text-center py-0.5 pointer-events-none">
+                              +220 SHIELD
+                            </div>
+                          )}
+                        </div>
+                      ) : stagedDef && stagedUnit ? (
+                        <div className="w-full h-full flex flex-col items-center justify-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 text-center">
+                          <img
+                            src={cardImageUrl(stagedDef.id)}
+                            alt={stagedDef.name}
+                            className="pixelated w-9 h-12 sm:w-14 sm:h-18 ml:w-8 ml:h-10 object-cover rounded border border-emerald-400/70"
+                          />
+                          <div className="text-[9px] sm:text-[10px] font-bold text-emerald-200 truncate w-full leading-tight">
+                            {stagedDef.name}
+                          </div>
+                          <div className="text-[8px] sm:text-[9px] font-mono text-emerald-300/90 leading-none">
+                            STAGED
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!isDeployTargetable}
+                          onClick={() => handleSelectArenaSlot(slotIdx)}
+                          className="w-full h-full flex flex-col items-center justify-center text-[9px] sm:text-[10px] font-mono text-slate-600 disabled:cursor-default"
+                        >
+                          {isDeployTargetable ? (
+                            <span className="text-amber-300 font-bold">+ S{slotIdx + 1}</span>
+                          ) : (
+                            <span>Empty</span>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* COMPACT SELF HERO BAR (Mobile Landscape only — sits directly beneath Your Arena) */}
+          <section className="hidden ml:flex items-center justify-between gap-2 rounded-lg border border-emerald-500/35 bg-[#121826] px-2 py-1 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-display text-xs font-bold text-emerald-200 truncate">
+                {selfState.name}
+              </span>
+              <span className="font-mono text-[10px] text-slate-400 tabular-nums shrink-0">
+                Lv {selfState.level}
+              </span>
+              {battle.firstPlayer === localSide && (
+                <span className="text-[9px] font-bold text-amber-300 uppercase shrink-0">1st</span>
+              )}
+              <span className="text-[9px] font-mono text-slate-400 tabular-nums shrink-0">
+                · Rsv {selfState.reserveDeck.length}
+              </span>
+            </div>
+            <div className="w-44 space-y-0.5 relative shrink-0">
+              <div className="flex items-center justify-between text-[10px] font-mono tabular-nums leading-none">
+                <span className="inline-flex items-center gap-1 text-emerald-300 font-bold">
+                  <Heart className="w-2.5 h-2.5 fill-emerald-500/30" />
+                  {selfState.currentHp.toLocaleString()} / {selfState.maxHp.toLocaleString()}
+                </span>
+                <span className="text-slate-400">{selfHpPct}%</span>
+              </div>
+              <div className="h-1.5 rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-300"
+                  style={{ width: `${selfHpPct}%` }}
+                />
+              </div>
+              {selfHeroEvents.length > 0 && (
+                <div
+                  key={`self-hero-ml-${animKey}`}
+                  className="animate-float-text pointer-events-none absolute -top-3 right-1 font-mono text-xs font-extrabold text-amber-300 drop-shadow"
+                >
+                  {selfHeroEvents.map((e) => e.label).join(' ')}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* RIGHT COLUMN ON MOBILE LANDSCAPE / BOTTOM SECTION ON PORTRAIT & DESKTOP */}
+        <section className="rounded-xl ml:rounded-lg border border-emerald-500/35 bg-[#121826] p-2.5 sm:p-3 ml:p-1.5 space-y-2.5 sm:space-y-3 ml:space-y-0 ml:flex ml:flex-col ml:min-h-0 ml:overflow-hidden ml:gap-1.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ml:order-last ml:shrink-0 ml:pt-1.5 ml:border-t ml:border-slate-800 ml:gap-1">
+            {/* Full Self Hero Bar (hidden in mobile landscape since compact bar sits under Arena) */}
+            <div className="flex items-center gap-3 min-w-0 ml:hidden">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="font-display text-sm sm:text-base font-bold text-emerald-200 truncate">
                     {selfState.name} (You)
                   </span>
-                  <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                  <span className="font-mono text-[11px] text-slate-400 tabular-nums shrink-0">
                     Lv {selfState.level}
                   </span>
                   {battle.firstPlayer === localSide && (
-                    <span className="text-[10px] font-bold text-amber-300 uppercase">1st</span>
+                    <span className="text-[10px] font-bold text-amber-300 uppercase shrink-0">1st</span>
                   )}
                 </div>
                 <div className="w-full sm:w-64 mt-1 relative">
@@ -875,7 +937,7 @@ export function PvpBattleScreen({
                   {selfHeroEvents.length > 0 && (
                     <div
                       key={`self-hero-${animKey}`}
-                      className="animate-float-up pointer-events-none absolute -top-3 right-1 font-mono text-xs font-extrabold text-amber-300 drop-shadow"
+                      className="animate-float-text pointer-events-none absolute -top-3 right-1 font-mono text-xs font-extrabold text-amber-300 drop-shadow"
                     >
                       {selfHeroEvents.map((e) => e.label).join(' ')}
                     </div>
@@ -885,7 +947,7 @@ export function PvpBattleScreen({
             </div>
 
             {/* Confirm / Clear Turn Controls */}
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 ml:w-full">
               {(stagedDeployments.length > 0 || stagedPowerup || armedPowerup) && isMyTurn && (
                 <button
                   type="button"
@@ -895,7 +957,7 @@ export function PvpBattleScreen({
                     setArmedPowerup(null);
                     setSelectedHandId(null);
                   }}
-                  className="px-3 py-2 rounded-lg border border-slate-700 hover:border-slate-500 text-xs font-semibold text-slate-300 whitespace-nowrap"
+                  className="px-3 py-2 ml:px-2 ml:py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 text-xs ml:text-[11px] font-semibold text-slate-300 whitespace-nowrap"
                 >
                   Clear
                 </button>
@@ -904,22 +966,27 @@ export function PvpBattleScreen({
                 type="button"
                 disabled={!isMyTurn}
                 onClick={() => handleConfirmTurn(false)}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-xs sm:text-sm transition-colors whitespace-nowrap"
+                className="flex-1 sm:flex-none ml:flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 ml:px-2.5 ml:py-2 min-h-[42px] ml:min-h-[36px] rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-xs sm:text-sm ml:text-xs transition-colors whitespace-nowrap"
               >
-                <Swords className="w-4 h-4" />
-                {!isMyTurn
-                  ? `Waiting for ${rivalState.name}...`
-                  : stagedDeployments.length > 0 || stagedPowerupLabel
-                  ? `Confirm Turn (${[
-                      stagedDeployments.length > 0 ? `Deploy ${stagedDeployments.length}` : null,
-                      stagedPowerupLabel,
-                    ]
-                      .filter(Boolean)
-                      .join(' + ')})`
-                  : 'End Turn & Attack'}
+                <Swords className="w-4 h-4 ml:w-3.5 ml:h-3.5 shrink-0" />
+                <span className="truncate">
+                  {!isMyTurn
+                    ? `Waiting (${rivalState.name})`
+                    : stagedDeployments.length > 0 || stagedPowerupLabel
+                    ? `Confirm (${[
+                        stagedDeployments.length > 0 ? `Deploy ${stagedDeployments.length}` : null,
+                        stagedPowerupLabel,
+                      ]
+                        .filter(Boolean)
+                        .join(' + ')})`
+                    : 'End Turn & Attack'}
+                </span>
               </button>
             </div>
           </div>
+
+          {/* SCROLLABLE CARD & POWERUP DOCK ON MOBILE LANDSCAPE */}
+          <div className="space-y-2.5 sm:space-y-3 ml:flex-1 ml:min-h-0 ml:overflow-y-auto thin-scroll ml:space-y-2">
 
           {/* TACTICAL POWERUPS DOCK */}
           {selfState.powerups.length > 0 && (
@@ -974,21 +1041,21 @@ export function PvpBattleScreen({
           )}
 
           {/* ZONE 2 (WAIT ZONE) + ZONE 1 (ACTIVE DRAW QUEUE) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-800/80">
+          <div className="grid grid-cols-1 lg:grid-cols-12 ml:grid-cols-1 gap-3 ml:gap-2 pt-2 ml:pt-0 border-t border-slate-800/80 ml:border-t-0">
             {/* Zone 2 — Wait Zone (max 5 ready cards) */}
-            <div className="lg:col-span-7 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
+            <div className="lg:col-span-7 ml:col-span-1 space-y-1.5 ml:space-y-1">
+              <div className="flex items-center justify-between text-[11px] ml:text-[10px]">
                 <span className="font-bold uppercase tracking-wider text-emerald-300">
-                  Zone 2 · Wait Zone ({selfState.hand.length}/{PVP_WAIT_ZONE_CAP} Ready)
+                  Wait ({selfState.hand.length}/{PVP_WAIT_ZONE_CAP})
                 </span>
-                <span className="text-slate-400">Tap a card, then tap Arena Slot 1–5</span>
+                <span className="text-slate-400 ml:hidden">Tap card → Arena Slot 1–5</span>
               </div>
               {selfState.hand.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-800 bg-slate-950/50 py-4 text-center text-xs text-slate-500">
+                <div className="rounded-lg border border-dashed border-slate-800 bg-slate-950/50 py-3 ml:py-2 text-center text-xs ml:text-[10px] text-slate-500">
                   No ready cards in Wait Zone.
                 </div>
               ) : (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap ml:flex-col gap-1.5 sm:gap-2 ml:gap-1">
                   {selfState.hand.map((unit) => {
                     const def = getCard(unit.definitionId);
                     const isSelected = selectedHandId === unit.instanceId;
@@ -996,7 +1063,7 @@ export function PvpBattleScreen({
                     return (
                       <div
                         key={unit.instanceId}
-                        className={`relative rounded-lg border p-1.5 flex items-center gap-2 transition-all min-w-[140px] max-w-[195px] flex-1 ${
+                        className={`relative rounded-lg border p-1.5 ml:p-1 flex items-center gap-2 ml:gap-1.5 transition-all min-w-[140px] max-w-[195px] ml:min-w-0 ml:max-w-none flex-1 ml:flex-none ${
                           isSelected
                             ? 'border-amber-400 bg-amber-500/20 ring-2 ring-amber-400/50'
                             : stagedSlot !== undefined
@@ -1008,27 +1075,27 @@ export function PvpBattleScreen({
                           type="button"
                           disabled={!isMyTurn}
                           onClick={() => handleSelectHandCard(unit.instanceId)}
-                          className="flex items-center gap-2 min-w-0 flex-1 text-left disabled:opacity-75"
+                          className="flex items-center gap-2 ml:gap-1.5 min-w-0 flex-1 text-left disabled:opacity-75"
                         >
                           <img
                             src={cardImageUrl(def.id)}
                             alt={def.name}
-                            className="pixelated w-9 h-12 object-cover rounded shrink-0"
+                            className="pixelated w-9 h-12 ml:w-7 ml:h-9 object-cover rounded shrink-0"
                           />
                           <div className="min-w-0">
-                            <div className="text-xs font-bold text-slate-100 truncate">
+                            <div className="text-xs ml:text-[11px] font-bold text-slate-100 truncate leading-tight">
                               {def.name}
                             </div>
-                            <div className="text-[10px] font-mono text-slate-400 tabular-nums">
+                            <div className="text-[10px] ml:text-[9px] font-mono text-slate-400 tabular-nums leading-tight">
                               ATK {unit.baseAtk} · HP {unit.maxHp}
                             </div>
-                            <div className="text-[10px] font-bold">
+                            <div className="text-[10px] ml:text-[9px] font-bold leading-tight">
                               {stagedSlot !== undefined ? (
                                 <span className="text-emerald-300">→ Slot {stagedSlot + 1}</span>
                               ) : isSelected ? (
                                 <span className="text-amber-300">Pick Arena slot</span>
                               ) : (
-                                <span className="text-emerald-400/90">READY (CD 0)</span>
+                                <span className="text-emerald-400/90">READY</span>
                               )}
                             </div>
                           </div>
@@ -1036,7 +1103,7 @@ export function PvpBattleScreen({
                         <button
                           type="button"
                           onClick={() => setInspectUnitId(unit.instanceId)}
-                          className="p-1 rounded text-slate-500 hover:text-slate-200 shrink-0"
+                          className="p-1.5 ml:p-1 rounded text-slate-500 hover:text-slate-200 shrink-0"
                           aria-label={`Inspect ${def.name}`}
                         >
                           <Eye className="w-3.5 h-3.5" />
@@ -1049,23 +1116,23 @@ export function PvpBattleScreen({
             </div>
 
             {/* Zone 1 — Active Draw Queue (Deck CDs + Reserve) */}
-            <div className="lg:col-span-5 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
+            <div className="lg:col-span-5 ml:col-span-1 space-y-1.5 ml:space-y-1 ml:pt-1.5 ml:border-t ml:border-slate-800/80">
+              <div className="flex items-center justify-between text-[11px] ml:text-[10px]">
                 <span className="font-bold uppercase tracking-wider text-sky-300">
-                  Zone 1 · Draw Queue ({selfState.deck.length})
+                  Draw Queue ({selfState.deck.length})
                 </span>
                 <span className="font-mono text-slate-400 tabular-nums">
-                  Reserve: {selfState.reserveDeck.length}
+                  Rsv: {selfState.reserveDeck.length}
                 </span>
               </div>
               {selfState.deck.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-800 bg-slate-950/50 py-4 text-center text-xs text-slate-500">
+                <div className="rounded-lg border border-dashed border-slate-800 bg-slate-950/50 py-3 ml:py-1.5 text-center text-xs ml:text-[10px] text-slate-500">
                   {selfState.reserveDeck.length > 0
                     ? 'Next card enters queue on turn change.'
-                    : 'Deck exhausted (Fatigue starts Turn 12).'}
+                    : 'Deck exhausted (Fatigue Turn 12).'}
                 </div>
               ) : (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap ml:flex-col gap-1.5 ml:gap-1">
                   {selfState.deck.map((unit) => {
                     const def = getCard(unit.definitionId);
                     const isSparkTargetable =
@@ -1076,7 +1143,7 @@ export function PvpBattleScreen({
                         key={unit.instanceId}
                         type="button"
                         onClick={() => handleSelectCoolingCard(unit)}
-                        className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left transition-all ${
+                        className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 ml:px-1.5 ml:py-1 text-left transition-all ml:w-full ${
                           isSparkTargetable
                             ? 'border-amber-400 bg-amber-500/20 ring-2 ring-amber-400/50'
                             : isSparkTargeted
@@ -1087,13 +1154,13 @@ export function PvpBattleScreen({
                         <img
                           src={cardImageUrl(def.id)}
                           alt={def.name}
-                          className="pixelated w-7 h-9 object-cover rounded shrink-0"
+                          className="pixelated w-7 h-9 ml:w-6 ml:h-8 object-cover rounded shrink-0"
                         />
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-semibold text-slate-200 max-w-[92px] truncate">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[11px] ml:text-[10px] font-semibold text-slate-200 max-w-[92px] ml:max-w-none truncate leading-tight">
                             {def.name}
                           </div>
-                          <div className="text-[10px] font-mono font-bold tabular-nums">
+                          <div className="text-[10px] ml:text-[9px] font-mono font-bold tabular-nums leading-tight">
                             {unit.currentCD === 0 ? (
                               <span className="text-amber-300">CD 0 (Wait Full)</span>
                             ) : isSparkTargeted ? (
@@ -1112,41 +1179,51 @@ export function PvpBattleScreen({
               )}
             </div>
           </div>
+          </div>
         </section>
 
-        {/* Collapsible Combat Log */}
+        {/* Collapsible Combat Log (floating modal on mobile landscape so board stays locked at 100dvh) */}
         {logOpen && (
-          <section className="rounded-xl border border-slate-800 bg-[#0d1322] p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                Duel Combat Log ({battle.log.length} entries)
-              </h3>
-              <button
-                type="button"
-                onClick={() => setLogOpen(false)}
-                className="text-slate-400 hover:text-slate-200"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="max-h-48 overflow-y-auto space-y-1 font-mono text-[11px] pr-1">
-              {[...battle.log].reverse().map((entry, idx) => (
-                <div
-                  key={`${entry.turn}-${idx}`}
-                  className={
-                    entry.actor === 'system'
-                      ? 'text-amber-300/90'
-                      : entry.actor === localSide
-                      ? 'text-emerald-300'
-                      : 'text-rose-300'
-                  }
+          <div
+            className="ml:fixed ml:inset-0 ml:z-40 ml:flex ml:items-center ml:justify-center ml:bg-black/75 ml:p-3"
+            onClick={() => setLogOpen(false)}
+          >
+            <section
+              onClick={(e) => e.stopPropagation()}
+              className="rounded-xl border border-slate-800 bg-[#0d1322] p-3.5 space-y-2 ml:w-full ml:max-w-lg ml:max-h-[85dvh] ml:flex ml:flex-col ml:shadow-2xl"
+            >
+              <div className="flex items-center justify-between shrink-0">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  Duel Combat Log ({battle.log.length} entries)
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setLogOpen(false)}
+                  className="p-1 text-slate-400 hover:text-slate-200"
+                  aria-label="Close combat log"
                 >
-                  <span className="text-slate-500 mr-1.5">[T{entry.turn}]</span>
-                  {entry.message}
-                </div>
-              ))}
-            </div>
-          </section>
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="max-h-48 ml:max-h-none ml:flex-1 overflow-y-auto space-y-1 font-mono text-[11px] pr-1">
+                {[...battle.log].reverse().map((entry, idx) => (
+                  <div
+                    key={`${entry.turn}-${idx}`}
+                    className={
+                      entry.actor === 'system'
+                        ? 'text-amber-300/90'
+                        : entry.actor === localSide
+                        ? 'text-emerald-300'
+                        : 'text-rose-300'
+                    }
+                  >
+                    <span className="text-slate-500 mr-1.5">[T{entry.turn}]</span>
+                    {entry.message}
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
         )}
       </main>
 
@@ -1198,7 +1275,7 @@ export function PvpBattleScreen({
           aria-modal="true"
         >
           <div className="w-full max-w-sm rounded-xl border border-slate-700 bg-[#101624] p-5 shadow-2xl space-y-4">
-            <h2 className="font-display text-lg font-bold text-slate-100">Exit Friend Duel?</h2>
+            <h2 className="font-display text-lg font-bold text-slate-100">Exit {modeLabel}?</h2>
             <p className="text-xs text-slate-300 leading-relaxed">
               Leaving returns you to the Main Menu. Your Solo Campaign save is untouched.
             </p>
@@ -1306,7 +1383,7 @@ export function PvpBattleScreen({
           aria-modal="true"
           aria-label="PvP Duel Result"
         >
-          <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-xl border border-slate-700 bg-[#101624] p-5 sm:p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-xl border border-slate-700 bg-[#101624] p-4 sm:p-6 ml:p-4 shadow-2xl text-center space-y-3 sm:space-y-4">
             <div className="mx-auto w-14 h-14 rounded-xl border border-amber-500/40 bg-slate-950 flex items-center justify-center">
               {effectiveWinner === localSide ? (
                 <Trophy className="w-7 h-7 text-amber-400" />
@@ -1329,7 +1406,7 @@ export function PvpBattleScreen({
                   : `${selfState.name} vs ${rivalState.name} · Concluded on Turn ${battle.turn}`}
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
-                Friend Duel awards 0 permanent Gold, XP, or cards — Solo Campaign save untouched.
+                {modeLabel} awards 0 permanent Gold, XP, or cards — Solo Campaign save untouched.
               </p>
             </div>
 
@@ -1463,7 +1540,7 @@ export function PvpBattleScreen({
               </div>
             )}
 
-            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+            <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 pt-1">
               <button
                 type="button"
                 disabled={localWantsRematch && !isAiPractice}
@@ -1478,10 +1555,19 @@ export function PvpBattleScreen({
                 ) : (
                   <>
                     <RotateCcw className="w-4 h-4" />
-                    {isAiPractice ? 'Rematch (Lobby)' : 'Rematch (Wait Lounge)'}
+                    {rematchLabel ?? (isAiPractice ? 'Rematch (Lobby)' : 'Rematch (Wait Lounge)')}
                   </>
                 )}
               </button>
+              {onEditDeckOrRules && (
+                <button
+                  type="button"
+                  onClick={onEditDeckOrRules}
+                  className="flex-1 px-4 py-2.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold text-sm transition-colors whitespace-nowrap"
+                >
+                  Edit Deck / Rules
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onExitToMenu}

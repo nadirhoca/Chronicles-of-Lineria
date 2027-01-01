@@ -11,6 +11,7 @@ import { CollectionScreen } from './screens/CollectionScreen';
 import { BattleScreen } from './screens/BattleScreen';
 import { PvpLobbyScreen } from './screens/PvpLobbyScreen';
 import { PvpLockInScreen } from './screens/PvpLockInScreen';
+import { FreeDuelScreen } from './screens/FreeDuelScreen';
 import {
   PvpBattleScreen,
   type IncomingPvpAckEnvelope,
@@ -26,6 +27,17 @@ import type { ThiefEncounter } from './engine/thiefHunt';
 import { validatePvpLoadout, type PvpPlayerConfig } from './engine/pvpEngine';
 import type { PvpTurnAckPacket, PvpTurnActionPacket } from './engine/pvpSync';
 import { buildAiBlitzLoadout } from './engine/pvpAi';
+import {
+  buildAiFreeDuelDeck,
+  buildFreeDuelPlayerConfig,
+  cloneFreeDuelRules,
+  DEFAULT_FREE_DUEL_RULES,
+  validateFreeDuelDeck,
+  validateFreeDuelRules,
+  type FreeDuelAiStyle,
+  type FreeDuelRules,
+  type FreeDuelTurnSeconds,
+} from './engine/freeDuel';
 import type { CampaignStage } from './types/game';
 import { useGameStore } from './store/useGameStore';
 import {
@@ -45,11 +57,20 @@ import {
   type PvpLobbyConfig,
   type PvpMessage,
   type PvpRole,
+  type PvpRoomMode,
 } from './utils/pvpTransport';
 import { bgMusic } from './utils/bgMusic';
 import { playSfx, setGlobalSfxVolume } from './utils/sfx';
 
-type PvpPhase = 'off' | 'lobby' | 'prep' | 'lockin' | 'duel';
+type PvpPhase =
+  | 'off'
+  | 'lobby'
+  | 'prep'
+  | 'lockin'
+  | 'duel'
+  | 'free_duel_lounge'
+  | 'free_duel_build'
+  | 'free_duel_duel';
 
 const NAV_ITEMS: Array<{ id: Exclude<ScreenId, 'battle' | 'collection'>; label: string }> = [
   { id: 'hub', label: 'Hub' },
@@ -85,6 +106,7 @@ export default function App() {
 
   // Friend PvP (P2P) session state
   const [pvpPhase, setPvpPhase] = useState<PvpPhase>('off');
+  const [pvpRoomMode, setPvpRoomMode] = useState<PvpRoomMode>('blitz');
   const [pvpDisplayName, setPvpDisplayName] = useState<string>(() => soloHeroName);
   const [pvpRoomCode, setPvpRoomCode] = useState<string | null>(null);
   const [pvpRole, setPvpRole] = useState<PvpRole | null>(null);
@@ -97,6 +119,16 @@ export default function App() {
   const [countdownValue, setCountdownValue] = useState<number | 'GO' | null>(null);
   const [pvpError, setPvpError] = useState<string | null>(null);
   const [matchSeed, setMatchSeed] = useState<number>(1);
+
+  // Free Duel custom-rules session state
+  const [freeDuelRules, setFreeDuelRules] = useState<FreeDuelRules>(() =>
+    cloneFreeDuelRules(DEFAULT_FREE_DUEL_RULES)
+  );
+  const [freeDuelTurnSeconds, setFreeDuelTurnSeconds] = useState<FreeDuelTurnSeconds>(30);
+  const [freeDuelAiStyle, setFreeDuelAiStyle] = useState<FreeDuelAiStyle>('balanced');
+  const [freeDuelDeck, setFreeDuelDeck] = useState<string[]>([]);
+  const [freeDuelHostCardIds, setFreeDuelHostCardIds] = useState<string[] | null>(null);
+  const [freeDuelGuestCardIds, setFreeDuelGuestCardIds] = useState<string[] | null>(null);
 
   // Stage 1 Prep & Stage 2 Lock-In sync state
   const [phaseRemainingSeconds, setPhaseRemainingSeconds] = useState<number>(300);
@@ -134,9 +166,12 @@ export default function App() {
   // Keep latest values in refs for P2P message callbacks
   const stateRef = useRef({
     pvpPhase,
+    pvpRoomMode,
     pvpRole,
     pvpDisplayName,
     lobbyConfig,
+    freeDuelRules,
+    freeDuelTurnSeconds,
     hostReady,
     guestReady,
     isAiPractice,
@@ -147,9 +182,12 @@ export default function App() {
   });
   stateRef.current = {
     pvpPhase,
+    pvpRoomMode,
     pvpRole,
     pvpDisplayName,
     lobbyConfig,
+    freeDuelRules,
+    freeDuelTurnSeconds,
     hostReady,
     guestReady,
     isAiPractice,
@@ -178,7 +216,8 @@ export default function App() {
   // Listen for invite link changes (hashchange / popstate) when not already in a match
   useEffect(() => {
     const syncUrlCode = () => {
-      if (stateRef.current.pvpPhase !== 'off' && stateRef.current.pvpPhase !== 'lobby') return;
+      const ph = stateRef.current.pvpPhase;
+      if (ph !== 'off' && ph !== 'lobby' && ph !== 'free_duel_lounge') return;
       const detected = getPvpCodeFromUrl();
       if (detected) {
         setDeepLinkCode(detected);
@@ -359,7 +398,7 @@ export default function App() {
     }
   }, []);
 
-  // Return to Wait Lounge on agreed Rematch
+  // Return to Wait Lounge on agreed Rematch (Blitz)
   const returnToWaitLounge = useCallback(() => {
     launchTriggeredRef.current = false;
     lockInTriggeredRef.current = false;
@@ -379,25 +418,52 @@ export default function App() {
     setPvpPhase('lobby');
   }, []);
 
-  // Connect to a P2P room as Host or Guest
+  // Return to Free Duel Wait Lounge / Rulemaker on agreed P2P Rematch (preserving decks)
+  const returnToFreeDuelLounge = useCallback(() => {
+    launchTriggeredRef.current = false;
+    lockInTriggeredRef.current = false;
+    setHostReady(false);
+    setGuestReady(false);
+    setLocalLocked(false);
+    setRivalLocked(false);
+    setFreeDuelHostCardIds(null);
+    setFreeDuelGuestCardIds(null);
+    setHostLoadout(null);
+    setGuestLoadout(null);
+    setLockInError(null);
+    setIncomingTurnAction(null);
+    setIncomingTurnAck(null);
+    setLocalWantsRematch(false);
+    setRivalWantsRematch(false);
+    setPvpPhase('free_duel_lounge');
+  }, []);
+
+  const normalizeFreeDuelTurnSeconds = (raw: number): FreeDuelTurnSeconds =>
+    raw === 20 || raw === 30 || raw === 45 ? raw : 30;
+
+  // Connect to a P2P room as Host or Guest (supports both Blitz and Free Duel modes)
   const connectToRoom = useCallback(
-    (code: string, role: PvpRole, displayName: string) => {
+    (code: string, role: PvpRole, displayName: string, initialMode: PvpRoomMode = 'blitz') => {
       closeTransport();
       const cleanCode = normalizeRoomCode(code);
       const cleanName = displayName.trim() || soloHeroName;
+      const startPhase: PvpPhase = initialMode === 'free_duel' ? 'free_duel_lounge' : 'lobby';
 
       launchTriggeredRef.current = false;
       lockInTriggeredRef.current = false;
       stateRef.current = {
         ...stateRef.current,
-        pvpPhase: 'lobby',
+        pvpPhase: startPhase,
+        pvpRoomMode: initialMode,
         pvpRole: role,
         pvpDisplayName: cleanName,
         hostReady: false,
         guestReady: false,
         isAiPractice: false,
+        localLocked: false,
       };
       setIsAiPractice(false);
+      setPvpRoomMode(initialMode);
       setPvpDisplayName(cleanName);
       setPvpRoomCode(cleanCode);
       setPvpRole(role);
@@ -405,13 +471,21 @@ export default function App() {
       setRivalName(null);
       setHostReady(false);
       setGuestReady(false);
+      setLocalLocked(false);
+      setRivalLocked(false);
+      setFreeDuelHostCardIds(null);
+      setFreeDuelGuestCardIds(null);
+      setHostLoadout(null);
+      setGuestLoadout(null);
       setCountdownValue(null);
       setPvpError(null);
       setLockInError(null);
       setShowWelcome(false);
-      setPvpPhase('lobby');
+      setPvpPhase(startPhase);
 
       const rejectVersionMismatch = (reason: string) => {
+        const returnPhase: PvpPhase =
+          stateRef.current.pvpRoomMode === 'free_duel' ? 'free_duel_lounge' : 'lobby';
         closeTransport();
         setPvpRoomCode(null);
         setPvpRole(null);
@@ -420,7 +494,7 @@ export default function App() {
         setHostReady(false);
         setGuestReady(false);
         setCountdownValue(null);
-        setPvpPhase('lobby');
+        setPvpPhase(returnPhase);
         setPvpError(reason);
       };
 
@@ -434,9 +508,18 @@ export default function App() {
             name: cur.pvpDisplayName.trim() || soloHeroName,
             role,
             gameVersion: PVP_GAME_VERSION,
+            roomMode: cur.pvpRoomMode,
           });
           if (role === 'host') {
-            transport.send({ type: 'LOBBY_CONFIG', config: cur.lobbyConfig });
+            if (cur.pvpRoomMode === 'free_duel') {
+              transport.send({
+                type: 'FREE_DUEL_CONFIG',
+                rules: cur.freeDuelRules,
+                duelTurnSeconds: cur.freeDuelTurnSeconds,
+              });
+            } else {
+              transport.send({ type: 'LOBBY_CONFIG', config: cur.lobbyConfig });
+            }
             transport.send({ type: 'READY_TOGGLE', role: 'host', ready: cur.hostReady });
           } else {
             transport.send({ type: 'READY_TOGGLE', role: 'guest', ready: cur.guestReady });
@@ -444,7 +527,10 @@ export default function App() {
         },
         onPeerLeave: () => {
           setPeerConnected(false);
-          if (stateRef.current.pvpPhase === 'lobby') {
+          if (
+            stateRef.current.pvpPhase === 'lobby' ||
+            stateRef.current.pvpPhase === 'free_duel_lounge'
+          ) {
             setHostReady(false);
             setGuestReady(false);
           }
@@ -464,14 +550,38 @@ export default function App() {
               }
               setPeerConnected(true);
               setRivalName(msg.name);
+
+              // Auto-route Guest into Free Duel or Blitz Wait Lounge based on Host's roomMode
+              if (role === 'guest' && msg.role === 'host') {
+                const hostMode: PvpRoomMode = msg.roomMode ?? 'blitz';
+                stateRef.current.pvpRoomMode = hostMode;
+                setPvpRoomMode(hostMode);
+                if (hostMode === 'free_duel' && cur.pvpPhase === 'lobby') {
+                  stateRef.current.pvpPhase = 'free_duel_lounge';
+                  setPvpPhase('free_duel_lounge');
+                } else if (hostMode === 'blitz' && cur.pvpPhase === 'free_duel_lounge') {
+                  stateRef.current.pvpPhase = 'lobby';
+                  setPvpPhase('lobby');
+                }
+              }
+
               if (role === 'host' && msg.role === 'guest') {
                 transport.send({
                   type: 'JOIN',
                   name: cur.pvpDisplayName.trim() || soloHeroName,
                   role: 'host',
                   gameVersion: PVP_GAME_VERSION,
+                  roomMode: cur.pvpRoomMode,
                 });
-                transport.send({ type: 'LOBBY_CONFIG', config: cur.lobbyConfig });
+                if (cur.pvpRoomMode === 'free_duel') {
+                  transport.send({
+                    type: 'FREE_DUEL_CONFIG',
+                    rules: cur.freeDuelRules,
+                    duelTurnSeconds: cur.freeDuelTurnSeconds,
+                  });
+                } else {
+                  transport.send({ type: 'LOBBY_CONFIG', config: cur.lobbyConfig });
+                }
                 transport.send({ type: 'READY_TOGGLE', role: 'host', ready: cur.hostReady });
               }
               break;
@@ -493,11 +603,101 @@ export default function App() {
             }
             case 'LOBBY_CONFIG':
               if (role === 'guest') {
+                stateRef.current.pvpRoomMode = 'blitz';
+                setPvpRoomMode('blitz');
+                if (cur.pvpPhase === 'free_duel_lounge') {
+                  stateRef.current.pvpPhase = 'lobby';
+                  setPvpPhase('lobby');
+                }
                 setLobbyConfig(msg.config);
                 setHostReady(false);
                 setGuestReady(false);
               }
               break;
+            case 'FREE_DUEL_CONFIG':
+              if (role === 'guest') {
+                const nextTurn = normalizeFreeDuelTurnSeconds(msg.duelTurnSeconds);
+                const nextRules = cloneFreeDuelRules({
+                  ...msg.rules,
+                  duelTurnSeconds: nextTurn,
+                });
+                stateRef.current.pvpRoomMode = 'free_duel';
+                stateRef.current.freeDuelRules = nextRules;
+                stateRef.current.freeDuelTurnSeconds = nextTurn;
+                setPvpRoomMode('free_duel');
+                setFreeDuelRules(nextRules);
+                setFreeDuelTurnSeconds(nextTurn);
+                setHostReady(false);
+                setGuestReady(false);
+                if (cur.pvpPhase === 'lobby') {
+                  stateRef.current.pvpPhase = 'free_duel_lounge';
+                  setPvpPhase('free_duel_lounge');
+                }
+              }
+              break;
+            case 'START_FREE_DUEL_BUILD': {
+              const nextTurn = normalizeFreeDuelTurnSeconds(msg.duelTurnSeconds);
+              const nextRules = cloneFreeDuelRules({
+                ...msg.rules,
+                duelTurnSeconds: nextTurn,
+              });
+              stateRef.current.pvpRoomMode = 'free_duel';
+              stateRef.current.freeDuelRules = nextRules;
+              stateRef.current.freeDuelTurnSeconds = nextTurn;
+              stateRef.current.pvpPhase = 'free_duel_build';
+              stateRef.current.localLocked = false;
+              setPvpRoomMode('free_duel');
+              setFreeDuelRules(nextRules);
+              setFreeDuelTurnSeconds(nextTurn);
+              setMatchSeed(msg.matchSeed);
+              setLocalLocked(false);
+              setRivalLocked(false);
+              setFreeDuelHostCardIds(null);
+              setFreeDuelGuestCardIds(null);
+              setHostLoadout(null);
+              setGuestLoadout(null);
+              setLockInError(null);
+              setIncomingTurnAction(null);
+              setIncomingTurnAck(null);
+              setLocalWantsRematch(false);
+              setRivalWantsRematch(false);
+              setPvpPhase('free_duel_build');
+              break;
+            }
+            case 'FREE_DUEL_LOCK': {
+              const activeRules = cur.freeDuelRules;
+              if (activeRules.mirrorMatch) {
+                // Mirror Match: only Host can lock the shared deck; Guest cannot override it
+                if (msg.role !== 'host') {
+                  return;
+                }
+                const check = validateFreeDuelDeck(msg.cardIds, activeRules);
+                if (!check.valid) {
+                  const reason = check.errors[0] ?? 'Invalid mirror deck.';
+                  transport.send({ type: 'LOADOUT_REJECTED', reason });
+                  setLockInError(`Host mirror deck rejected: ${reason}`);
+                  return;
+                }
+                const sharedIds = [...msg.cardIds];
+                setRivalLocked(true);
+                setLocalLocked(true);
+                setFreeDuelHostCardIds(sharedIds);
+                setFreeDuelGuestCardIds(sharedIds);
+                break;
+              }
+
+              const check = validateFreeDuelDeck(msg.cardIds, activeRules);
+              if (!check.valid) {
+                const reason = check.errors[0] ?? 'Invalid rival Free Duel deck.';
+                transport.send({ type: 'LOADOUT_REJECTED', reason });
+                setLockInError(`Rival deck rejected: ${reason}`);
+                return;
+              }
+              setRivalLocked(true);
+              if (msg.role === 'host') setFreeDuelHostCardIds([...msg.cardIds]);
+              if (msg.role === 'guest') setFreeDuelGuestCardIds([...msg.cardIds]);
+              break;
+            }
             case 'READY_TOGGLE':
               if (msg.role === 'host') setHostReady(msg.ready);
               if (msg.role === 'guest') setGuestReady(msg.ready);
@@ -592,7 +792,13 @@ export default function App() {
 
   // Retry JOIN handshake while connected in Wait Lounge until rival's JOIN arrives
   useEffect(() => {
-    if (pvpPhase !== 'lobby' || !peerConnected || rivalName || isAiPractice || !pvpRole) {
+    if (
+      (pvpPhase !== 'lobby' && pvpPhase !== 'free_duel_lounge') ||
+      !peerConnected ||
+      rivalName ||
+      isAiPractice ||
+      !pvpRole
+    ) {
       return;
     }
     const id = window.setInterval(() => {
@@ -602,15 +808,24 @@ export default function App() {
         name: cur.pvpDisplayName.trim() || soloHeroName,
         role: pvpRole,
         gameVersion: PVP_GAME_VERSION,
+        roomMode: cur.pvpRoomMode,
       });
       if (pvpRole === 'host') {
-        transportRef.current?.send({ type: 'LOBBY_CONFIG', config: cur.lobbyConfig });
+        if (cur.pvpRoomMode === 'free_duel') {
+          transportRef.current?.send({
+            type: 'FREE_DUEL_CONFIG',
+            rules: cur.freeDuelRules,
+            duelTurnSeconds: cur.freeDuelTurnSeconds,
+          });
+        } else {
+          transportRef.current?.send({ type: 'LOBBY_CONFIG', config: cur.lobbyConfig });
+        }
       }
     }, 1500);
     return () => window.clearInterval(id);
   }, [pvpPhase, peerConnected, rivalName, isAiPractice, pvpRole, soloHeroName]);
 
-  // Host triggers synchronized START_BLITZ as soon as both players are Ready in Wait Lounge
+  // Host triggers synchronized START_BLITZ as soon as both players are Ready in Blitz Wait Lounge
   useEffect(() => {
     if (
       pvpPhase !== 'lobby' ||
@@ -636,6 +851,56 @@ export default function App() {
     transportRef.current?.send(payload);
     startSyncedBlitzLaunch(payload);
   }, [pvpPhase, pvpRole, peerConnected, hostReady, guestReady, lobbyConfig, startSyncedBlitzLaunch]);
+
+  // Host triggers START_FREE_DUEL_BUILD once both players are Ready in Free Duel Wait Lounge
+  useEffect(() => {
+    if (
+      pvpPhase !== 'free_duel_lounge' ||
+      pvpRole !== 'host' ||
+      !peerConnected ||
+      !hostReady ||
+      !guestReady ||
+      launchTriggeredRef.current
+    ) {
+      return;
+    }
+    if (!validateFreeDuelRules(freeDuelRules).valid) {
+      return;
+    }
+    launchTriggeredRef.current = true;
+    const seed = ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) & 0x7fffffff) || 1;
+    const rulesToSend = cloneFreeDuelRules({
+      ...freeDuelRules,
+      duelTurnSeconds: freeDuelTurnSeconds,
+    });
+    transportRef.current?.send({
+      type: 'START_FREE_DUEL_BUILD',
+      rules: rulesToSend,
+      duelTurnSeconds: freeDuelTurnSeconds,
+      matchSeed: seed,
+    });
+    setMatchSeed(seed);
+    setLocalLocked(false);
+    setRivalLocked(false);
+    setFreeDuelHostCardIds(null);
+    setFreeDuelGuestCardIds(null);
+    setHostLoadout(null);
+    setGuestLoadout(null);
+    setLockInError(null);
+    setIncomingTurnAction(null);
+    setIncomingTurnAck(null);
+    setLocalWantsRematch(false);
+    setRivalWantsRematch(false);
+    setPvpPhase('free_duel_build');
+  }, [
+    pvpPhase,
+    pvpRole,
+    peerConnected,
+    hostReady,
+    guestReady,
+    freeDuelRules,
+    freeDuelTurnSeconds,
+  ]);
 
   // Broadcast Stage 1 non-spoiler Prep status whenever Blitz Hero Level or Ready Early changes
   useEffect(() => {
@@ -733,7 +998,7 @@ export default function App() {
     return () => window.clearInterval(hb);
   }, [pvpPhase, isAiPractice, pvpRole]);
 
-  // Transition Stage 2 -> Stage 3 once both loadouts are valid & locked in
+  // Transition Stage 2 -> Stage 3 once both loadouts are valid & locked in (Blitz)
   useEffect(() => {
     if (pvpPhase !== 'lockin' || lockInError) return;
     if (hostLoadout && guestLoadout) {
@@ -741,13 +1006,169 @@ export default function App() {
     }
   }, [pvpPhase, lockInError, hostLoadout, guestLoadout]);
 
-  // Handle agreed Rematch after Stage 3 Duel
+  // Transition Free Duel P2P Build -> Duel once both card lists are validated & locked
   useEffect(() => {
-    if (pvpPhase !== 'duel') return;
+    if (pvpPhase !== 'free_duel_build' || isAiPractice || lockInError) return;
+    if (!freeDuelHostCardIds || !freeDuelGuestCardIds) return;
+    const localClean = pvpDisplayName.trim() || soloHeroName;
+    const hostDisplayName = pvpRole === 'host' ? localClean : rivalName || 'Host';
+    const guestDisplayName = pvpRole === 'guest' ? localClean : rivalName || 'Guest';
+    const builtHost = buildFreeDuelPlayerConfig(
+      hostDisplayName,
+      freeDuelHostCardIds,
+      freeDuelRules,
+      'host'
+    );
+    const builtGuest = buildFreeDuelPlayerConfig(
+      guestDisplayName,
+      freeDuelGuestCardIds,
+      freeDuelRules,
+      'guest'
+    );
+    setHostLoadout(builtHost);
+    setGuestLoadout(builtGuest);
+    setPvpPhase('free_duel_duel');
+  }, [
+    pvpPhase,
+    isAiPractice,
+    lockInError,
+    freeDuelHostCardIds,
+    freeDuelGuestCardIds,
+    pvpDisplayName,
+    soloHeroName,
+    pvpRole,
+    rivalName,
+    freeDuelRules,
+  ]);
+
+  // Handle agreed Rematch after Stage 3 Duel (Blitz) or Free Duel P2P
+  useEffect(() => {
     if (!isAiPractice && localWantsRematch && rivalWantsRematch) {
-      returnToWaitLounge();
+      if (pvpPhase === 'duel') {
+        returnToWaitLounge();
+      } else if (pvpPhase === 'free_duel_duel') {
+        returnToFreeDuelLounge();
+      }
     }
-  }, [pvpPhase, isAiPractice, localWantsRematch, rivalWantsRematch, returnToWaitLounge]);
+  }, [
+    pvpPhase,
+    isAiPractice,
+    localWantsRematch,
+    rivalWantsRematch,
+    returnToWaitLounge,
+    returnToFreeDuelLounge,
+  ]);
+
+  // Start Solo vs AI Free Duel from Deck Builder
+  const handleStartSoloFreeDuel = useCallback(() => {
+    const check = validateFreeDuelDeck(freeDuelDeck, freeDuelRules);
+    if (!check.valid) {
+      setLockInError(check.errors[0] ?? 'Invalid Free Duel deck.');
+      return;
+    }
+    const seed = ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) & 0x7fffffff) || 1;
+    const aiDeck = freeDuelRules.mirrorMatch
+      ? [...freeDuelDeck]
+      : buildAiFreeDuelDeck(seed, freeDuelRules, freeDuelAiStyle);
+    const styleLabel =
+      freeDuelAiStyle === 'aggressive'
+        ? 'Aggressive'
+        : freeDuelAiStyle === 'defensive'
+        ? 'Defensive'
+        : 'Balanced';
+    const localClean = pvpDisplayName.trim() || soloHeroName;
+    const hostCfg = buildFreeDuelPlayerConfig(localClean, freeDuelDeck, freeDuelRules, 'host');
+    const guestCfg = buildFreeDuelPlayerConfig(
+      freeDuelRules.mirrorMatch ? 'Mirror AI' : `Lineria AI (${styleLabel})`,
+      aiDeck,
+      freeDuelRules,
+      'guest'
+    );
+
+    closeTransport();
+    setIsAiPractice(true);
+    setPvpRoomMode('free_duel');
+    setPvpRole('host');
+    setPvpRoomCode(null);
+    setPeerConnected(true);
+    setRivalName(guestCfg.name);
+    setMatchSeed(seed);
+    setHostLoadout(hostCfg);
+    setGuestLoadout(guestCfg);
+    setLockInError(null);
+    setIncomingTurnAction(null);
+    setIncomingTurnAck(null);
+    setLocalWantsRematch(false);
+    setRivalWantsRematch(false);
+    setPvpPhase('free_duel_duel');
+  }, [
+    closeTransport,
+    freeDuelAiStyle,
+    freeDuelDeck,
+    freeDuelRules,
+    pvpDisplayName,
+    soloHeroName,
+  ]);
+
+  // Lock P2P Free Duel deck and send FREE_DUEL_LOCK
+  const handleLockP2pFreeDuelDeck = useCallback(() => {
+    const cur = stateRef.current;
+    if (cur.localLocked || !cur.pvpRole) return;
+    if (cur.freeDuelRules.mirrorMatch && cur.pvpRole !== 'host') return;
+
+    const check = validateFreeDuelDeck(freeDuelDeck, cur.freeDuelRules);
+    if (!check.valid) {
+      setLockInError(check.errors[0] ?? 'Invalid Free Duel deck.');
+      return;
+    }
+
+    const lockedIds = [...freeDuelDeck];
+    setLockInError(null);
+    setLocalLocked(true);
+
+    if (cur.freeDuelRules.mirrorMatch && cur.pvpRole === 'host') {
+      setRivalLocked(true);
+      setFreeDuelHostCardIds(lockedIds);
+      setFreeDuelGuestCardIds(lockedIds);
+      transportRef.current?.send({ type: 'FREE_DUEL_LOCK', role: 'host', cardIds: lockedIds });
+      return;
+    }
+
+    if (cur.pvpRole === 'host') {
+      setFreeDuelHostCardIds(lockedIds);
+      transportRef.current?.send({ type: 'FREE_DUEL_LOCK', role: 'host', cardIds: lockedIds });
+    } else {
+      setFreeDuelGuestCardIds(lockedIds);
+      transportRef.current?.send({ type: 'FREE_DUEL_LOCK', role: 'guest', cardIds: lockedIds });
+    }
+  }, [freeDuelDeck]);
+
+  const handleOpenFreeDuel = useCallback(
+    (displayName?: string) => {
+      closeTransport();
+      clearPvEOverlays();
+      setPvpDisplayName((displayName ?? soloHeroName).trim() || soloHeroName);
+      setPvpRoomMode('free_duel');
+      setIsAiPractice(false);
+      setPvpRoomCode(null);
+      setPvpRole(null);
+      setPeerConnected(false);
+      setRivalName(null);
+      setHostReady(false);
+      setGuestReady(false);
+      setLocalLocked(false);
+      setRivalLocked(false);
+      setFreeDuelHostCardIds(null);
+      setFreeDuelGuestCardIds(null);
+      setHostLoadout(null);
+      setGuestLoadout(null);
+      setPvpError(null);
+      setLockInError(null);
+      setShowWelcome(false);
+      setPvpPhase('free_duel_lounge');
+    },
+    [clearPvEOverlays, closeTransport, soloHeroName]
+  );
 
   // Exit PvP completely back to Main Menu
   const handleExitPvpToMenu = useCallback(() => {
@@ -756,6 +1177,7 @@ export default function App() {
     clearPvpCodeFromUrl();
     usePvpBlitzStore.getState().resetBlitzSession();
     setPvpPhase('off');
+    setPvpRoomMode('blitz');
     setPvpRoomCode(null);
     setPvpRole(null);
     setIsAiPractice(false);
@@ -763,8 +1185,15 @@ export default function App() {
     setRivalName(null);
     setHostReady(false);
     setGuestReady(false);
+    setLocalLocked(false);
+    setRivalLocked(false);
+    setFreeDuelHostCardIds(null);
+    setFreeDuelGuestCardIds(null);
+    setHostLoadout(null);
+    setGuestLoadout(null);
     setCountdownValue(null);
     setPvpError(null);
+    setLockInError(null);
     setScreen('hub');
     setShowWelcome(true);
   }, [clearPvEOverlays, closeTransport]);
@@ -1003,7 +1432,167 @@ export default function App() {
     );
   }
 
-  // Stage 3: 3-Zone Manual PvP Duel Arena
+  // Free Duel: Rulemaker / Wait Lounge & Deck Builder
+  if (pvpPhase === 'free_duel_lounge' || pvpPhase === 'free_duel_build') {
+    return (
+      <FreeDuelScreen
+        phase={pvpPhase === 'free_duel_build' ? 'build' : 'lounge'}
+        localName={pvpDisplayName}
+        onUpdateLocalName={handleUpdatePvpName}
+        rules={freeDuelRules}
+        duelTurnSeconds={freeDuelTurnSeconds}
+        onUpdateRules={(nextRules, nextTurn) => {
+          if (pvpRole === 'guest') return;
+          setFreeDuelRules(nextRules);
+          setFreeDuelTurnSeconds(nextTurn);
+          if (pvpRole === 'host') {
+            setHostReady(false);
+            setGuestReady(false);
+            transportRef.current?.send({
+              type: 'FREE_DUEL_CONFIG',
+              rules: nextRules,
+              duelTurnSeconds: nextTurn,
+            });
+          }
+        }}
+        aiStyle={freeDuelAiStyle}
+        onChangeAiStyle={setFreeDuelAiStyle}
+        deckCardIds={freeDuelDeck}
+        onChangeDeckCardIds={setFreeDuelDeck}
+        roomCode={pvpRoomCode}
+        role={pvpRole}
+        peerConnected={peerConnected}
+        rivalName={rivalName}
+        hostReady={hostReady}
+        guestReady={guestReady}
+        localLocked={localLocked}
+        rivalLocked={rivalLocked}
+        errorMessage={pvpError}
+        lockError={lockInError}
+        onHostRoom={() => connectToRoom(generateRoomCode(), 'host', pvpDisplayName, 'free_duel')}
+        onJoinRoom={(code) => connectToRoom(code, 'guest', pvpDisplayName, 'free_duel')}
+        onLeaveRoom={() => {
+          closeTransport();
+          clearPvpCodeFromUrl();
+          setPvpRoomCode(null);
+          setPvpRole(null);
+          setPeerConnected(false);
+          setRivalName(null);
+          setHostReady(false);
+          setGuestReady(false);
+          setLocalLocked(false);
+          setRivalLocked(false);
+          setFreeDuelHostCardIds(null);
+          setFreeDuelGuestCardIds(null);
+          setPvpError(null);
+          setLockInError(null);
+          setPvpPhase('free_duel_lounge');
+        }}
+        onToggleReady={() => {
+          if (!pvpRole || !peerConnected) return;
+          if (!validateFreeDuelRules(freeDuelRules).valid) return;
+          if (pvpRole === 'host') {
+            const next = !hostReady;
+            setHostReady(next);
+            transportRef.current?.send({ type: 'READY_TOGGLE', role: 'host', ready: next });
+          } else {
+            const next = !guestReady;
+            setGuestReady(next);
+            transportRef.current?.send({ type: 'READY_TOGGLE', role: 'guest', ready: next });
+          }
+        }}
+        onProceedSoloToBuild={() => {
+          setIsAiPractice(true);
+          setPvpRole(null);
+          setPvpRoomCode(null);
+          setLocalLocked(false);
+          setRivalLocked(false);
+          setLockInError(null);
+          setPvpPhase('free_duel_build');
+        }}
+        onBackToLoungeFromBuild={() => {
+          setLocalLocked(false);
+          setRivalLocked(false);
+          setLockInError(null);
+          setPvpPhase('free_duel_lounge');
+        }}
+        onStartSoloDuel={handleStartSoloFreeDuel}
+        onLockP2pDeck={handleLockP2pFreeDuelDeck}
+        onBackToMenu={handleExitPvpToMenu}
+      />
+    );
+  }
+
+  // Free Duel: 3-Zone Manual Arena Battle
+  if (pvpPhase === 'free_duel_duel' && hostLoadout && guestLoadout) {
+    const localSide = pvpRole === 'guest' ? 'enemy' : 'player';
+    return (
+      <PvpBattleScreen
+        key={`free-duel-${matchSeed}`}
+        matchSeed={matchSeed}
+        hostConfig={hostLoadout}
+        guestConfig={guestLoadout}
+        localSide={localSide}
+        duelTurnSeconds={freeDuelTurnSeconds}
+        isAiPractice={isAiPractice}
+        peerConnected={peerConnected}
+        incomingAction={incomingTurnAction}
+        incomingAck={incomingTurnAck}
+        rivalWantsRematch={rivalWantsRematch}
+        localWantsRematch={localWantsRematch}
+        modeLabel="Free Duel"
+        rematchLabel={
+          isAiPractice ? 'Instant Rematch (Same Decks)' : 'Rematch (Edit Decks / Rules)'
+        }
+        onEditDeckOrRules={
+          isAiPractice
+            ? () => {
+                setLocalLocked(false);
+                setRivalLocked(false);
+                setLockInError(null);
+                setPvpPhase('free_duel_build');
+              }
+            : undefined
+        }
+        onSendTurnAction={(packet: PvpTurnActionPacket) => {
+          if (!isAiPractice) {
+            transportRef.current?.send({
+              type: 'TURN_ACTION',
+              seq: packet.seq,
+              turn: packet.turn,
+              action: packet.action,
+              stateHash: packet.stateHash,
+            });
+          }
+        }}
+        onSendTurnAck={(ack: PvpTurnAckPacket) => {
+          if (!isAiPractice) {
+            transportRef.current?.send({
+              type: 'TURN_ACK',
+              seq: ack.seq,
+              stateHash: ack.stateHash,
+            });
+          }
+        }}
+        onRequestRematch={() => {
+          if (isAiPractice) {
+            // Instant Rematch with same decks and a fresh deterministic seed
+            let nextSeed =
+              ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) & 0x7fffffff) || 1;
+            if (nextSeed === matchSeed) nextSeed = (nextSeed + 1) & 0x7fffffff || 2;
+            setMatchSeed(nextSeed);
+            return;
+          }
+          if (!pvpRole) return;
+          setLocalWantsRematch(true);
+          transportRef.current?.send({ type: 'REMATCH', role: pvpRole, wantsRematch: true });
+        }}
+        onExitToMenu={handleExitPvpToMenu}
+      />
+    );
+  }
+
+  // Stage 3: 3-Zone Manual PvP Duel Arena (Blitz)
   if (pvpPhase === 'duel' && hostLoadout && guestLoadout) {
     const localSide = pvpRole === 'guest' ? 'enemy' : 'player';
     return (
@@ -1057,7 +1646,7 @@ export default function App() {
     );
   }
 
-  // Welcome Screen (P2C Solo Campaign vs P2P Friend Duel)
+  // Welcome Screen (P2C Solo Campaign vs P2P Friend Duel vs Free Duel)
   if (showWelcome && pvpPhase === 'off') {
     return (
       <WelcomeScreen
@@ -1071,19 +1660,26 @@ export default function App() {
           setPreviewStageNumber(stageNumber);
         }}
         onEnterPvp={(displayName) => {
+          setPvpRoomMode('blitz');
           setPvpDisplayName(displayName || soloHeroName);
           setShowWelcome(false);
           setPvpPhase('lobby');
         }}
+        onEnterFreeDuel={(displayName) => handleOpenFreeDuel(displayName)}
       />
     );
   }
 
   const isBlitzPrep = pvpPhase === 'prep';
+  const isBattleScreen = screen === 'battle';
 
   return (
     <ActiveStoreContext.Provider value={activeMode}>
-      <div className="min-h-screen bg-[#0b0f1a] text-slate-100 flex flex-col">
+      <div
+        className={`min-h-screen bg-[#0b0f1a] text-slate-100 flex flex-col ${
+          isBattleScreen ? 'ml:h-[100dvh] ml:overflow-hidden' : ''
+        }`}
+      >
         {/* Stage 1 Blitz Prep Sticky Bar */}
         {isBlitzPrep && (
           <PvpBlitzTopBar
@@ -1104,16 +1700,16 @@ export default function App() {
 
         {/* Three-Zone Top Navigation Bar */}
         <header
-          className={`${
-            isBlitzPrep ? 'relative' : 'sticky top-0'
+          className={`${isBlitzPrep ? 'relative' : 'sticky top-0'} ${
+            isBattleScreen ? 'ml:hidden' : ''
           } z-30 border-b border-slate-800/90 bg-[#0b0f1a]/95 backdrop-blur`}
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-8 safe-x">
             {/* Zone 1: Single-line Brand Wordmark */}
             <button
               type="button"
               onClick={() => handleNavigate('hub')}
-              className="font-display text-lg sm:text-xl font-bold tracking-wide text-amber-400 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0"
+              className="font-display text-base sm:text-xl font-bold tracking-wide text-amber-400 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0"
             >
               Chronicles of Lineria
             </button>
@@ -1144,7 +1740,7 @@ export default function App() {
             </nav>
 
             {/* Zone 3: Primary Utility Action */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1154,7 +1750,7 @@ export default function App() {
                 aria-pressed={musicEnabled}
                 aria-label={musicEnabled ? 'Mute background music' : 'Unmute background music'}
                 title={musicEnabled ? 'Music On (click to mute)' : 'Music Off (click to play)'}
-                className={`p-2 rounded-lg border transition-colors shrink-0 ${
+                className={`p-2 min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-lg border transition-colors shrink-0 ${
                   musicEnabled
                     ? 'border-amber-500/45 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
                     : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 hover:border-slate-500'
@@ -1167,7 +1763,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-xs font-semibold text-slate-200 hover:text-white transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 min-w-[38px] min-h-[38px] rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-xs font-semibold text-slate-200 hover:text-white transition-colors whitespace-nowrap shrink-0"
                 >
                   <Settings className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Settings</span>
@@ -1177,7 +1773,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((o) => !o)}
-                className="md:hidden p-2 rounded-lg border border-slate-800 text-slate-300 hover:text-white"
+                className="md:hidden p-2 min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-lg border border-slate-800 text-slate-300 hover:text-white"
                 aria-label="Toggle navigation menu"
               >
                 {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -1189,7 +1785,7 @@ export default function App() {
           {mobileMenuOpen && (
             <nav
               aria-label="Mobile navigation"
-              className="md:hidden border-t border-slate-800 bg-[#0d1322] px-4 py-3 flex flex-wrap gap-2"
+              className="md:hidden border-t border-slate-800 bg-[#0d1322] px-3 py-2.5 flex flex-wrap gap-2 safe-x"
             >
               {NAV_ITEMS.map((item) => {
                 const isActive = screen === item.id;
@@ -1198,7 +1794,7 @@ export default function App() {
                     key={item.id}
                     type="button"
                     onClick={() => handleNavigate(item.id)}
-                    className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap ${
+                    className={`px-3 py-2 min-h-[40px] rounded-lg text-xs font-semibold whitespace-nowrap ${
                       isActive
                         ? 'bg-amber-500 text-slate-950'
                         : 'bg-slate-900 text-slate-300 hover:text-white'
@@ -1211,7 +1807,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleNavigate('collection')}
-                className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap ${
+                className={`px-3 py-2 min-h-[40px] rounded-lg text-xs font-semibold whitespace-nowrap ${
                   screen === 'collection'
                     ? 'bg-amber-500 text-slate-950'
                     : 'bg-slate-900 text-slate-300 hover:text-white'
@@ -1224,9 +1820,19 @@ export default function App() {
         </header>
 
         {/* Main Content Container */}
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <main
+          className={
+            isBattleScreen
+              ? 'flex-1 max-w-7xl w-full mx-auto px-2 sm:px-6 py-2.5 sm:py-6 ml:max-w-none ml:p-0 ml:flex ml:flex-col ml:min-h-0 ml:overflow-hidden'
+              : 'flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8 safe-x'
+          }
+        >
           {screen === 'hub' && (
-            <HubScreen onNavigate={handleNavigate} onStartStage={handlePreviewStage} />
+            <HubScreen
+              onNavigate={handleNavigate}
+              onStartStage={handlePreviewStage}
+              onEnterFreeDuel={isBlitzPrep ? undefined : () => handleOpenFreeDuel()}
+            />
           )}
           {screen === 'campaign' && (
             <CampaignScreen

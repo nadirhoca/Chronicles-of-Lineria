@@ -6,6 +6,7 @@ import {
   Layers,
   Music,
   Shield,
+  Sliders,
   Sparkles,
   Swords,
   Users,
@@ -21,6 +22,7 @@ interface WelcomeScreenProps {
   onEnterHub: () => void;
   onQuickBattle: (stageNumber: number) => void;
   onEnterPvp: (displayName: string) => void;
+  onEnterFreeDuel: (displayName: string) => void;
 }
 
 const FEATURED_CHAMPIONS = [
@@ -30,7 +32,12 @@ const FEATURED_CHAMPIONS = [
   { id: 'a5_leviathan', order: 'Air', rotate: 'rotate-6 translate-y-3' },
 ] as const;
 
-export function WelcomeScreen({ onEnterHub, onQuickBattle, onEnterPvp }: WelcomeScreenProps) {
+export function WelcomeScreen({
+  onEnterHub,
+  onQuickBattle,
+  onEnterPvp,
+  onEnterFreeDuel,
+}: WelcomeScreenProps) {
   const hero = useGameStore((s) => s.hero);
   const clearedStages = useGameStore((s) => s.clearedStages);
   const setHeroName = useGameStore((s) => s.setHeroName);
@@ -68,6 +75,12 @@ export function WelcomeScreen({ onEnterHub, onQuickBattle, onEnterPvp }: Welcome
     playSfx('click', sfxEnabled);
     const trimmed = nameInput.trim();
     onEnterPvp(trimmed || hero.name);
+  };
+
+  const handleOpenFreeDuel = () => {
+    playSfx('click', sfxEnabled);
+    const trimmed = nameInput.trim();
+    onEnterFreeDuel(trimmed || hero.name);
   };
 
   return (
@@ -261,6 +274,21 @@ export function WelcomeScreen({ onEnterHub, onQuickBattle, onEnterPvp }: Welcome
               </span>
               <span className="text-[11px] font-medium text-sky-300/90 whitespace-nowrap">
                 1v1 Blitz · Host / Join
+              </span>
+            </button>
+
+            {/* Path 3: Free Duel (Custom Rules) */}
+            <button
+              type="button"
+              onClick={handleOpenFreeDuel}
+              className="w-full inline-flex items-center justify-between gap-2 px-4 py-3 rounded-xl border border-emerald-500/45 bg-emerald-950/30 hover:bg-emerald-950/50 hover:border-emerald-400 text-emerald-100 transition-all"
+            >
+              <span className="inline-flex items-center gap-2 font-bold text-sm">
+                <Sliders className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Free Duel</span>
+              </span>
+              <span className="text-[11px] font-medium text-emerald-300/90 whitespace-nowrap">
+                Custom Rules · All 100 Cards
               </span>
             </button>
           </div>

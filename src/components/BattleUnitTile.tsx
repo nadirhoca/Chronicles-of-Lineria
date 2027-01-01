@@ -172,7 +172,7 @@ export function BattleUnitTile({
   return (
     <div
       key={`${unit.instanceId}-${animKey}`}
-      className={`relative w-full max-w-[146px] flex flex-col items-center justify-center ${animClass}`}
+      className={`relative w-full max-w-[146px] ml:max-w-none ml:h-full flex flex-col items-center justify-center ${animClass}`}
     >
       {/* Combat feedback ring */}
       {ringClass && (

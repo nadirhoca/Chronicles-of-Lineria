@@ -41,8 +41,8 @@ export function PvpBlitzTopBar({
 
   return (
     <>
-      <div className="sticky top-0 z-40 border-b border-amber-500/40 bg-[#0d1424]/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="sticky top-0 z-40 border-b border-amber-500/40 bg-[#0d1424]/95 backdrop-blur-md shrink-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 ml:py-1 safe-x flex flex-wrap ml:flex-nowrap items-center justify-between gap-2 text-xs">
           {/* Left: Phase + Timer + Tokens */}
           <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             <span className="inline-flex items-center gap-1 font-display font-bold text-amber-300 tracking-wide whitespace-nowrap">
@@ -132,7 +132,7 @@ export function PvpBlitzTopBar({
         </div>
 
         {/* Compact mobile rival line */}
-        <div className="sm:hidden border-t border-slate-800/80 px-3 py-1 flex items-center justify-between text-[11px] text-slate-300 tabular-nums">
+        <div className="sm:hidden ml:hidden border-t border-slate-800/80 px-3 py-1 flex items-center justify-between text-[11px] text-slate-300 tabular-nums">
           <span className="truncate">
             Rival: <strong className="text-slate-100">{rivalName}</strong> (Lv {rivalHeroLevel})
           </span>

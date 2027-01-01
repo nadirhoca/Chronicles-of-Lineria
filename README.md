@@ -39,6 +39,10 @@ A tactical, 100% client-side dark-fantasy lane card battler built with **React 1
   - Choose **Solo Campaign (`P2C`)** or **Friend Duel (`P2P`)** from the Welcome Screen, or open an invite deep-link (`?pvp=A7K9P2`).
   - **100% Client-Side WebRTC (`trystero`) Wait Lounge:** Private 6-character rooms with single-opponent peer locking, game version matching, Copy Invite Link, `mailto:` email invite, Host-configurable dropdowns for Campaign Tokens (`10/20/30/40/50/100`, default `20`) & Starting Gold (`0–5,000`, default `1,000`) plus timers, synchronized `3 → 2 → 1 → GO!` launch, clock-skew-proof `performance.now()` + 5s `HEARTBEAT` timers, plus **Solo Practice vs. AI Blitz**.
   - **3-Stage Match Loop:** Isolated Stage 1 **5-Min Blitz Prep** (Host-selected Starting Gold & Campaign Battle Tokens, `0`-token Thief Hunts, Solo save untouched) → Stage 2 **1-Min War Council Lock-In** (strict rival loadout validation + 4 one-time Tactical Powerups: *Chronos Spark*, *Iron Ward*, *Tactical Overdrive*, *Warden's Mend*) → Stage 3 **3-Zone Manual Arena** (Zone 1 cooling queue, Zone 2 Wait Zone max 5, Zone 3 fixed 5 positional Arena slots with no death compaction, 30s turn timer, numbered resend/ACK turn sync with post-turn state hash verification, 60s rival disconnect handling, lockstep deterministic engine).
+- **Free Duel Mode — Custom-Rules Skirmish (Solo vs. AI & 1v1 Friend P2P):**
+  - Jump straight into the 3-Zone Manual Arena with **all 100 cards unlocked**, no prep timer, and zero impact on your Solo Campaign save.
+  - Pick from **5 built-in presets** (*Standard Hierarchy*, *Grand Army*, *Peasant War*, *Pure 3★ Tactical*, *Titan Chaos*) or customize Cost Cap (`30/60/100/150/Unlimited`), Card Level (`Lv 0/5/10`), Star Rules (Hierarchy or custom tiers), Allowed Factions, Singleton vs. 2× Copies, Mirror Match, Hero HP scaling (`Fast / Auto / Epic`), and Duel Turn Timer (`20s / 30s / 45s`).
+  - Built-in deterministic **Auto-Build** archetypes (*Balanced*, *Aggro*, *Control*, *Surprise Me*), up to **5 named Saved Decks** (`chronicles-of-lineria-free-duel-decks-v1`), and full P2P room-code/deep-link auto-routing with Mirror Match enforcement.
 - **Versioned Local Saves (`localStorage`):**
   - Zustand `persist` store (`version: 4` with headless `safeStorage` fallback) and automatic non-destructive migrations (`v1 → v2 → v3 → v4`) plus confirmed save reset in Settings.
 
@@ -69,12 +73,12 @@ npm test         # Run the Vitest automated test suite
 │       └── thief.png           # Thief Hunt encounter portrait
 ├── src/
 │   ├── data/                   # cards.json (100), skills.json (43), pvpPowerups.json (4), campaignStages.ts, index.ts
-│   ├── engine/                 # Pure TS engine: battleEngine, pvpEngine, pvpAi, skillResolver, thiefHunt, stats, heroProgression, deckValidator, rng
+│   ├── engine/                 # Pure TS engine: battleEngine, pvpEngine, pvpAi, freeDuel, skillResolver, thiefHunt, stats, heroProgression, deckValidator, rng
 │   ├── store/                  # Persisted Solo store (useGameStore.ts), isolated PvP Blitz store (usePvpBlitzStore.ts), activeStore.ts
 │   ├── components/             # CardFace, BattleUnitTile, MatchupPreviewModal, ThiefEncounterModal, WelcomeScreen, PvpBlitzTopBar, SettingsModal
-│   ├── screens/                # Hub, Campaign, Battle, DeckBuilder, CardForge, Summon, Collection, PvpLobby, PvpLockIn, PvpBattle
-│   ├── utils/                  # bgMusic.ts, sfx.ts (Web Audio), battleLogExport.ts, pvpTransport.ts (trystero WebRTC)
-│   └── __tests__/              # Vitest suites for data schema, battle rules, Thief Hunt, Friend PvP 3-Zone engine, and audio/migrations
+│   ├── screens/                # Hub, Campaign, Battle, DeckBuilder, CardForge, Summon, Collection, PvpLobby, PvpLockIn, PvpBattle, FreeDuel
+│   ├── utils/                  # bgMusic.ts, sfx.ts (Web Audio), battleLogExport.ts, pvpTransport.ts (trystero WebRTC), freeDuelDecksStorage.ts
+│   └── __tests__/              # Vitest suites for data schema, battle rules, Thief Hunt, Friend PvP, Free Duel engine/storage, and audio/migrations
 ├── GAME_SPEC.md                # Complete authoritative game design & combat specification
 ├── FEATURE_ROADMAP.md          # Phased roadmap & Ground Rules for future expansions
 ├── AI_STUDIO_GUIDE.md          # Workflow guide for Google AI Studio + GitHub syncing

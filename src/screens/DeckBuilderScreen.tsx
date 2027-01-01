@@ -78,17 +78,17 @@ export function DeckBuilderScreen() {
   return (
     <div className="space-y-6">
       {/* Header + Meters */}
-      <section className="rounded-xl border border-slate-800 bg-[#111827] p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <section className="rounded-xl border border-slate-800 bg-[#111827] p-4 sm:p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
           <div>
-            <h1 className="font-display text-2xl font-bold text-slate-100">War Deck Builder</h1>
+            <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-100">War Deck Builder</h1>
             <p className="mt-1 text-sm text-slate-400">
               Hero Level {hero.level} permits up to {deckStatus.maxCost} total Cost across{' '}
               {deckStatus.maxSlots} slots. Duplicate copies of a card are allowed.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-[300px] lg:min-w-[380px] tabular-nums">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 w-full lg:w-auto lg:min-w-[380px] tabular-nums">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-400">Cost Meter</span>
@@ -192,13 +192,13 @@ export function DeckBuilderScreen() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
             {/* Faction Segmented Filter */}
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-950 border border-slate-800">
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-950 border border-slate-800 overflow-x-auto max-w-full thin-scroll">
               {(['all', 'kingdom', 'forest', 'earth', 'air'] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
                   onClick={() => setFactionFilter(f)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     factionFilter === f
                       ? 'bg-amber-500 text-slate-950'
                       : 'text-slate-300 hover:text-slate-100'
@@ -210,7 +210,7 @@ export function DeckBuilderScreen() {
             </div>
 
             {/* Star Filter */}
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-950 border border-slate-800">
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-950 border border-slate-800 overflow-x-auto max-w-full thin-scroll">
               <button
                 type="button"
                 onClick={() => setStarFilter('all')}

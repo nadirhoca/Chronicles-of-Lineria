@@ -290,7 +290,7 @@ function LaneGhostOverlay({ ghost }: { ghost: LaneGhost }) {
       className="pointer-events-none absolute inset-1 z-20 flex items-center justify-center"
     >
       <div
-        className={`relative w-full max-w-[146px] h-full max-h-[192px] rounded-lg border overflow-hidden select-none flex flex-col justify-between ${frameClass}`}
+        className={`relative w-full max-w-[146px] ml:max-w-none h-full max-h-[192px] ml:max-h-none rounded-lg border overflow-hidden select-none flex flex-col justify-between ${frameClass}`}
       >
         <img
           src={cardImageUrl(card.id)}
@@ -706,10 +706,10 @@ export function BattleScreen({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4 ml:space-y-0 ml:flex-1 ml:min-h-0 ml:flex ml:flex-col ml:overflow-hidden">
       {/* Top Arena Command Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#101727]/95 backdrop-blur px-4 py-3 shadow-lg">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-xl ml:rounded-none border border-slate-800 ml:border-x-0 ml:border-t-0 bg-[#101727]/95 backdrop-blur px-3 py-2.5 sm:px-4 sm:py-3 ml:py-1 safe-x shadow-lg ml:shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -720,30 +720,30 @@ export function BattleScreen({
                 onExitToCampaign();
               }
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900/80 text-xs font-medium text-slate-300 hover:text-slate-100 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 ml:py-1 ml:px-2 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900/80 text-xs ml:text-[11px] font-medium text-slate-300 hover:text-slate-100 transition-colors whitespace-nowrap shrink-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Retreat
+            <ArrowLeft className="w-3.5 h-3.5 ml:w-3 ml:h-3" />
+            <span>Retreat</span>
           </button>
-          <div className="min-w-0">
+          <div className="min-w-0 ml:flex ml:items-center ml:gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <h1 className="font-display text-base sm:text-lg font-bold text-slate-100 truncate">
+              <h1 className="font-display text-sm sm:text-lg ml:text-xs font-bold text-slate-100 truncate">
                 {thiefEncounter
                   ? `Thief Hunt: ${thiefEncounter.enemyName}`
                   : `Stage ${stage.stage}: ${stage.name}`}
               </h1>
               <span
-                className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wider shrink-0 ${arenaTheme.badgeClass}`}
+                className={`hidden sm:inline-flex ml:hidden items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wider shrink-0 ${arenaTheme.badgeClass}`}
               >
                 {arenaTheme.label}
               </span>
             </div>
-            <p className="text-xs text-slate-400 tabular-nums">
+            <p className="text-[11px] sm:text-xs ml:text-[10px] text-slate-400 tabular-nums whitespace-nowrap">
               Turn <span className="text-slate-200 font-semibold">{battle.turn}</span> ·{' '}
               {thiefEncounter && (
                 <>
                   <span className="text-amber-300 font-semibold">
-                    {thiefEncounter.stakeGold.toLocaleString()}G at stake
+                    {thiefEncounter.stakeGold.toLocaleString()}G
                   </span>
                   {' · '}
                 </>
@@ -760,19 +760,31 @@ export function BattleScreen({
                     ? 'Victory'
                     : 'Defeat'
                   : battle.activePlayer === 'player'
-                  ? 'Your Turn Next'
-                  : `${enemyState.name}'s Turn Next`}
+                  ? 'Your Turn'
+                  : `${enemyState.name}'s Turn`}
               </span>
             </p>
           </div>
         </div>
 
-        {/* Turn Controls */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Mobile Landscape Compact Log Toggle */}
+        <div className="hidden ml:flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setLogOpen((o) => !o)}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900 text-[10px] font-semibold text-slate-200 whitespace-nowrap"
+          >
+            <ScrollText className="w-3 h-3 text-amber-300" />
+            Log ({battle.log.length})
+          </button>
+        </div>
+
+        {/* Turn Controls (Desktop & Portrait — moved to right thumb dock in Mobile Landscape) */}
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 ml:hidden w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setDeployMode((m) => (m === 'auto' ? 'manual' : 'auto'))}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
               deployMode === 'manual'
                 ? 'border-amber-500/70 bg-amber-500/15 text-amber-200'
                 : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-slate-100'
@@ -785,7 +797,7 @@ export function BattleScreen({
           <button
             type="button"
             onClick={() => setSpeed((s) => (s === 1 ? 2 : 1))}
-            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors tabular-nums whitespace-nowrap ${
+            className={`inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors tabular-nums whitespace-nowrap ${
               speed === 2
                 ? 'border-sky-400/70 bg-sky-500/15 text-sky-200'
                 : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-slate-100'
@@ -799,31 +811,31 @@ export function BattleScreen({
             type="button"
             disabled={Boolean(battle.winner)}
             onClick={() => setAutoBattle((a) => !a)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
               autoBattle
                 ? 'border-emerald-500/70 bg-emerald-500/20 text-emerald-200'
                 : 'border-slate-700 bg-slate-900 hover:border-slate-500 text-slate-200'
             } disabled:opacity-40`}
           >
             {autoBattle ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            {autoBattle ? 'Pause Auto' : 'Auto-Battle'}
+            {autoBattle ? 'Pause' : 'Auto'}
           </button>
 
           <button
             type="button"
             disabled={Boolean(battle.winner)}
             onClick={handleSkipToResult}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:border-amber-500/60 hover:text-amber-200 disabled:opacity-40 text-xs font-semibold text-slate-200 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:border-amber-500/60 hover:text-amber-200 disabled:opacity-40 text-xs font-semibold text-slate-200 transition-colors whitespace-nowrap"
           >
             <FastForward className="w-3.5 h-3.5" />
-            Skip to Result
+            Skip
           </button>
 
           <button
             type="button"
             disabled={Boolean(battle.winner) || autoBattle}
             onClick={executeStep}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-400 text-slate-950 text-xs font-bold shadow-sm transition-all whitespace-nowrap"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-1.5 min-h-[36px] rounded-lg bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-400 text-slate-950 text-xs font-bold shadow-sm transition-all whitespace-nowrap"
           >
             <SkipForward className="w-3.5 h-3.5" />
             Next Turn
@@ -831,14 +843,18 @@ export function BattleScreen({
         </div>
       </div>
 
-      {/* Enemy Hero Command Bar + Waiting Zone */}
-      <section
-        className={`relative overflow-hidden rounded-xl border p-4 space-y-3 transition-all ${
-          enemyTurnActive
-            ? 'border-rose-500/60 bg-gradient-to-r from-[#1a1322] via-[#131828] to-[#111827] shadow-[0_0_24px_rgba(244,63,94,0.14)]'
-            : 'border-slate-800 bg-[#111827]'
-        }`}
-      >
+      {/* Main Battle Grid (Stacked on Desktop/Portrait; 2-Column 100dvh Tabletop in Mobile Landscape) */}
+      <div className="space-y-3 sm:space-y-4 ml:space-y-0 ml:flex-1 ml:min-h-0 ml:overflow-hidden ml:grid ml:grid-cols-[minmax(0,1fr)_208px] mlw:grid-cols-[minmax(0,1fr)_242px] ml:gap-2 ml:py-1.5 safe-x safe-b">
+        {/* LEFT COLUMN: Enemy Hero Bar + 5-Lane Arena + (Mobile Landscape) Compact Player Hero Bar */}
+        <div className="space-y-3 sm:space-y-4 ml:space-y-0 ml:flex ml:flex-col ml:min-h-0 ml:gap-1 ml:overflow-hidden">
+          {/* Enemy Hero Command Bar + Waiting Zone */}
+          <section
+            className={`relative overflow-hidden rounded-xl ml:rounded-lg border p-3 sm:p-4 ml:px-2 ml:py-1 space-y-2.5 sm:space-y-3 ml:space-y-0 transition-all ml:shrink-0 ${
+              enemyTurnActive
+                ? 'border-rose-500/60 bg-gradient-to-r from-[#1a1322] via-[#131828] to-[#111827] shadow-[0_0_24px_rgba(244,63,94,0.14)]'
+                : 'border-slate-800 bg-[#111827]'
+            }`}
+          >
         {(enemyHeroWasHit || enemyHeroWasHealed) && (
           <div
             key={`enemy-hero-flash-${animKey}`}
@@ -854,7 +870,7 @@ export function BattleScreen({
               ? `enemy-hero-bar-${animKey}`
               : 'enemy-hero-bar'
           }
-          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          className={`flex flex-col sm:flex-row sm:items-center ml:flex-row ml:items-center justify-between gap-2 sm:gap-3 ml:gap-2 ${
             enemyHeroWasHit
               ? 'animate-hero-hit'
               : enemyHeroWasHealed
@@ -862,9 +878,9 @@ export function BattleScreen({
               : ''
           }`}
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 ml:gap-1.5 min-w-0 flex-1">
             <div
-              className={`w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 overflow-hidden ${
+              className={`w-10 h-10 sm:w-12 sm:h-12 ml:w-6 ml:h-6 rounded-xl ml:rounded-md border flex items-center justify-center shrink-0 overflow-hidden ${
                 enemyTurnActive
                   ? 'border-rose-400/70 bg-rose-950/50 shadow-[0_0_12px_rgba(244,63,94,0.3)]'
                   : 'border-rose-500/40 bg-rose-950/30'
@@ -877,25 +893,25 @@ export function BattleScreen({
                   className="pixelated w-full h-full object-cover"
                 />
               ) : (
-                <Skull className="w-5 h-5 text-rose-400" />
+                <Skull className="w-4 h-4 sm:w-5 sm:h-5 ml:w-3.5 ml:h-3.5 text-rose-400" />
               )}
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-display font-bold text-slate-100 truncate">
+            <div className="min-w-0 flex-1 ml:flex ml:items-center ml:justify-between ml:gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                <span className="font-display text-sm sm:text-base ml:text-xs font-bold text-slate-100 truncate">
                   {enemyState.name}
                 </span>
-                <span className="text-xs font-mono text-slate-400 tabular-nums">
+                <span className="text-xs ml:text-[10px] font-mono text-slate-400 tabular-nums shrink-0">
                   Lv {enemyState.level}
                 </span>
                 {enemyTurnActive && (
-                  <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/50 text-[10px] font-bold uppercase tracking-wider text-rose-200">
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/50 text-[9px] sm:text-[10px] ml:hidden font-bold uppercase tracking-wider text-rose-200">
                     Next to Act
                   </span>
                 )}
               </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <div className="relative h-3 w-44 sm:w-64 rounded-full bg-slate-950 border border-slate-800 overflow-hidden shadow-inner">
+              <div className="mt-1 sm:mt-1.5 ml:mt-0 flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                <div className="relative h-2.5 sm:h-3 ml:h-1.5 w-32 sm:w-64 ml:w-28 rounded-full bg-slate-950 border border-slate-800 overflow-hidden shadow-inner">
                   <div
                     className={`h-full hero-hp-sheen bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-300 ${
                       enemyHpPct > 0 && enemyHpPct <= 25 ? 'animate-low-hp' : ''
@@ -903,13 +919,13 @@ export function BattleScreen({
                     style={{ width: `${enemyHpPct}%` }}
                   />
                 </div>
-                <span className="text-xs font-mono font-semibold text-rose-300 tabular-nums">
-                  {enemyState.currentHp.toLocaleString()} / {enemyState.maxHp.toLocaleString()} HP
+                <span className="text-[11px] sm:text-xs ml:text-[10px] font-mono font-semibold text-rose-300 tabular-nums whitespace-nowrap">
+                  {enemyState.currentHp.toLocaleString()} / {enemyState.maxHp.toLocaleString()}
                 </span>
                 {enemyHeroEvents.map((ev, i) => (
                   <span
                     key={`${animKey}-eh-${i}`}
-                    className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold ${
+                    className={`px-1 py-0.5 rounded text-[10px] sm:text-xs font-mono font-bold ${
                       ev.type === 'hero_heal'
                         ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/40'
                         : 'bg-rose-950/80 text-rose-300 border border-rose-500/40'
@@ -922,26 +938,26 @@ export function BattleScreen({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-300 tabular-nums shrink-0">
-            <span className="px-2 py-1 rounded-md bg-slate-950/80 border border-slate-800">
-              Deck {enemyState.deck.length}
+          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] ml:text-[9px] font-mono text-slate-300 tabular-nums shrink-0">
+            <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 ml:px-1 ml:py-0.5 rounded-md bg-slate-950/80 border border-slate-800">
+              D {enemyState.deck.length}
             </span>
-            <span className="px-2 py-1 rounded-md bg-slate-950/80 border border-slate-800">
-              Wait {enemyState.hand.length}/5
+            <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 ml:px-1 ml:py-0.5 rounded-md bg-slate-950/80 border border-slate-800">
+              W {enemyState.hand.length}/5
             </span>
-            <span className="px-2 py-1 rounded-md bg-slate-950/80 border border-slate-800 text-slate-400">
-              Cem {enemyState.cemetery.length}
+            <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 ml:px-1 ml:py-0.5 rounded-md bg-slate-950/80 border border-slate-800 text-slate-400">
+              C {enemyState.cemetery.length}
             </span>
             {enemyState.exile.length > 0 && (
-              <span className="px-2 py-1 rounded-md bg-violet-950/40 border border-violet-500/30 text-violet-300">
-                Exile {enemyState.exile.length}
+              <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 ml:px-1 ml:py-0.5 rounded-md bg-violet-950/40 border border-violet-500/30 text-violet-300">
+                Ex {enemyState.exile.length}
               </span>
             )}
           </div>
         </div>
 
-        {/* Enemy Waiting Zone */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {/* Enemy Waiting Zone (Desktop/Portrait inline; moved to right dock on Mobile Landscape) */}
+        <div className="flex ml:hidden items-center gap-2 overflow-x-auto pb-1">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 shrink-0 w-20">
             Enemy Wait
           </span>
@@ -980,7 +996,7 @@ export function BattleScreen({
 
       {/* Redesigned Stage-Themed 5-Lane Tactical Battlefield Arena */}
       <section
-        className={`relative overflow-hidden rounded-2xl border ${arenaTheme.borderAccent} ${arenaTheme.arenaBg} p-3 sm:p-5 shadow-[0_16px_48px_rgba(0,0,0,0.55)] space-y-3 sm:space-y-4`}
+        className={`relative overflow-hidden rounded-2xl ml:rounded-lg border ${arenaTheme.borderAccent} ${arenaTheme.arenaBg} p-2 sm:p-5 ml:p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.55)] space-y-2.5 sm:space-y-4 ml:space-y-0 ml:flex-1 ml:min-h-0 ml:flex ml:flex-col`}
       >
         {/* Subtle Tactical Floor Grid & Ambient Lighting */}
         <div
@@ -996,18 +1012,18 @@ export function BattleScreen({
           className={`pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-[520px] h-[220px] rounded-full blur-[90px] ${arenaTheme.bottomGlow}`}
         />
 
-        <div className="relative z-10 space-y-3 sm:space-y-4">
+        <div className="relative z-10 space-y-2 sm:space-y-4 ml:space-y-1 ml:flex-1 ml:min-h-0 ml:flex ml:flex-col">
           {/* Enemy Battlefield Row */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-300/85">
+          <div className="ml:flex-1 ml:min-h-0 ml:flex ml:flex-col">
+            <div className="flex ml:hidden items-center justify-between mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-rose-300/85">
                 Enemy Frontline
               </span>
               <span className="text-[10px] font-mono text-slate-400 tabular-nums">
                 {enemyState.battlefield.length} / 5 Deployed
               </span>
             </div>
-            <div className="grid grid-cols-5 gap-1.5 sm:gap-3">
+            <div className="grid grid-cols-5 gap-1 sm:gap-3 ml:gap-1 ml:flex-1 ml:min-h-0">
               {SLOTS.map((slotIdx) => {
                 const unit = enemyState.battlefield[slotIdx];
                 const ghost = laneGhosts.find(
@@ -1016,7 +1032,7 @@ export function BattleScreen({
                 return (
                   <div
                     key={`enemy-slot-${slotIdx}`}
-                    className={`min-h-[175px] sm:min-h-[208px] rounded-xl border p-1 sm:p-1.5 flex items-center justify-center relative transition-colors ${
+                    className={`min-h-[118px] sm:min-h-[208px] ml:min-h-0 ml:h-full rounded-xl ml:rounded-lg border p-0.5 sm:p-1.5 ml:p-0.5 flex items-center justify-center relative overflow-hidden transition-colors ${
                       unit
                         ? 'border-rose-500/35 bg-rose-950/20 shadow-inner'
                         : 'border-slate-800/80 border-dashed bg-slate-950/45'
@@ -1024,7 +1040,7 @@ export function BattleScreen({
                   >
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-1 left-1.5 text-[9px] font-mono text-slate-600 tabular-nums"
+                      className="pointer-events-none absolute top-0.5 left-1 text-[8px] sm:text-[9px] font-mono text-slate-600 tabular-nums z-10"
                     >
                       {slotIdx + 1}
                     </span>
@@ -1039,8 +1055,8 @@ export function BattleScreen({
                         onInspectStatus={setInspectStatus}
                       />
                     ) : (
-                      <span className="text-[10px] sm:text-[11px] font-mono text-slate-600/80 tabular-nums">
-                        Lane {slotIdx + 1}
+                      <span className="text-[9px] sm:text-[11px] font-mono text-slate-600/80 tabular-nums">
+                        L{slotIdx + 1}
                       </span>
                     )}
                     {ghost && <LaneGhostOverlay key={ghost.key} ghost={ghost} />}
@@ -1051,7 +1067,7 @@ export function BattleScreen({
           </div>
 
           {/* Center Tactical Lane Clash & Direct-Strike Conduit */}
-          <div className="grid grid-cols-5 gap-1.5 sm:gap-3 items-center py-0.5">
+          <div className="grid grid-cols-5 gap-1 sm:gap-3 ml:gap-1 items-center py-0.5 ml:py-0 ml:shrink-0">
             {SLOTS.map((slotIdx) => {
               const pUnit = playerState.battlefield[slotIdx];
               const eUnit = enemyState.battlefield[slotIdx];
@@ -1078,29 +1094,29 @@ export function BattleScreen({
                   {clash ? (
                     <span
                       title={`Lane ${slotIdx + 1}: Opposing units clash`}
-                      className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-amber-400/60 bg-amber-950/70 text-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.28)]"
+                      className="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 ml:w-4 ml:h-4 rounded-full border border-amber-400/60 bg-amber-950/70 text-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.28)]"
                     >
-                      <Swords className="w-3.5 h-3.5" />
+                      <Swords className="w-3 h-3 sm:w-3.5 sm:h-3.5 ml:w-2.5 ml:h-2.5" />
                     </span>
                   ) : playerOpenLane ? (
                     <span
                       title={`Lane ${slotIdx + 1}: Unblocked strike on Enemy Hero`}
-                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-emerald-500/50 bg-emerald-950/70 text-emerald-300 text-[9px] font-bold"
+                      className="inline-flex items-center gap-0.5 px-1 sm:px-1.5 py-0.5 ml:py-0 rounded-full border border-emerald-500/50 bg-emerald-950/70 text-emerald-300 text-[8px] sm:text-[9px] font-bold"
                     >
-                      <ArrowUp className="w-3 h-3" />
-                      <span className="hidden sm:inline">HERO</span>
+                      <ArrowUp className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                      <span className="hidden sm:inline ml:hidden">HERO</span>
                     </span>
                   ) : enemyOpenLane ? (
                     <span
                       title={`Lane ${slotIdx + 1}: Enemy threatens your Hero directly`}
-                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-rose-500/50 bg-rose-950/70 text-rose-300 text-[9px] font-bold"
+                      className="inline-flex items-center gap-0.5 px-1 sm:px-1.5 py-0.5 ml:py-0 rounded-full border border-rose-500/50 bg-rose-950/70 text-rose-300 text-[8px] sm:text-[9px] font-bold"
                     >
-                      <ArrowDown className="w-3 h-3" />
-                      <span className="hidden sm:inline">HERO</span>
+                      <ArrowDown className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                      <span className="hidden sm:inline ml:hidden">HERO</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-slate-800 bg-slate-950/70 text-slate-700">
-                      <Swords className="w-3 h-3" />
+                    <span className="inline-flex items-center justify-center w-4 h-4 sm:w-5 sm:h-5 ml:w-3.5 ml:h-3.5 rounded-full border border-slate-800 bg-slate-950/70 text-slate-700">
+                      <Swords className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                     </span>
                   )}
                   <span
@@ -1120,16 +1136,16 @@ export function BattleScreen({
           </div>
 
           {/* Player Battlefield Row */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/85">
+          <div className="ml:flex-1 ml:min-h-0 ml:flex ml:flex-col">
+            <div className="flex ml:hidden items-center justify-between mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-emerald-300/85">
                 Your Frontline
               </span>
               <span className="text-[10px] font-mono text-slate-400 tabular-nums">
                 {playerState.battlefield.length} / 5 Deployed
               </span>
             </div>
-            <div className="grid grid-cols-5 gap-1.5 sm:gap-3">
+            <div className="grid grid-cols-5 gap-1 sm:gap-3 ml:gap-1 ml:flex-1 ml:min-h-0">
               {SLOTS.map((slotIdx) => {
                 const unit = playerState.battlefield[slotIdx];
                 const ghost = laneGhosts.find(
@@ -1138,7 +1154,7 @@ export function BattleScreen({
                 return (
                   <div
                     key={`player-slot-${slotIdx}`}
-                    className={`min-h-[175px] sm:min-h-[208px] rounded-xl border p-1 sm:p-1.5 flex items-center justify-center relative transition-colors ${
+                    className={`min-h-[118px] sm:min-h-[208px] ml:min-h-0 ml:h-full rounded-xl ml:rounded-lg border p-0.5 sm:p-1.5 ml:p-0.5 flex items-center justify-center relative overflow-hidden transition-colors ${
                       unit
                         ? 'border-emerald-500/35 bg-emerald-950/20 shadow-inner'
                         : 'border-slate-800/80 border-dashed bg-slate-950/45'
@@ -1146,7 +1162,7 @@ export function BattleScreen({
                   >
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-1 left-1.5 text-[9px] font-mono text-slate-600 tabular-nums"
+                      className="pointer-events-none absolute top-0.5 left-1 text-[8px] sm:text-[9px] font-mono text-slate-600 tabular-nums z-10"
                     >
                       {slotIdx + 1}
                     </span>
@@ -1161,8 +1177,8 @@ export function BattleScreen({
                         onInspectStatus={setInspectStatus}
                       />
                     ) : (
-                      <span className="text-[10px] sm:text-[11px] font-mono text-slate-600/80 tabular-nums">
-                        Lane {slotIdx + 1}
+                      <span className="text-[9px] sm:text-[11px] font-mono text-slate-600/80 tabular-nums">
+                        L{slotIdx + 1}
                       </span>
                     )}
                     {ghost && <LaneGhostOverlay key={ghost.key} ghost={ghost} />}
@@ -1174,213 +1190,452 @@ export function BattleScreen({
         </div>
       </section>
 
-      {/* Player Waiting Zone + Player Hero Command Bar */}
-      <section
-        className={`relative overflow-hidden rounded-xl border p-4 space-y-4 transition-all ${
-          playerTurnActive
-            ? 'border-emerald-500/55 bg-gradient-to-r from-[#0f1b24] via-[#111827] to-[#111827] shadow-[0_0_24px_rgba(16,185,129,0.12)]'
-            : 'border-slate-800 bg-[#111827]'
-        }`}
-      >
-        {(playerHeroWasHit || playerHeroWasHealed) && (
-          <div
-            key={`player-hero-flash-${animKey}`}
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 rounded-xl z-20 ${
-              playerHeroWasHit ? 'animate-hero-hit-flash' : 'animate-hero-heal-flash'
+          {/* Compact Player Hero Mini-Bar (Mobile Landscape only — sits directly beneath Your Frontline) */}
+          <section
+            className={`hidden ml:flex items-center justify-between gap-2 relative overflow-hidden rounded-lg border px-2 py-1 shrink-0 transition-all ${
+              playerTurnActive
+                ? 'border-emerald-500/55 bg-gradient-to-r from-[#0f1b24] via-[#111827] to-[#111827]'
+                : 'border-slate-800 bg-[#111827]'
             }`}
-          />
-        )}
-        {/* Waiting Zone Hand */}
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Your Waiting Zone ({playerState.hand.length} / 5)
-            </span>
-            {deployMode === 'manual' && upcomingReadyPlayer.length > 1 && (
-              <span className="text-xs text-amber-300">
-                Manual Deploy: click a ready card to move it to Deploy #1
-              </span>
+          >
+            {(playerHeroWasHit || playerHeroWasHealed) && (
+              <div
+                key={`player-hero-flash-ml-${animKey}`}
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-0 rounded-lg z-20 ${
+                  playerHeroWasHit ? 'animate-hero-hit-flash' : 'animate-hero-heal-flash'
+                }`}
+              />
             )}
-          </div>
-
-          {playerState.hand.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-800 py-6 text-center text-xs text-slate-500">
-              No cards currently in your Waiting Zone.
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              <Shield className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="font-display text-xs font-bold text-slate-100 truncate">
+                {playerState.name}
+              </span>
+              <span className="text-[10px] font-mono text-slate-400 tabular-nums shrink-0">
+                Lv {playerState.level}
+              </span>
             </div>
-          ) : (
-            <div className="flex items-start gap-3 overflow-x-auto pb-1">
-              {playerState.hand.map((unit) => {
-                const manualIdx = manualOrder.indexOf(unit.instanceId);
-                const isReadyNext = upcomingReadyPlayer.some(
-                  (u) => u.instanceId === unit.instanceId
-                );
-                return (
-                  <div key={unit.instanceId} className="relative shrink-0">
-                    {deployMode === 'manual' && isReadyNext && manualIdx !== -1 && (
-                      <div className="mb-1 text-center text-[10px] font-mono font-bold text-amber-300 tabular-nums">
-                        Deploy #{manualIdx + 1}
-                      </div>
-                    )}
-                    <CardFace
-                      cardId={unit.definitionId}
-                      level={unit.level}
-                      variant="hand"
-                      unit={unit}
-                      selected={
-                        deployMode === 'manual' && manualIdx === 0 && upcomingReadyPlayer.length > 1
-                      }
-                      onClick={() => {
-                        if (deployMode === 'manual' && isReadyNext && upcomingReadyPlayer.length > 1) {
-                          toggleManualPriority(unit.instanceId);
-                        } else {
-                          setInspectUnitId(unit.instanceId);
-                        }
-                      }}
-                    />
-                  </div>
-                );
-              })}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="relative h-1.5 w-28 rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
+                <div
+                  className={`h-full hero-hp-sheen bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-300 ${
+                    playerHpPct > 0 && playerHpPct <= 25 ? 'animate-low-hp' : ''
+                  }`}
+                  style={{ width: `${playerHpPct}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-mono font-semibold text-emerald-300 tabular-nums whitespace-nowrap">
+                {playerState.currentHp.toLocaleString()} / {playerState.maxHp.toLocaleString()}
+              </span>
+              <span className="px-1 py-0.5 rounded bg-slate-950/80 border border-slate-800 text-[9px] font-mono text-slate-300 tabular-nums">
+                D {playerState.deck.length}
+              </span>
+              <span className="px-1 py-0.5 rounded bg-slate-950/80 border border-slate-800 text-[9px] font-mono text-slate-400 tabular-nums">
+                C {playerState.cemetery.length}
+              </span>
             </div>
-          )}
+          </section>
         </div>
 
-        {/* Player Hero Bar */}
-        <div
-          key={
-            playerHeroWasHit || playerHeroWasHealed
-              ? `player-hero-bar-${animKey}`
-              : 'player-hero-bar'
-          }
-          className={`pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-            playerHeroWasHit
-              ? 'animate-hero-hit'
-              : playerHeroWasHealed
-              ? 'animate-hero-heal'
-              : ''
+        {/* RIGHT COLUMN ON MOBILE LANDSCAPE / BOTTOM SECTION ON PORTRAIT & DESKTOP */}
+        <section
+          className={`relative overflow-hidden rounded-xl ml:rounded-lg border p-3 sm:p-4 ml:p-1.5 space-y-3 sm:space-y-4 ml:space-y-0 ml:flex ml:flex-col ml:min-h-0 ml:h-full ml:gap-1.5 transition-all ${
+            playerTurnActive
+              ? 'border-emerald-500/55 bg-gradient-to-r from-[#0f1b24] via-[#111827] to-[#111827] shadow-[0_0_24px_rgba(16,185,129,0.12)]'
+              : 'border-slate-800 bg-[#111827]'
           }`}
         >
-          <div className="flex items-center gap-3 min-w-0">
+          {(playerHeroWasHit || playerHeroWasHealed) && (
             <div
-              className={`w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 ${
-                playerTurnActive
-                  ? 'border-emerald-400/70 bg-emerald-950/40 shadow-[0_0_12px_rgba(16,185,129,0.28)]'
-                  : 'border-amber-500/40 bg-amber-950/25'
+              key={`player-hero-flash-${animKey}`}
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 rounded-xl z-20 ml:hidden ${
+                playerHeroWasHit ? 'animate-hero-hit-flash' : 'animate-hero-heal-flash'
               }`}
-            >
-              <Shield className="w-5 h-5 text-amber-400" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-display font-bold text-slate-100 truncate">
-                  {playerState.name}
-                </span>
-                <span className="text-xs font-mono text-slate-400 tabular-nums">
-                  Lv {playerState.level}
-                </span>
-                {playerTurnActive && (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-bold uppercase tracking-wider text-emerald-200">
-                    Your Turn
-                  </span>
-                )}
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <div className="relative h-3 w-44 sm:w-64 rounded-full bg-slate-950 border border-slate-800 overflow-hidden shadow-inner">
-                  <div
-                    className={`h-full hero-hp-sheen bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-300 ${
-                      playerHpPct > 0 && playerHpPct <= 25 ? 'animate-low-hp' : ''
-                    }`}
-                    style={{ width: `${playerHpPct}%` }}
-                  />
-                </div>
-                <span className="text-xs font-mono font-semibold text-emerald-300 tabular-nums">
-                  {playerState.currentHp.toLocaleString()} / {playerState.maxHp.toLocaleString()} HP
-                </span>
-                {playerHeroEvents.map((ev, i) => (
-                  <span
-                    key={`${animKey}-ph-${i}`}
-                    className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold ${
-                      ev.type === 'hero_heal'
-                        ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/40'
-                        : 'bg-rose-950/80 text-rose-300 border border-rose-500/40'
-                    }`}
-                  >
-                    {ev.label}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
+            />
+          )}
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-300 tabular-nums shrink-0">
-            <span className="px-2 py-1 rounded-md bg-slate-950/80 border border-slate-800">
-              Deck {playerState.deck.length}
-            </span>
-            <span className="px-2 py-1 rounded-md bg-slate-950/80 border border-slate-800 text-slate-400">
-              Cem {playerState.cemetery.length}
-            </span>
-            {playerState.exile.length > 0 && (
-              <span className="px-2 py-1 rounded-md bg-violet-950/40 border border-violet-500/30 text-violet-300">
-                Exile {playerState.exile.length}
+          {/* Waiting Zone Hand (Desktop & Portrait full cards) */}
+          <div className="ml:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Your Waiting Zone ({playerState.hand.length} / 5)
               </span>
+              {deployMode === 'manual' && upcomingReadyPlayer.length > 1 && (
+                <span className="text-xs text-amber-300">
+                  Manual Deploy: tap a ready card for Deploy #1
+                </span>
+              )}
+            </div>
+
+            {playerState.hand.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-800 py-5 text-center text-xs text-slate-500">
+                No cards currently in your Waiting Zone.
+              </div>
+            ) : (
+              <div className="flex items-start gap-2.5 sm:gap-3 overflow-x-auto pb-1">
+                {playerState.hand.map((unit) => {
+                  const manualIdx = manualOrder.indexOf(unit.instanceId);
+                  const isReadyNext = upcomingReadyPlayer.some(
+                    (u) => u.instanceId === unit.instanceId
+                  );
+                  return (
+                    <div key={unit.instanceId} className="relative shrink-0">
+                      {deployMode === 'manual' && isReadyNext && manualIdx !== -1 && (
+                        <div className="mb-1 text-center text-[10px] font-mono font-bold text-amber-300 tabular-nums">
+                          Deploy #{manualIdx + 1}
+                        </div>
+                      )}
+                      <CardFace
+                        cardId={unit.definitionId}
+                        level={unit.level}
+                        variant="hand"
+                        unit={unit}
+                        selected={
+                          deployMode === 'manual' && manualIdx === 0 && upcomingReadyPlayer.length > 1
+                        }
+                        onClick={() => {
+                          if (deployMode === 'manual' && isReadyNext && upcomingReadyPlayer.length > 1) {
+                            toggleManualPriority(unit.instanceId);
+                          } else {
+                            setInspectUnitId(unit.instanceId);
+                          }
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
-        </div>
-      </section>
 
-      {/* Collapsible Combat Log */}
-      <section className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-          <button
-            type="button"
-            onClick={() => setLogOpen((o) => !o)}
-            className="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 hover:text-slate-100 transition-colors"
-          >
-            <ScrollText className="w-4 h-4 text-amber-400" />
-            <span>Combat Log ({battle.log.length} entries)</span>
-            {logOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </button>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCopyLog}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-700 hover:border-slate-500 bg-slate-900 text-[11px] font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap"
-            >
-              {copiedLog ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-              {copiedLog ? 'Copied' : 'Copy Log'}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDownloadLog('json')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-700 hover:border-slate-500 bg-slate-900 text-[11px] font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Download JSON
-            </button>
-          </div>
-        </div>
-
-        {logOpen && (
-          <div className="border-t border-slate-800 max-h-64 overflow-y-auto px-4 py-3 space-y-1 font-mono text-xs bg-slate-950/80">
-            {[...battle.log].reverse().map((entry, idx) => (
-              <div
-                key={`${entry.turn}-${idx}`}
-                className={
-                  entry.actor === 'system'
-                    ? 'text-amber-300/90'
-                    : entry.actor === 'player'
-                    ? 'text-emerald-300/90'
-                    : 'text-rose-300/90'
-                }
-              >
-                <span className="text-slate-500 mr-2 tabular-nums">[T{entry.turn}]</span>
-                {entry.message}
+          {/* Compact Scrollable Card Dock (Mobile Landscape only) */}
+          <div className="hidden ml:flex ml:flex-col ml:flex-1 ml:min-h-0 ml:overflow-y-auto thin-scroll ml:space-y-2">
+            {/* Your Waiting Zone compact list */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px]">
+                <span className="font-bold uppercase tracking-wider text-emerald-300">
+                  Your Wait ({playerState.hand.length}/5)
+                </span>
+                {deployMode === 'manual' && upcomingReadyPlayer.length > 1 && (
+                  <span className="text-[9px] text-amber-300">Tap to reorder</span>
+                )}
               </div>
-            ))}
+              {playerState.hand.length === 0 ? (
+                <div className="rounded border border-dashed border-slate-800 bg-slate-950/50 py-2 text-center text-[10px] text-slate-500">
+                  No cards waiting
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {playerState.hand.map((unit) => {
+                    const def = getCard(unit.definitionId);
+                    const manualIdx = manualOrder.indexOf(unit.instanceId);
+                    const isReadyNext = upcomingReadyPlayer.some(
+                      (u) => u.instanceId === unit.instanceId
+                    );
+                    const isTopPriority =
+                      deployMode === 'manual' && manualIdx === 0 && upcomingReadyPlayer.length > 1;
+                    return (
+                      <button
+                        key={unit.instanceId}
+                        type="button"
+                        onClick={() => {
+                          if (deployMode === 'manual' && isReadyNext && upcomingReadyPlayer.length > 1) {
+                            toggleManualPriority(unit.instanceId);
+                          } else {
+                            setInspectUnitId(unit.instanceId);
+                          }
+                        }}
+                        className={`w-full flex items-center gap-1.5 rounded-lg border p-1 text-left transition-colors ${
+                          isTopPriority
+                            ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/50'
+                            : unit.currentCD === 0
+                            ? 'border-emerald-500/50 bg-emerald-950/25'
+                            : 'border-slate-800 bg-slate-950/80 hover:border-slate-600'
+                        }`}
+                      >
+                        <img
+                          src={cardImageUrl(def.id)}
+                          alt={def.name}
+                          className="pixelated w-7 h-9 object-cover rounded shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[11px] font-bold text-slate-100 truncate leading-tight">
+                            {def.name}
+                          </div>
+                          <div className="text-[9px] font-mono text-slate-400 tabular-nums leading-tight">
+                            ATK {unit.currentAtk} · HP {unit.currentHp}
+                          </div>
+                        </div>
+                        <div className="text-right font-mono text-[10px] font-bold tabular-nums shrink-0">
+                          {deployMode === 'manual' && isReadyNext && manualIdx !== -1 ? (
+                            <span className="text-amber-300">#{manualIdx + 1}</span>
+                          ) : unit.currentCD === 0 ? (
+                            <span className="text-emerald-300">RDY</span>
+                          ) : (
+                            <span className="text-amber-300">CD {unit.currentCD}</span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Enemy Waiting Zone compact list */}
+            <div className="space-y-1 pt-1.5 border-t border-slate-800/80">
+              <div className="flex items-center justify-between text-[10px]">
+                <span className="font-bold uppercase tracking-wider text-rose-300/85">
+                  Enemy Wait ({enemyState.hand.length}/5)
+                </span>
+              </div>
+              {enemyState.hand.length === 0 ? (
+                <div className="rounded border border-dashed border-slate-800 bg-slate-950/40 py-1.5 text-center text-[10px] text-slate-500">
+                  Empty
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {enemyState.hand.map((unit) => {
+                    const def = getCard(unit.definitionId);
+                    const deployingSoon = unit.currentCD <= 1;
+                    return (
+                      <button
+                        key={unit.instanceId}
+                        type="button"
+                        onClick={() => setInspectUnitId(unit.instanceId)}
+                        className={`w-full flex items-center gap-1.5 rounded-lg border px-1.5 py-1 text-left transition-colors ${
+                          deployingSoon
+                            ? 'border-rose-400/60 bg-rose-950/30'
+                            : 'border-slate-800 bg-slate-950/75'
+                        }`}
+                      >
+                        <CardBack className="w-5 h-auto rounded-sm shrink-0" alt="Enemy waiting card" />
+                        <span className="text-[10px] font-semibold text-slate-200 truncate flex-1">
+                          {def.name}
+                        </span>
+                        <span className="text-[9px] font-mono font-bold text-amber-300 tabular-nums shrink-0">
+                          CD {unit.currentCD}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
-        )}
-      </section>
+
+          {/* Mobile Landscape Pinned Right-Thumb Battle Controls */}
+          <div className="hidden ml:flex ml:flex-col ml:gap-1 ml:pt-1.5 ml:border-t ml:border-slate-800 ml:shrink-0">
+            <div className="grid grid-cols-4 gap-1">
+              <button
+                type="button"
+                onClick={() => setDeployMode((m) => (m === 'auto' ? 'manual' : 'auto'))}
+                className={`px-1 py-1 rounded border text-[9px] font-semibold text-center whitespace-nowrap ${
+                  deployMode === 'manual'
+                    ? 'border-amber-500/70 bg-amber-500/15 text-amber-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-300'
+                }`}
+                title="Toggle Auto or Manual deploy order"
+              >
+                {deployMode === 'auto' ? 'Auto' : 'Man'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSpeed((s) => (s === 1 ? 2 : 1))}
+                className={`px-1 py-1 rounded border text-[9px] font-semibold tabular-nums text-center whitespace-nowrap ${
+                  speed === 2
+                    ? 'border-sky-400/70 bg-sky-500/15 text-sky-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-300'
+                }`}
+              >
+                {speed}x
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(battle.winner)}
+                onClick={() => setAutoBattle((a) => !a)}
+                className={`inline-flex items-center justify-center gap-0.5 px-1 py-1 rounded border text-[9px] font-semibold whitespace-nowrap disabled:opacity-40 ${
+                  autoBattle
+                    ? 'border-emerald-500/70 bg-emerald-500/20 text-emerald-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-200'
+                }`}
+              >
+                {autoBattle ? <Pause className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5" />}
+                <span>{autoBattle ? 'Stop' : 'Play'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(battle.winner)}
+                onClick={handleSkipToResult}
+                className="px-1 py-1 rounded border border-slate-700 bg-slate-900 hover:border-amber-500/60 disabled:opacity-40 text-[9px] font-semibold text-slate-200 text-center whitespace-nowrap"
+              >
+                Skip
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={Boolean(battle.winner) || autoBattle}
+              onClick={executeStep}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[36px] rounded-lg bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-400 text-slate-950 text-xs font-bold shadow-sm transition-all whitespace-nowrap"
+            >
+              <SkipForward className="w-3.5 h-3.5" />
+              Next Turn
+            </button>
+          </div>
+
+          {/* Player Hero Bar (Desktop & Portrait — hidden in Mobile Landscape where compact bar sits under Arena) */}
+          <div
+            key={
+              playerHeroWasHit || playerHeroWasHealed
+                ? `player-hero-bar-${animKey}`
+                : 'player-hero-bar'
+            }
+            className={`pt-3 border-t border-slate-800 flex ml:hidden flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 ${
+              playerHeroWasHit
+                ? 'animate-hero-hit'
+                : playerHeroWasHealed
+                ? 'animate-hero-heal'
+                : ''
+            }`}
+          >
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div
+                className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl border flex items-center justify-center shrink-0 ${
+                  playerTurnActive
+                    ? 'border-emerald-400/70 bg-emerald-950/40 shadow-[0_0_12px_rgba(16,185,129,0.28)]'
+                    : 'border-amber-500/40 bg-amber-950/25'
+                }`}
+              >
+                <Shield className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-display text-sm sm:text-base font-bold text-slate-100 truncate">
+                    {playerState.name}
+                  </span>
+                  <span className="text-xs font-mono text-slate-400 tabular-nums">
+                    Lv {playerState.level}
+                  </span>
+                  {playerTurnActive && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+                      Your Turn
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 sm:mt-1.5 flex flex-wrap items-center gap-2">
+                  <div className="relative h-2.5 sm:h-3 w-36 sm:w-64 rounded-full bg-slate-950 border border-slate-800 overflow-hidden shadow-inner">
+                    <div
+                      className={`h-full hero-hp-sheen bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-300 ${
+                        playerHpPct > 0 && playerHpPct <= 25 ? 'animate-low-hp' : ''
+                      }`}
+                      style={{ width: `${playerHpPct}%` }}
+                    />
+                  </div>
+                  <span className="text-xs font-mono font-semibold text-emerald-300 tabular-nums">
+                    {playerState.currentHp.toLocaleString()} / {playerState.maxHp.toLocaleString()} HP
+                  </span>
+                  {playerHeroEvents.map((ev, i) => (
+                    <span
+                      key={`${animKey}-ph-${i}`}
+                      className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold ${
+                        ev.type === 'hero_heal'
+                          ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/40'
+                          : 'bg-rose-950/80 text-rose-300 border border-rose-500/40'
+                      }`}
+                    >
+                      {ev.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-300 tabular-nums shrink-0">
+              <span className="px-2 py-1 rounded-md bg-slate-950/80 border border-slate-800">
+                Deck {playerState.deck.length}
+              </span>
+              <span className="px-2 py-1 rounded-md bg-slate-950/80 border border-slate-800 text-slate-400">
+                Cem {playerState.cemetery.length}
+              </span>
+              {playerState.exile.length > 0 && (
+                <span className="px-2 py-1 rounded-md bg-violet-950/40 border border-violet-500/30 text-violet-300">
+                  Exile {playerState.exile.length}
+                </span>
+              )}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Collapsible Combat Log (Modal overlay on Mobile Landscape when open) */}
+      <div
+        className={
+          logOpen
+            ? 'ml:fixed ml:inset-0 ml:z-40 ml:flex ml:items-center ml:justify-center ml:bg-black/75 ml:p-3'
+            : 'ml:hidden'
+        }
+        onClick={() => {
+          if (logOpen) setLogOpen(false);
+        }}
+      >
+        <section
+          onClick={(e) => e.stopPropagation()}
+          className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden ml:w-full ml:max-w-lg ml:max-h-[85dvh] ml:flex ml:flex-col ml:shadow-2xl"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setLogOpen((o) => !o)}
+              className="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 hover:text-slate-100 transition-colors"
+            >
+              <ScrollText className="w-4 h-4 text-amber-400" />
+              <span>Combat Log ({battle.log.length} entries)</span>
+              {logOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyLog}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-700 hover:border-slate-500 bg-slate-900 text-[11px] font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+              >
+                {copiedLog ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedLog ? 'Copied' : 'Copy Log'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownloadLog('json')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-700 hover:border-slate-500 bg-slate-900 text-[11px] font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" />
+                JSON
+              </button>
+            </div>
+          </div>
+
+          {logOpen && (
+            <div className="border-t border-slate-800 max-h-64 ml:max-h-none ml:flex-1 overflow-y-auto px-4 py-3 space-y-1 font-mono text-xs bg-slate-950/80">
+              {[...battle.log].reverse().map((entry, idx) => (
+                <div
+                  key={`${entry.turn}-${idx}`}
+                  className={
+                    entry.actor === 'system'
+                      ? 'text-amber-300/90'
+                      : entry.actor === 'player'
+                      ? 'text-emerald-300/90'
+                      : 'text-rose-300/90'
+                  }
+                >
+                  <span className="text-slate-500 mr-2 tabular-nums">[T{entry.turn}]</span>
+                  {entry.message}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
 
       {/* Status Explanation Popover */}
       {inspectStatus && (
@@ -1477,7 +1732,7 @@ export function BattleScreen({
           aria-modal="true"
           aria-label="Battle Result"
         >
-          <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-xl border border-slate-700 bg-[#101624] p-5 sm:p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-xl border border-slate-700 bg-[#101624] p-4 sm:p-6 ml:p-4 shadow-2xl text-center space-y-3 sm:space-y-4">
             <div className="mx-auto w-14 h-14 rounded-xl border border-amber-500/40 bg-slate-950 flex items-center justify-center overflow-hidden">
               {thiefEncounter ? (
                 <img

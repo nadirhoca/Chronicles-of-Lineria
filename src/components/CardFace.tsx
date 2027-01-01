@@ -290,20 +290,22 @@ export function CardInspectModal({ card, level, unit, allies, onClose }: CardIns
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2.5 sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={`${card.name} details`}
     >
       <div
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-700 bg-[#101624] p-6 shadow-2xl"
+        className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-xl border border-slate-700 bg-[#101624] p-4 sm:p-6 ml:p-3.5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3 sm:pb-4 ml:pb-2.5">
           <div>
-            <h2 className="font-display text-2xl font-bold text-slate-100">{card.name}</h2>
-            <p className="mt-1 text-xs text-slate-400 flex flex-wrap items-center gap-2 tabular-nums">
+            <h2 className="font-display text-xl sm:text-2xl ml:text-lg font-bold text-slate-100">
+              {card.name}
+            </h2>
+            <p className="mt-1 text-xs text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
               <span className={faction.text}>{faction.label}</span>
               <span aria-hidden="true">·</span>
               <span className="text-amber-300">{'★'.repeat(card.stars)}</span>
@@ -324,20 +326,22 @@ export function CardInspectModal({ card, level, unit, allies, onClose }: CardIns
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors shrink-0"
             aria-label="Close card preview"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-[240px_1fr] gap-6 items-start">
+        <div className="mt-4 sm:mt-5 ml:mt-3 grid grid-cols-1 sm:grid-cols-[240px_1fr] ml:grid-cols-[150px_1fr] gap-4 sm:gap-6 ml:gap-4 items-start">
           <div className="mx-auto sm:mx-0">
             <img
               src={cardImageUrl(card.id)}
               alt={card.name}
               referrerPolicy="no-referrer"
-              className={`pixelated w-[240px] h-auto rounded-lg ${rarityGlowClass(card.stars)}`}
+              className={`pixelated w-[190px] sm:w-[240px] ml:w-[150px] h-auto rounded-lg ${rarityGlowClass(
+                card.stars
+              )}`}
             />
           </div>
 
@@ -630,7 +634,7 @@ export function CardFace({
       <>
         <div
           onClick={handleClick}
-          className={`relative w-[108px] sm:w-[122px] rounded-lg border overflow-hidden bg-slate-900 select-none transition-transform duration-150 ${
+          className={`relative w-[96px] sm:w-[122px] ml:w-[86px] rounded-lg border overflow-hidden bg-slate-900 select-none transition-transform duration-150 ${
             isReady
               ? 'border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.35)]'
               : 'border-slate-700'
@@ -714,21 +718,27 @@ export function CardFace({
     <>
       <div
         onClick={handleClick}
-        className={`relative w-full max-w-[146px] rounded-lg border overflow-hidden bg-slate-900 select-none ${
+        className={`relative w-full max-w-[146px] ml:max-w-none ml:h-full ml:flex ml:flex-col rounded-lg border overflow-hidden bg-slate-900 select-none ${
           faction.border
         } ${rarityGlowClass(card.stars)} ${
           onClick || enableZoom ? 'cursor-pointer hover:border-amber-400/80' : ''
         } ${className}`}
       >
         {/* Top nameplate */}
-        <div className="flex items-center justify-between px-1.5 py-1 bg-slate-950/95 text-[10px] tabular-nums">
-          <span className="font-mono font-bold text-amber-300 shrink-0">C{card.cost}</span>
-          <span className="truncate mx-1 text-slate-100 font-semibold">{card.name}</span>
-          <span className="font-mono text-slate-400 shrink-0">L{effectiveLevel}</span>
+        <div className="flex items-center justify-between px-1 sm:px-1.5 py-0.5 sm:py-1 ml:px-1 ml:py-0.5 bg-slate-950/95 text-[9px] sm:text-[10px] ml:text-[9px] leading-tight tabular-nums shrink-0">
+          <span className="hidden sm:inline ml:hidden font-mono font-bold text-amber-300 shrink-0">
+            C{card.cost}
+          </span>
+          <span className="truncate mr-1 sm:mx-1 ml:mx-0 ml:mr-1 text-slate-100 font-semibold">
+            {card.name}
+          </span>
+          <span className="font-mono text-[8px] sm:text-[10px] ml:text-[8px] text-slate-400 shrink-0">
+            L{effectiveLevel}
+          </span>
         </div>
 
         {/* Portrait frame */}
-        <div className="relative aspect-[5/5] w-full overflow-hidden bg-slate-950">
+        <div className="relative aspect-[5/5] ml:aspect-auto ml:flex-1 ml:min-h-0 w-full overflow-hidden bg-slate-950">
           {!imgFailed ? (
             <img
               src={cardImageUrl(card.id)}
@@ -738,7 +748,7 @@ export function CardFace({
               className="pixelated w-full h-full object-cover object-[50%_18%]"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-xs text-slate-400">
+            <div className="w-full h-full flex items-center justify-center text-[10px] sm:text-xs text-slate-400 p-1 text-center">
               {card.name}
             </div>
           )}
@@ -752,15 +762,15 @@ export function CardFace({
 
           {/* Shield overlay badge */}
           {shield > 0 && (
-            <div className="absolute top-1 right-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-950/90 border border-sky-400/60 text-[10px] font-mono font-bold text-sky-200 tabular-nums">
-              <Shield className="w-3 h-3 text-sky-300" />
+            <div className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 inline-flex items-center gap-0.5 px-1 sm:px-1.5 py-0.5 rounded bg-sky-950/90 border border-sky-400/60 text-[9px] sm:text-[10px] ml:text-[9px] font-mono font-bold text-sky-200 tabular-nums leading-none">
+              <Shield className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-sky-300" />
               {shield}
             </div>
           )}
 
           {/* Status row overlay */}
           {unit && Object.keys(unit.statuses).length > 0 && (
-            <div className="absolute inset-x-1 bottom-1 z-10">
+            <div className="absolute inset-x-0.5 sm:inset-x-1 bottom-0.5 sm:bottom-1 z-10">
               <StatusIconsRow
                 statuses={unit.statuses}
                 burnDamage={unit.burnDamage}
@@ -771,8 +781,8 @@ export function CardFace({
         </div>
 
         {/* Live HP bar */}
-        <div className="px-1.5 pt-1.5 pb-1 bg-slate-950/95 space-y-1">
-          <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+        <div className="px-1 sm:px-1.5 pt-1 sm:pt-1.5 pb-1 ml:px-1 ml:pt-0.5 ml:pb-0.5 bg-slate-950/95 space-y-0.5 sm:space-y-1 ml:space-y-0.5 shrink-0">
+          <div className="w-full h-1.5 sm:h-2 ml:h-1.5 rounded-full bg-slate-800 overflow-hidden">
             <div
               className={`h-full transition-all duration-200 ${
                 hpPct > 50 ? 'bg-emerald-500' : hpPct > 25 ? 'bg-amber-500' : 'bg-rose-500'
@@ -781,13 +791,13 @@ export function CardFace({
             />
           </div>
 
-          <div className="flex items-center justify-between text-[11px] font-mono font-semibold tabular-nums">
+          <div className="flex items-center justify-between text-[9px] sm:text-[11px] ml:text-[10px] font-mono font-semibold tabular-nums tracking-tighter sm:tracking-normal ml:tracking-tight leading-none">
             <span className="inline-flex items-center gap-0.5 text-rose-300">
-              <Swords className="w-3 h-3" />
+              <Swords className="w-2.5 h-2.5 sm:w-3 sm:h-3 ml:w-2.5 ml:h-2.5 shrink-0" />
               {currentAtk}
             </span>
             <span className="inline-flex items-center gap-0.5 text-emerald-300">
-              <Heart className="w-3 h-3" />
+              <Heart className="w-2.5 h-2.5 sm:w-3 sm:h-3 ml:w-2.5 ml:h-2.5 shrink-0" />
               {currentHp}
             </span>
           </div>

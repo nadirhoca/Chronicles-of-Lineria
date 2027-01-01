@@ -1,5 +1,6 @@
 import { joinRoom } from 'trystero';
 import pkg from '../../package.json';
+import type { FreeDuelRules } from '../engine/freeDuel';
 import type { PvpPlayerConfig, PvpTurnAction } from '../engine/pvpEngine';
 
 const APP_ID = 'chronicles-of-lineria-pvp-v1';
@@ -29,12 +30,14 @@ export const DEFAULT_PVP_LOBBY_CONFIG: PvpLobbyConfig = {
 };
 
 export type PvpRole = 'host' | 'guest';
+export type PvpRoomMode = 'blitz' | 'free_duel';
 
 export type PvpMessage =
-  | { type: 'JOIN'; name: string; role: PvpRole; gameVersion: string }
+  | { type: 'JOIN'; name: string; role: PvpRole; gameVersion: string; roomMode?: PvpRoomMode }
   | { type: 'NAME_UPDATE'; role: PvpRole; name: string }
   | { type: 'VERSION_MISMATCH'; gameVersion: string }
   | { type: 'LOBBY_CONFIG'; config: PvpLobbyConfig }
+  | { type: 'FREE_DUEL_CONFIG'; rules: FreeDuelRules; duelTurnSeconds: number }
   | { type: 'READY_TOGGLE'; role: PvpRole; ready: boolean }
   | {
       type: 'START_BLITZ';
@@ -46,6 +49,13 @@ export type PvpMessage =
       duelTurnSeconds: number;
       matchSeed: number;
     }
+  | {
+      type: 'START_FREE_DUEL_BUILD';
+      rules: FreeDuelRules;
+      duelTurnSeconds: number;
+      matchSeed: number;
+    }
+  | { type: 'FREE_DUEL_LOCK'; role: PvpRole; cardIds: string[] }
   | { type: 'HEARTBEAT'; phase: 'prep' | 'lockin'; remainingSeconds: number }
   | { type: 'PREP_STATUS'; role: PvpRole; heroLevel: number; readyEarly: boolean }
   | { type: 'LEGENDARY_PULL'; role: PvpRole; name: string }
@@ -259,8 +269,22 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-export function buildPvpMailtoUrl(roomCode: string, hostName: string): string {
+export function buildPvpMailtoUrl(
+  roomCode: string,
+  hostName: string,
+  mode: PvpRoomMode = 'blitz'
+): string {
   const inviteUrl = buildPvpInviteUrl(roomCode);
+  if (mode === 'free_duel') {
+    const subject = encodeURIComponent(`Chronicles of Lineria — Free Duel Invite (${roomCode})`);
+    const body = encodeURIComponent(
+      `${hostName} challenges you to a custom-rules 1v1 Free Duel in Chronicles of Lineria!\n\n` +
+        `Room Code: ${roomCode}\n` +
+        `Join directly: ${inviteUrl}\n\n` +
+        `All 100 cards unlocked · Custom rules & deck builder · Tactical 3-Zone Manual Duel!`
+    );
+    return `mailto:?subject=${subject}&body=${body}`;
+  }
   const subject = encodeURIComponent(`Chronicles of Lineria — Friend Duel Invite (${roomCode})`);
   const body = encodeURIComponent(
     `${hostName} challenges you to a 1v1 Blitz Duel in Chronicles of Lineria!\n\n` +

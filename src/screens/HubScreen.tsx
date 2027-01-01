@@ -1,4 +1,14 @@
-import { ArrowRight, Coins, Compass, Hammer, Layers, Shield, Sparkles, Swords } from 'lucide-react';
+import {
+  ArrowRight,
+  Coins,
+  Compass,
+  Hammer,
+  Layers,
+  Shield,
+  Sliders,
+  Sparkles,
+  Swords,
+} from 'lucide-react';
 import { CARD_BY_ID, CARDS, getCard } from '../data';
 import { CAMPAIGN_STAGES } from '../data/campaignStages';
 import {
@@ -17,9 +27,10 @@ export type ScreenId = 'hub' | 'campaign' | 'deck' | 'forge' | 'summon' | 'colle
 interface HubScreenProps {
   onNavigate: (screen: ScreenId) => void;
   onStartStage: (stageNumber: number) => void;
+  onEnterFreeDuel?: () => void;
 }
 
-export function HubScreen({ onNavigate, onStartStage }: HubScreenProps) {
+export function HubScreen({ onNavigate, onStartStage, onEnterFreeDuel }: HubScreenProps) {
   const mode = useGameMode();
   const hero = useActiveGameStore((s) => s.hero);
   const clearedStages = useActiveGameStore((s) => s.clearedStages);
@@ -206,6 +217,35 @@ export function HubScreen({ onNavigate, onStartStage }: HubScreenProps) {
           </p>
         </button>
       </section>
+
+      {/* Free Duel Custom Skirmish Entry (Solo Hub only) */}
+      {mode === 'solo' && onEnterFreeDuel && (
+        <section>
+          <button
+            type="button"
+            onClick={onEnterFreeDuel}
+            className="w-full group text-left rounded-xl border border-emerald-500/40 bg-[#111827] hover:border-emerald-400 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
+          >
+            <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-lg border border-emerald-500/40 bg-emerald-950/35 flex items-center justify-center text-emerald-400 shrink-0">
+                <Sliders className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-display text-base sm:text-lg font-bold text-slate-100">
+                  Free Duel — Custom Rules · All 100 Cards
+                </div>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  Build freely from the full roster under custom cost, star, and faction rules vs AI or 1v1 Friend P2P.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 group-hover:text-emerald-200 whitespace-nowrap shrink-0">
+              Enter Free Duel
+              <ArrowRight className="w-4 h-4" />
+            </span>
+          </button>
+        </section>
+      )}
 
       {/* Active War Deck Showcase */}
       <section className="rounded-xl border border-slate-800 bg-[#111827] p-6">
