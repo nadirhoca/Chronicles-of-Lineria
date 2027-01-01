@@ -1,0 +1,3202 @@
+[
+  {
+    "id": "k1_squire",
+    "name": "Royal Squire",
+    "faction": "kingdom",
+    "stars": 1,
+    "cost": 2,
+    "waitTime": 2,
+    "baseHp": 290,
+    "hpPerLevel": 26,
+    "baseAtk": 85,
+    "atkPerLevel": 12,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 35
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "healing",
+        "value": 60
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "kingdom_guard",
+        "value": 40
+      }
+    ],
+    "artPrompt": "Young knight in polished steel pauldrons holding a kite shield and short sword before sunlit castle battlements.",
+    "svgMotif": "Kite shield + sword",
+    "image": "assets/cards/k1_squire.webp"
+  },
+  {
+    "id": "k1_acolyte",
+    "name": "Dawn Acolyte",
+    "faction": "kingdom",
+    "stars": 1,
+    "cost": 2,
+    "waitTime": 2,
+    "baseHp": 260,
+    "hpPerLevel": 22,
+    "baseAtk": 75,
+    "atkPerLevel": 11,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "healing",
+        "value": 55
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "prayer",
+        "value": 65
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "magic_shield",
+        "value": 120
+      }
+    ],
+    "artPrompt": "Humble temple acolyte in ivory robes cradling a warm golden lantern inside a stone chapel.",
+    "svgMotif": "Golden lantern + cross",
+    "image": "assets/cards/k1_acolyte.webp"
+  },
+  {
+    "id": "k1_page",
+    "name": "Herald Page",
+    "faction": "kingdom",
+    "stars": 1,
+    "cost": 2,
+    "waitTime": 2,
+    "baseHp": 240,
+    "hpPerLevel": 24,
+    "baseAtk": 90,
+    "atkPerLevel": 12,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "prayer",
+        "value": 55
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "silence",
+        "value": 30
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "kingdom_power",
+        "value": 25
+      }
+    ],
+    "artPrompt": "Alert royal messenger wearing a navy tabard and raising a gleaming brass horn under sunlit banners.",
+    "svgMotif": "Brass horn + pennant",
+    "image": "assets/cards/k1_page.webp"
+  },
+  {
+    "id": "k1_halberdier",
+    "name": "Citadel Halberdier",
+    "faction": "kingdom",
+    "stars": 1,
+    "cost": 3,
+    "waitTime": 2,
+    "baseHp": 320,
+    "hpPerLevel": 28,
+    "baseAtk": 105,
+    "atkPerLevel": 13,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 40
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "shield_wall",
+        "value": 75
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "kingdom_power",
+        "value": 30
+      }
+    ],
+    "artPrompt": "Armored palace guard gripping a tall steel halberd with a gold-trimmed visor at a fortress archway.",
+    "svgMotif": "Halberd + helm",
+    "image": "assets/cards/k1_halberdier.webp"
+  },
+  {
+    "id": "k1_sentry",
+    "name": "Bellfry Sentry",
+    "faction": "kingdom",
+    "stars": 1,
+    "cost": 3,
+    "waitTime": 2,
+    "baseHp": 330,
+    "hpPerLevel": 29,
+    "baseAtk": 95,
+    "atkPerLevel": 12,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "shield_wall",
+        "value": 70
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "reflection",
+        "value": 55
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "kingdom_guard",
+        "value": 50
+      }
+    ],
+    "artPrompt": "Stalwart watchman in steel mail resting on a tower shield beneath a glowing golden cathedral bell.",
+    "svgMotif": "Tower shield + bell",
+    "image": "assets/cards/k1_sentry.webp"
+  },
+  {
+    "id": "k2_cleric",
+    "name": "Sunbeam Cleric",
+    "faction": "kingdom",
+    "stars": 2,
+    "cost": 5,
+    "waitTime": 2,
+    "baseHp": 440,
+    "hpPerLevel": 40,
+    "baseAtk": 140,
+    "atkPerLevel": 18,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "healing",
+        "value": 110
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "prayer",
+        "value": 120
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "magic_shield",
+        "value": 100
+      }
+    ],
+    "artPrompt": "Radiant priestess in white-and-gold vestments raising a glowing sun staff in a cathedral courtyard.",
+    "svgMotif": "Sunburst staff + halo",
+    "image": "assets/cards/k2_cleric.webp"
+  },
+  {
+    "id": "k2_vanguard",
+    "name": "Lionheart Vanguard",
+    "faction": "kingdom",
+    "stars": 2,
+    "cost": 5,
+    "waitTime": 2,
+    "baseHp": 480,
+    "hpPerLevel": 42,
+    "baseAtk": 160,
+    "atkPerLevel": 19,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 65
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "shield_wall",
+        "value": 120
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "kingdom_power",
+        "value": 45
+      }
+    ],
+    "artPrompt": "Veteran knight with a roaring lion emblem on a navy cloak brandishing a gilded broadsword in morning light.",
+    "svgMotif": "Lion crest + blade",
+    "image": "assets/cards/k2_vanguard.webp"
+  },
+  {
+    "id": "k2_suncaster",
+    "name": "Choir Suncaster",
+    "faction": "kingdom",
+    "stars": 2,
+    "cost": 5,
+    "waitTime": 2,
+    "baseHp": 410,
+    "hpPerLevel": 36,
+    "baseAtk": 170,
+    "atkPerLevel": 20,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "reflection",
+        "value": 90
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "silence",
+        "value": 35
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "prayer",
+        "value": 130
+      }
+    ],
+    "artPrompt": "Golden-robed chapel cantor holding an illuminated scripture orb surrounded by soft glowing runes.",
+    "svgMotif": "Sun orb + tome",
+    "image": "assets/cards/k2_suncaster.webp"
+  },
+  {
+    "id": "k2_inquisitor",
+    "name": "Oath Inquisitor",
+    "faction": "kingdom",
+    "stars": 2,
+    "cost": 6,
+    "waitTime": 4,
+    "baseHp": 500,
+    "hpPerLevel": 45,
+    "baseAtk": 185,
+    "atkPerLevel": 20,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "silence",
+        "value": 35
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "magic_shield",
+        "value": 110
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "reflection",
+        "value": 105
+      }
+    ],
+    "artPrompt": "Stern cloaked inquisitor in brass-trimmed armor holding a glowing silver mace against stained glass shadows.",
+    "svgMotif": "Silver mace + seal",
+    "image": "assets/cards/k2_inquisitor.webp"
+  },
+  {
+    "id": "k2_shieldbearer",
+    "name": "Bulwark Captain",
+    "faction": "kingdom",
+    "stars": 2,
+    "cost": 6,
+    "waitTime": 4,
+    "baseHp": 530,
+    "hpPerLevel": 46,
+    "baseAtk": 150,
+    "atkPerLevel": 18,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "shield_wall",
+        "value": 135
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "parry",
+        "value": 75
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "kingdom_guard",
+        "value": 95
+      }
+    ],
+    "artPrompt": "Broad-shouldered shield captain wearing gilded plate armor behind a massive sunburst pavise shield.",
+    "svgMotif": "Pavise shield + crown",
+    "image": "assets/cards/k2_shieldbearer.webp"
+  },
+  {
+    "id": "k3_confessor",
+    "name": "Gilded Confessor",
+    "faction": "kingdom",
+    "stars": 3,
+    "cost": 8,
+    "waitTime": 2,
+    "baseHp": 640,
+    "hpPerLevel": 55,
+    "baseAtk": 235,
+    "atkPerLevel": 25,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "healing",
+        "value": 165
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "silence",
+        "value": 40
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "resurrection",
+        "value": 45
+      }
+    ],
+    "artPrompt": "Serene high priest in gilded white vestments swinging a radiant golden censer through incense mist.",
+    "svgMotif": "Golden censer + halo",
+    "image": "assets/cards/k3_confessor.webp"
+  },
+  {
+    "id": "k3_paladin",
+    "name": "Dawn Paladin",
+    "faction": "kingdom",
+    "stars": 3,
+    "cost": 9,
+    "waitTime": 4,
+    "baseHp": 740,
+    "hpPerLevel": 62,
+    "baseAtk": 240,
+    "atkPerLevel": 26,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 80
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "shield_wall",
+        "value": 160
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "kingdom_power",
+        "value": 90
+      }
+    ],
+    "artPrompt": "Armored golden paladin wielding a luminous broadsword with a glowing lion crest on his navy cape.",
+    "svgMotif": "Lion crest + radiant blade",
+    "image": "assets/cards/k3_paladin.webp"
+  },
+  {
+    "id": "k3_templar",
+    "name": "Silver Templar",
+    "faction": "kingdom",
+    "stars": 3,
+    "cost": 9,
+    "waitTime": 4,
+    "baseHp": 760,
+    "hpPerLevel": 64,
+    "baseAtk": 265,
+    "atkPerLevel": 28,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "magic_shield",
+        "value": 95
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "reflection",
+        "value": 125
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "banish",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Stoic crusader in silver-and-ivory plate holding a consecrated greatsword glowing with pale golden fire.",
+    "svgMotif": "Consecrated blade + cross",
+    "image": "assets/cards/k3_templar.webp"
+  },
+  {
+    "id": "k3_banneret",
+    "name": "Crown Banneret",
+    "faction": "kingdom",
+    "stars": 3,
+    "cost": 10,
+    "waitTime": 4,
+    "baseHp": 800,
+    "hpPerLevel": 68,
+    "baseAtk": 275,
+    "atkPerLevel": 28,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "kingdom_guard",
+        "value": 130
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "prayer",
+        "value": 185
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "kingdom_power",
+        "value": 95
+      }
+    ],
+    "artPrompt": "Noble standard-bearer in gleaming royal plate raising a golden sunburst battle flag above a smoky field.",
+    "svgMotif": "Sunburst banner + lance",
+    "image": "assets/cards/k3_banneret.webp"
+  },
+  {
+    "id": "k3_luminary",
+    "name": "Vesper Luminary",
+    "faction": "kingdom",
+    "stars": 3,
+    "cost": 10,
+    "waitTime": 2,
+    "baseHp": 680,
+    "hpPerLevel": 58,
+    "baseAtk": 295,
+    "atkPerLevel": 29,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "prayer",
+        "value": 170
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "parry",
+        "value": 100
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "shield_wall",
+        "value": 185
+      }
+    ],
+    "artPrompt": "Regal spell-knight in ivory mantle channeling twin beams of warm golden twilight from raised gauntlets.",
+    "svgMotif": "Twin sunbeams + gauntlet",
+    "image": "assets/cards/k3_luminary.webp"
+  },
+  {
+    "id": "k4_oracle",
+    "name": "Solar Oracle",
+    "faction": "kingdom",
+    "stars": 4,
+    "cost": 11,
+    "waitTime": 4,
+    "baseHp": 910,
+    "hpPerLevel": 76,
+    "baseAtk": 355,
+    "atkPerLevel": 37,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "mass_heal",
+        "value": 160
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleanse",
+        "value": 120
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "immunity",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Blindfolded royal oracle draped in gold silk floating beside a spinning celestial brass astrolabe.",
+    "svgMotif": "Brass astrolabe + crown",
+    "image": "assets/cards/k4_oracle.webp"
+  },
+  {
+    "id": "k4_justiciar",
+    "name": "Aegis Justiciar",
+    "faction": "kingdom",
+    "stars": 4,
+    "cost": 12,
+    "waitTime": 4,
+    "baseHp": 1060,
+    "hpPerLevel": 88,
+    "baseAtk": 370,
+    "atkPerLevel": 38,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 215
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "mass_shield",
+        "value": 210
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "battle_hymn",
+        "value": 110
+      }
+    ],
+    "artPrompt": "Towering gilded arbiter holding a radiant scale shield and warhammer before grand marble pillars.",
+    "svgMotif": "Scales + gilded shield",
+    "image": "assets/cards/k4_justiciar.webp"
+  },
+  {
+    "id": "k4_archangel",
+    "name": "Seraphim Arbiter",
+    "faction": "kingdom",
+    "stars": 4,
+    "cost": 13,
+    "waitTime": 4,
+    "baseHp": 1040,
+    "hpPerLevel": 88,
+    "baseAtk": 380,
+    "atkPerLevel": 40,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "prayer",
+        "value": 360
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "mass_heal",
+        "value": 200
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "resurrection",
+        "value": 65
+      }
+    ],
+    "artPrompt": "Winged celestial warrior descending through golden clouds with twin radiant spears.",
+    "svgMotif": "Feathered wings + halo spear",
+    "image": "assets/cards/k4_archangel.webp"
+  },
+  {
+    "id": "k4_champion",
+    "name": "Sunspire Champion",
+    "faction": "kingdom",
+    "stars": 4,
+    "cost": 13,
+    "waitTime": 6,
+    "baseHp": 1150,
+    "hpPerLevel": 95,
+    "baseAtk": 430,
+    "atkPerLevel": 42,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "cleave",
+        "value": 55
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "battle_hymn",
+        "value": 125
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "immunity",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Heroic lion-helmed champion in ornate ivory-and-gold armor wielding a colossal flaming greatsword.",
+    "svgMotif": "Lion helm + greatsword",
+    "image": "assets/cards/k4_champion.webp"
+  },
+  {
+    "id": "k4_highpriest",
+    "name": "Chalice Prelate",
+    "faction": "kingdom",
+    "stars": 4,
+    "cost": 14,
+    "waitTime": 6,
+    "baseHp": 1120,
+    "hpPerLevel": 92,
+    "baseAtk": 395,
+    "atkPerLevel": 40,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "mass_heal",
+        "value": 190
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleanse",
+        "value": 150
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "resurrection",
+        "value": 65
+      }
+    ],
+    "artPrompt": "Venerable cathedral prelate wearing a high golden mitre and elevating a radiant overflowing chalice.",
+    "svgMotif": "Golden chalice + mitre",
+    "image": "assets/cards/k4_highpriest.webp"
+  },
+  {
+    "id": "k5_radiant",
+    "name": "Valkyrie of Dawn",
+    "faction": "kingdom",
+    "stars": 5,
+    "cost": 17,
+    "waitTime": 4,
+    "baseHp": 1340,
+    "hpPerLevel": 112,
+    "baseAtk": 540,
+    "atkPerLevel": 55,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "mass_shield",
+        "value": 260
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleave",
+        "value": 55
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "resurrection",
+        "value": 65
+      }
+    ],
+    "artPrompt": "Radiant golden-winged warrior descending like a comet with a gleaming ivory spear and haloed helm.",
+    "svgMotif": "Golden wings + halo",
+    "image": "assets/cards/k5_radiant.webp"
+  },
+  {
+    "id": "k5_crusader",
+    "name": "Sovereign Marshal",
+    "faction": "kingdom",
+    "stars": 5,
+    "cost": 17,
+    "waitTime": 4,
+    "baseHp": 1480,
+    "hpPerLevel": 124,
+    "baseAtk": 580,
+    "atkPerLevel": 58,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 280
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "battle_hymn",
+        "value": 175
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "banish",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Grand marshal in gleaming diamond-trimmed gold plate holding a blazing sceptre-blade over a darkened parapet.",
+    "svgMotif": "Royal sceptre + shield",
+    "image": "assets/cards/k5_crusader.webp"
+  },
+  {
+    "id": "k5_sovereign",
+    "name": "Aurelius, Sun King",
+    "faction": "kingdom",
+    "stars": 5,
+    "cost": 18,
+    "waitTime": 6,
+    "baseHp": 1520,
+    "hpPerLevel": 130,
+    "baseAtk": 560,
+    "atkPerLevel": 58,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "mass_shield",
+        "value": 270
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "battle_hymn",
+        "value": 170
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "immunity",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Majestic armored monarch on a radiant throne-steed wielding a blazing sun-halberd with a crowned aura.",
+    "svgMotif": "Imperial crown + sunburst halberd",
+    "image": "assets/cards/k5_sovereign.webp"
+  },
+  {
+    "id": "k5_seraphking",
+    "name": "Empyrean Seraph",
+    "faction": "kingdom",
+    "stars": 5,
+    "cost": 19,
+    "waitTime": 6,
+    "baseHp": 1590,
+    "hpPerLevel": 136,
+    "baseAtk": 620,
+    "atkPerLevel": 60,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "mass_heal",
+        "value": 260
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleanse",
+        "value": 200
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "immunity",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Six-winged mythic seraph clad in sculpted white gold armor bearing a burning sun-crown and twin swords.",
+    "svgMotif": "Six wings + sun crown",
+    "image": "assets/cards/k5_seraphking.webp"
+  },
+  {
+    "id": "k5_solaris",
+    "name": "Solaris, First Dawn",
+    "faction": "kingdom",
+    "stars": 5,
+    "cost": 20,
+    "waitTime": 6,
+    "baseHp": 1660,
+    "hpPerLevel": 140,
+    "baseAtk": 640,
+    "atkPerLevel": 62,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "mass_heal",
+        "value": 280
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "mass_shield",
+        "value": 270
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "resurrection",
+        "value": 65
+      }
+    ],
+    "artPrompt": "Ancient deity of sunlight wearing a radiant gilded mask surrounded by orbiting golden halos above the clouds.",
+    "svgMotif": "Radiant mask + halos",
+    "image": "assets/cards/k5_solaris.webp"
+  },
+  {
+    "id": "f1_scout",
+    "name": "Mossleaf Scout",
+    "faction": "forest",
+    "stars": 1,
+    "cost": 2,
+    "waitTime": 2,
+    "baseHp": 250,
+    "hpPerLevel": 22,
+    "baseAtk": 105,
+    "atkPerLevel": 14,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "dodge",
+        "value": 25
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "snipe",
+        "value": 65
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "regeneration",
+        "value": 50
+      }
+    ],
+    "artPrompt": "Agile forest elf archer perched on a mossy branch drawing a glowing emerald bow in dappled sunlight.",
+    "svgMotif": "Curved bow + leaf arrow",
+    "image": "assets/cards/f1_scout.webp"
+  },
+  {
+    "id": "f1_herbalist",
+    "name": "Glade Herbalist",
+    "faction": "forest",
+    "stars": 1,
+    "cost": 2,
+    "waitTime": 2,
+    "baseHp": 270,
+    "hpPerLevel": 24,
+    "baseAtk": 80,
+    "atkPerLevel": 11,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "regeneration",
+        "value": 50
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "healing",
+        "value": 65
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "forest_guard",
+        "value": 45
+      }
+    ],
+    "artPrompt": "Gentle druid apprentice holding a glowing amber herb vial in a mossy hollow filled with fireflies.",
+    "svgMotif": "Herb vial + leaf",
+    "image": "assets/cards/f1_herbalist.webp"
+  },
+  {
+    "id": "f1_thornling",
+    "name": "Bramble Thornling",
+    "faction": "forest",
+    "stars": 1,
+    "cost": 2,
+    "waitTime": 2,
+    "baseHp": 280,
+    "hpPerLevel": 25,
+    "baseAtk": 88,
+    "atkPerLevel": 12,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "poison_cloud",
+        "value": 20
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "weaken",
+        "value": 25
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "dodge",
+        "value": 25
+      }
+    ],
+    "artPrompt": "Small mischievous wooden sprite bristling with sharp emerald thorns crouching among glowing ferns.",
+    "svgMotif": "Thorned crown + vine",
+    "image": "assets/cards/f1_thornling.webp"
+  },
+  {
+    "id": "f1_briarimp",
+    "name": "Viperleaf Stalker",
+    "faction": "forest",
+    "stars": 1,
+    "cost": 3,
+    "waitTime": 2,
+    "baseHp": 240,
+    "hpPerLevel": 23,
+    "baseAtk": 115,
+    "atkPerLevel": 14,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "snipe",
+        "value": 65
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "bloodsucker",
+        "value": 25
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "forest_power",
+        "value": 28
+      }
+    ],
+    "artPrompt": "Hooded wood-elf rogue drawing twin poison-tipped leaf daggers beneath dark canopy shadows.",
+    "svgMotif": "Twin daggers + leaf",
+    "image": "assets/cards/f1_briarimp.webp"
+  },
+  {
+    "id": "f1_stagknight",
+    "name": "Antler Ward",
+    "faction": "forest",
+    "stars": 1,
+    "cost": 3,
+    "waitTime": 2,
+    "baseHp": 325,
+    "hpPerLevel": 29,
+    "baseAtk": 95,
+    "atkPerLevel": 12,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "regeneration",
+        "value": 55
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "dodge",
+        "value": 28
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "resurrection",
+        "value": 30
+      }
+    ],
+    "artPrompt": "Proud young guardian wearing carved wooden stag antlers and emerald bark armor holding a spear.",
+    "svgMotif": "Stag antlers + spear",
+    "image": "assets/cards/f1_stagknight.webp"
+  },
+  {
+    "id": "f2_stalker",
+    "name": "Canopy Stalker",
+    "faction": "forest",
+    "stars": 2,
+    "cost": 5,
+    "waitTime": 2,
+    "baseHp": 410,
+    "hpPerLevel": 37,
+    "baseAtk": 180,
+    "atkPerLevel": 20,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "dodge",
+        "value": 30
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "backstab",
+        "value": 85
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "snipe",
+        "value": 115
+      }
+    ],
+    "artPrompt": "Lean forest panther-mask assassin crouched on a gnarled tree limb above drifting emerald mist.",
+    "svgMotif": "Claw mask + dagger",
+    "image": "assets/cards/f2_stalker.webp"
+  },
+  {
+    "id": "f2_mosswarden",
+    "name": "Mossbark Warden",
+    "faction": "forest",
+    "stars": 2,
+    "cost": 5,
+    "waitTime": 4,
+    "baseHp": 510,
+    "hpPerLevel": 44,
+    "baseAtk": 145,
+    "atkPerLevel": 17,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "regeneration",
+        "value": 90
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "forest_guard",
+        "value": 95
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "weaken",
+        "value": 45
+      }
+    ],
+    "artPrompt": "Sturdy bark-clad sentinel holding a knotted oak club draped in hanging moss and glowing amber spores.",
+    "svgMotif": "Oak club + moss shield",
+    "image": "assets/cards/f2_mosswarden.webp"
+  },
+  {
+    "id": "f2_dryad",
+    "name": "Briarwood Dryad",
+    "faction": "forest",
+    "stars": 2,
+    "cost": 6,
+    "waitTime": 2,
+    "baseHp": 460,
+    "hpPerLevel": 42,
+    "baseAtk": 155,
+    "atkPerLevel": 20,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "regeneration",
+        "value": 90
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "poison_cloud",
+        "value": 55
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "dodge",
+        "value": 35
+      }
+    ],
+    "artPrompt": "Ethereal spirit woven from blooming vines and glowing emerald blossoms in an ancient forest glade.",
+    "svgMotif": "Blooming vine spiral",
+    "image": "assets/cards/f2_dryad.webp"
+  },
+  {
+    "id": "f2_venomweaver",
+    "name": "Spore Venomweaver",
+    "faction": "forest",
+    "stars": 2,
+    "cost": 6,
+    "waitTime": 2,
+    "baseHp": 430,
+    "hpPerLevel": 39,
+    "baseAtk": 175,
+    "atkPerLevel": 20,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "poison_cloud",
+        "value": 60
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "weaken",
+        "value": 50
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "bloodsucker",
+        "value": 30
+      }
+    ],
+    "artPrompt": "Mysterious druid wearing a glowing mushroom hood weaving swirling clouds of luminous green venom.",
+    "svgMotif": "Poison flask + cap",
+    "image": "assets/cards/f2_venomweaver.webp"
+  },
+  {
+    "id": "f2_barkguard",
+    "name": "Rootbound Sapling",
+    "faction": "forest",
+    "stars": 2,
+    "cost": 6,
+    "waitTime": 4,
+    "baseHp": 525,
+    "hpPerLevel": 46,
+    "baseAtk": 160,
+    "atkPerLevel": 18,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "bloodsucker",
+        "value": 30
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "regeneration",
+        "value": 95
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "forest_power",
+        "value": 55
+      }
+    ],
+    "artPrompt": "Awakened ancient sapling warrior with glowing amber eyes and twisted root fists emerging from rich soil.",
+    "svgMotif": "Root fist + amber eye",
+    "image": "assets/cards/f2_barkguard.webp"
+  },
+  {
+    "id": "f3_ranger",
+    "name": "Sylvan Huntress",
+    "faction": "forest",
+    "stars": 3,
+    "cost": 8,
+    "waitTime": 2,
+    "baseHp": 640,
+    "hpPerLevel": 56,
+    "baseAtk": 280,
+    "atkPerLevel": 30,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "snipe",
+        "value": 150
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "weaken",
+        "value": 60
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "forest_power",
+        "value": 95
+      }
+    ],
+    "artPrompt": "Elven master ranger with a silver moon-bow and spectral wolf companion standing in misty pines.",
+    "svgMotif": "Crescent bow + wolf sigil",
+    "image": "assets/cards/f3_ranger.webp"
+  },
+  {
+    "id": "f3_druid",
+    "name": "Ambercircle Druid",
+    "faction": "forest",
+    "stars": 3,
+    "cost": 8,
+    "waitTime": 4,
+    "baseHp": 710,
+    "hpPerLevel": 60,
+    "baseAtk": 230,
+    "atkPerLevel": 25,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "regeneration",
+        "value": 135
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "forest_guard",
+        "value": 135
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "resurrection",
+        "value": 50
+      }
+    ],
+    "artPrompt": "Wise bearded archdruid wrapped in mossy pelts raising a glowing amber crescent staff inside a stone ring.",
+    "svgMotif": "Crescent staff + oak",
+    "image": "assets/cards/f3_druid.webp"
+  },
+  {
+    "id": "f3_sporelord",
+    "name": "Nightshade Myconid",
+    "faction": "forest",
+    "stars": 3,
+    "cost": 9,
+    "waitTime": 4,
+    "baseHp": 750,
+    "hpPerLevel": 63,
+    "baseAtk": 255,
+    "atkPerLevel": 27,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "poison_cloud",
+        "value": 90
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "bloodsucker",
+        "value": 35
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "weaken",
+        "value": 70
+      }
+    ],
+    "artPrompt": "Giant luminescent mushroom sovereign exhaling spores beneath deep twilight emerald forest arches.",
+    "svgMotif": "Spore cap + vines",
+    "image": "assets/cards/f3_sporelord.webp"
+  },
+  {
+    "id": "f3_moonblade",
+    "name": "Leafedge Duelist",
+    "faction": "forest",
+    "stars": 3,
+    "cost": 9,
+    "waitTime": 2,
+    "baseHp": 670,
+    "hpPerLevel": 58,
+    "baseAtk": 290,
+    "atkPerLevel": 29,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "dodge",
+        "value": 38
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "snipe",
+        "value": 165
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "bloodsucker",
+        "value": 38
+      }
+    ],
+    "artPrompt": "Graceful elf bladedancer swirling dual emerald sabers amidst falling golden autumn leaves.",
+    "svgMotif": "Curved sabers + leaf",
+    "image": "assets/cards/f3_moonblade.webp"
+  },
+  {
+    "id": "f3_ancient",
+    "name": "Ironwood Keeper",
+    "faction": "forest",
+    "stars": 3,
+    "cost": 10,
+    "waitTime": 4,
+    "baseHp": 800,
+    "hpPerLevel": 68,
+    "baseAtk": 265,
+    "atkPerLevel": 28,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "regeneration",
+        "value": 145
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "weaken",
+        "value": 65
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "forest_power",
+        "value": 95
+      }
+    ],
+    "artPrompt": "Massive wooden sentinel with emerald crystal veins across its armored bark shoulders guarding a mossy ruin.",
+    "svgMotif": "Bark crest + crystal",
+    "image": "assets/cards/f3_ancient.webp"
+  },
+  {
+    "id": "f4_spiritwolf",
+    "name": "Fenris Grovefang",
+    "faction": "forest",
+    "stars": 4,
+    "cost": 11,
+    "waitTime": 4,
+    "baseHp": 940,
+    "hpPerLevel": 78,
+    "baseAtk": 410,
+    "atkPerLevel": 41,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "bloodsucker",
+        "value": 45
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleave",
+        "value": 48
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "snipe",
+        "value": 280
+      }
+    ],
+    "artPrompt": "Colossal emerald-eyed forest direwolf draped in glowing vine runes snarling through moonlit fog.",
+    "svgMotif": "Wolf head + moon",
+    "image": "assets/cards/f4_spiritwolf.webp"
+  },
+  {
+    "id": "f4_treant",
+    "name": "Elder Worldtree",
+    "faction": "forest",
+    "stars": 4,
+    "cost": 12,
+    "waitTime": 4,
+    "baseHp": 1140,
+    "hpPerLevel": 96,
+    "baseAtk": 350,
+    "atkPerLevel": 36,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "regeneration",
+        "value": 240
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "mass_heal",
+        "value": 185
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "poison_cloud",
+        "value": 160
+      }
+    ],
+    "artPrompt": "Towering ancient treant with glowing amber runes carved into bark and emerald canopy shoulders.",
+    "svgMotif": "Ancient oak trunk + rune core",
+    "image": "assets/cards/f4_treant.webp"
+  },
+  {
+    "id": "f4_plaguemage",
+    "name": "Blightbloom Matron",
+    "faction": "forest",
+    "stars": 4,
+    "cost": 12,
+    "waitTime": 4,
+    "baseHp": 980,
+    "hpPerLevel": 82,
+    "baseAtk": 380,
+    "atkPerLevel": 39,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "poison_cloud",
+        "value": 160
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "weaken",
+        "value": 100
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "resurrection",
+        "value": 62
+      }
+    ],
+    "artPrompt": "Enigmatic elf sorceress crowned with venomous amber orchids summoning emerald mist over roots.",
+    "svgMotif": "Orchid crown + mist",
+    "image": "assets/cards/f4_plaguemage.webp"
+  },
+  {
+    "id": "f4_sylvanqueen",
+    "name": "Thornveil Sovereign",
+    "faction": "forest",
+    "stars": 4,
+    "cost": 13,
+    "waitTime": 6,
+    "baseHp": 1050,
+    "hpPerLevel": 88,
+    "baseAtk": 415,
+    "atkPerLevel": 42,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "battle_hymn",
+        "value": 125
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleanse",
+        "value": 130
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "immunity",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Regal fae queen wearing an antler crown woven with golden leaves holding a thorny emerald spear.",
+    "svgMotif": "Antler crown + spear",
+    "image": "assets/cards/f4_sylvanqueen.webp"
+  },
+  {
+    "id": "f4_rootwarden",
+    "name": "Heartwood Goliath",
+    "faction": "forest",
+    "stars": 4,
+    "cost": 14,
+    "waitTime": 6,
+    "baseHp": 1170,
+    "hpPerLevel": 97,
+    "baseAtk": 395,
+    "atkPerLevel": 40,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "regeneration",
+        "value": 250
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "mass_shield",
+        "value": 210
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "mass_heal",
+        "value": 200
+      }
+    ],
+    "artPrompt": "Massive living redwood titan with a glowing amber heart crystal visible beneath armored timber ribs.",
+    "svgMotif": "Timber ribs + amber heart",
+    "image": "assets/cards/f4_rootwarden.webp"
+  },
+  {
+    "id": "f5_elderstag",
+    "name": "Cernunnos, Great Stag",
+    "faction": "forest",
+    "stars": 5,
+    "cost": 15,
+    "waitTime": 4,
+    "baseHp": 1350,
+    "hpPerLevel": 115,
+    "baseAtk": 530,
+    "atkPerLevel": 54,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "mass_heal",
+        "value": 240
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleanse",
+        "value": 180
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "immunity",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Mythic emerald-glowing forest stag with vast branching golden antlers standing beneath a crescent moon.",
+    "svgMotif": "Golden antlers + crescent",
+    "image": "assets/cards/f5_elderstag.webp"
+  },
+  {
+    "id": "f5_nightstalker",
+    "name": "Vespera, Wild Hunt",
+    "faction": "forest",
+    "stars": 5,
+    "cost": 16,
+    "waitTime": 4,
+    "baseHp": 1320,
+    "hpPerLevel": 112,
+    "baseAtk": 610,
+    "atkPerLevel": 62,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "snipe",
+        "value": 340
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "poison_cloud",
+        "value": 210
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "cleave",
+        "value": 58
+      }
+    ],
+    "artPrompt": "Fierce mythic huntress with glowing emerald war-paint drawing a greatbow of tangled jade branches.",
+    "svgMotif": "Jade greatbow + fang",
+    "image": "assets/cards/f5_nightstalker.webp"
+  },
+  {
+    "id": "f5_empress",
+    "name": "Verdant Dragoness",
+    "faction": "forest",
+    "stars": 5,
+    "cost": 17,
+    "waitTime": 4,
+    "baseHp": 1460,
+    "hpPerLevel": 126,
+    "baseAtk": 590,
+    "atkPerLevel": 62,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "snipe",
+        "value": 330
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "mass_heal",
+        "value": 250
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "resurrection",
+        "value": 72
+      }
+    ],
+    "artPrompt": "Jade-scaled emerald forest dragon coiling around glowing crystal trees and breathing luminous emerald mist.",
+    "svgMotif": "Jade dragon head + emerald crest",
+    "image": "assets/cards/f5_empress.webp"
+  },
+  {
+    "id": "f5_gaiaavatar",
+    "name": "Sylva, World Mother",
+    "faction": "forest",
+    "stars": 5,
+    "cost": 18,
+    "waitTime": 6,
+    "baseHp": 1590,
+    "hpPerLevel": 135,
+    "baseAtk": 560,
+    "atkPerLevel": 57,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "mass_heal",
+        "value": 270
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "poison_cloud",
+        "value": 210
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "resurrection",
+        "value": 75
+      }
+    ],
+    "artPrompt": "Towering nature goddess formed of flowering roots and golden light cradling an orbiting emerald seed.",
+    "svgMotif": "Glowing seed + roots",
+    "image": "assets/cards/f5_gaiaavatar.webp"
+  },
+  {
+    "id": "f5_worldhydra",
+    "name": "Briar Hydra",
+    "faction": "forest",
+    "stars": 5,
+    "cost": 20,
+    "waitTime": 6,
+    "baseHp": 1650,
+    "hpPerLevel": 140,
+    "baseAtk": 640,
+    "atkPerLevel": 63,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "poison_cloud",
+        "value": 220
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleave",
+        "value": 55
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "bloodsucker",
+        "value": 58
+      }
+    ],
+    "artPrompt": "Three-headed moss-and-emerald serpent hydra rising from a bioluminescent swamp amidst twisted amber roots.",
+    "svgMotif": "Three serpent heads + vine",
+    "image": "assets/cards/f5_worldhydra.webp"
+  },
+  {
+    "id": "e1_quarryman",
+    "name": "Quarry Bruiser",
+    "faction": "earth",
+    "stars": 1,
+    "cost": 2,
+    "waitTime": 2,
+    "baseHp": 295,
+    "hpPerLevel": 26,
+    "baseAtk": 82,
+    "atkPerLevel": 11,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 35
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "craze",
+        "value": 20
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "earth_guard",
+        "value": 45
+      }
+    ],
+    "artPrompt": "Broad dwarven quarry fighter hoisting a heavy iron pickaxe in a dusty terracotta canyon.",
+    "svgMotif": "Iron pickaxe + boulder",
+    "image": "assets/cards/e1_quarryman.webp"
+  },
+  {
+    "id": "e1_pebblekin",
+    "name": "Shale Pebblekin",
+    "faction": "earth",
+    "stars": 1,
+    "cost": 2,
+    "waitTime": 2,
+    "baseHp": 300,
+    "hpPerLevel": 27,
+    "baseAtk": 78,
+    "atkPerLevel": 11,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "counterattack",
+        "value": 42
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "parry",
+        "value": 38
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "desp_blast",
+        "value": 80
+      }
+    ],
+    "artPrompt": "Compact rocky elemental with glowing ochre eyes standing stubbornly on obsidian cavern stone.",
+    "svgMotif": "Cracked pebble + rune",
+    "image": "assets/cards/e1_pebblekin.webp"
+  },
+  {
+    "id": "e1_goblin",
+    "name": "Crag Sappers",
+    "faction": "earth",
+    "stars": 1,
+    "cost": 3,
+    "waitTime": 2,
+    "baseHp": 330,
+    "hpPerLevel": 30,
+    "baseAtk": 90,
+    "atkPerLevel": 12,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "counterattack",
+        "value": 45
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "parry",
+        "value": 45
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "desp_blast",
+        "value": 90
+      }
+    ],
+    "artPrompt": "Grizzled stone-armored dwarf sapper gripping a rune-etched iron hammer inside a magma cavern.",
+    "svgMotif": "Runed warhammer",
+    "image": "assets/cards/e1_goblin.webp"
+  },
+  {
+    "id": "e1_ironminer",
+    "name": "Ochre Maulman",
+    "faction": "earth",
+    "stars": 1,
+    "cost": 3,
+    "waitTime": 2,
+    "baseHp": 315,
+    "hpPerLevel": 29,
+    "baseAtk": 105,
+    "atkPerLevel": 13,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "craze",
+        "value": 22
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "bloodsucker",
+        "value": 25
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "earth_power",
+        "value": 30
+      }
+    ],
+    "artPrompt": "Scarred mountain berserker swinging a bronze-bound granite maul before smoking rock cliffs.",
+    "svgMotif": "Granite maul + cliff",
+    "image": "assets/cards/e1_ironminer.webp"
+  },
+  {
+    "id": "e1_clayguard",
+    "name": "Terracotta Guard",
+    "faction": "earth",
+    "stars": 1,
+    "cost": 3,
+    "waitTime": 2,
+    "baseHp": 335,
+    "hpPerLevel": 30,
+    "baseAtk": 85,
+    "atkPerLevel": 12,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 42
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "curse",
+        "value": 50
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "banish",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Silent clay-armored sentinel gripping a chipped obsidian spear beneath carved stone arches.",
+    "svgMotif": "Clay mask + spear",
+    "image": "assets/cards/e1_clayguard.webp"
+  },
+  {
+    "id": "e2_mason",
+    "name": "Runestone Mason",
+    "faction": "earth",
+    "stars": 2,
+    "cost": 5,
+    "waitTime": 2,
+    "baseHp": 455,
+    "hpPerLevel": 41,
+    "baseAtk": 150,
+    "atkPerLevel": 18,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 65
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "earth_guard",
+        "value": 90
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "curse",
+        "value": 95
+      }
+    ],
+    "artPrompt": "Dwarven runesmith carving glowing ochre sigils onto a floating basalt pillar inside a foundry.",
+    "svgMotif": "Chisel + runestone",
+    "image": "assets/cards/e2_mason.webp"
+  },
+  {
+    "id": "e2_sandraider",
+    "name": "Dustfang Raider",
+    "faction": "earth",
+    "stars": 2,
+    "cost": 5,
+    "waitTime": 2,
+    "baseHp": 440,
+    "hpPerLevel": 40,
+    "baseAtk": 175,
+    "atkPerLevel": 20,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "craze",
+        "value": 40
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "bloodsucker",
+        "value": 30
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "desp_blast",
+        "value": 140
+      }
+    ],
+    "artPrompt": "Ferocious canyon marauder wrapped in ochre cloth swinging twin jagged obsidian axes.",
+    "svgMotif": "Twin axes + sand",
+    "image": "assets/cards/e2_sandraider.webp"
+  },
+  {
+    "id": "e2_cavedigger",
+    "name": "Faultline Tunneler",
+    "faction": "earth",
+    "stars": 2,
+    "cost": 5,
+    "waitTime": 4,
+    "baseHp": 495,
+    "hpPerLevel": 44,
+    "baseAtk": 165,
+    "atkPerLevel": 19,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "trap",
+        "value": 45
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "weaken",
+        "value": 45
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "earth_power",
+        "value": 50
+      }
+    ],
+    "artPrompt": "Armored subterranean beast-kin wearing bronze mole-helm gauntlets erupting from cracked bedrock.",
+    "svgMotif": "Drill gauntlet + crack",
+    "image": "assets/cards/e2_cavedigger.webp"
+  },
+  {
+    "id": "e2_golem",
+    "name": "Basalt Sentinel",
+    "faction": "earth",
+    "stars": 2,
+    "cost": 6,
+    "waitTime": 4,
+    "baseHp": 530,
+    "hpPerLevel": 46,
+    "baseAtk": 160,
+    "atkPerLevel": 20,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 70
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "counterattack",
+        "value": 85
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "craze",
+        "value": 45
+      }
+    ],
+    "artPrompt": "Heavy animated basalt stone golem with glowing amber fissures standing guard at a canyon pass.",
+    "svgMotif": "Cracked monolith + amber core",
+    "image": "assets/cards/e2_golem.webp"
+  },
+  {
+    "id": "e2_runewarden",
+    "name": "Cinderback Warden",
+    "faction": "earth",
+    "stars": 2,
+    "cost": 6,
+    "waitTime": 4,
+    "baseHp": 515,
+    "hpPerLevel": 45,
+    "baseAtk": 180,
+    "atkPerLevel": 20,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "counterattack",
+        "value": 80
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "desp_blast",
+        "value": 145
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "banish",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Volcanic knight with molten ochre cracks between dark iron plates hoisting a glowing magma shield.",
+    "svgMotif": "Molten shield + fissure",
+    "image": "assets/cards/e2_runewarden.webp"
+  },
+  {
+    "id": "e3_shaleknight",
+    "name": "Onyx Vanguard",
+    "faction": "earth",
+    "stars": 3,
+    "cost": 8,
+    "waitTime": 4,
+    "baseHp": 725,
+    "hpPerLevel": 62,
+    "baseAtk": 240,
+    "atkPerLevel": 26,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 100
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "craze",
+        "value": 60
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "earth_power",
+        "value": 90
+      }
+    ],
+    "artPrompt": "Heavily plated obsidian knight standing unbowed with a chipped sandstone tower shield and hammer.",
+    "svgMotif": "Obsidian shield + hammer",
+    "image": "assets/cards/e3_shaleknight.webp"
+  },
+  {
+    "id": "e3_cragbrute",
+    "name": "Brimstone Ravager",
+    "faction": "earth",
+    "stars": 3,
+    "cost": 9,
+    "waitTime": 4,
+    "baseHp": 760,
+    "hpPerLevel": 65,
+    "baseAtk": 280,
+    "atkPerLevel": 29,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "craze",
+        "value": 65
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "bloodsucker",
+        "value": 36
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "desp_blast",
+        "value": 200
+      }
+    ],
+    "artPrompt": "Hulking horned rock ogre wreathed in ember smoke swinging a lava-veined boulder flail.",
+    "svgMotif": "Horned helm + flail",
+    "image": "assets/cards/e3_cragbrute.webp"
+  },
+  {
+    "id": "e3_ironforger",
+    "name": "Anvil Forgelord",
+    "faction": "earth",
+    "stars": 3,
+    "cost": 9,
+    "waitTime": 4,
+    "baseHp": 745,
+    "hpPerLevel": 63,
+    "baseAtk": 265,
+    "atkPerLevel": 28,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "counterattack",
+        "value": 115
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "earth_power",
+        "value": 85
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "curse",
+        "value": 145
+      }
+    ],
+    "artPrompt": "Master dwarf smith wearing brass-and-iron aprons lifting a white-hot rune hammer beside glowing lava.",
+    "svgMotif": "Anvil + glowing hammer",
+    "image": "assets/cards/e3_ironforger.webp"
+  },
+  {
+    "id": "e3_geomancer",
+    "name": "Quake Warden",
+    "faction": "earth",
+    "stars": 3,
+    "cost": 10,
+    "waitTime": 4,
+    "baseHp": 810,
+    "hpPerLevel": 68,
+    "baseAtk": 250,
+    "atkPerLevel": 28,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "trap",
+        "value": 55
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "parry",
+        "value": 110
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "earth_guard",
+        "value": 120
+      }
+    ],
+    "artPrompt": "Armored geomancer smashing gauntlets into fractured obsidian ground as crystal spikes erupt.",
+    "svgMotif": "Crystal fissure + gauntlet",
+    "image": "assets/cards/e3_geomancer.webp"
+  },
+  {
+    "id": "e3_monolith",
+    "name": "Obsidian Monolith",
+    "faction": "earth",
+    "stars": 3,
+    "cost": 10,
+    "waitTime": 4,
+    "baseHp": 805,
+    "hpPerLevel": 68,
+    "baseAtk": 260,
+    "atkPerLevel": 28,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "counterattack",
+        "value": 120
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "banish",
+        "value": 1
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "parry",
+        "value": 105
+      }
+    ],
+    "artPrompt": "Ancient floating obelisk carved from dark volcanic stone pulsing with burning terracotta glyphs.",
+    "svgMotif": "Glyph obelisk + cracks",
+    "image": "assets/cards/e3_monolith.webp"
+  },
+  {
+    "id": "e4_lavasmith",
+    "name": "Pyre Runesmith",
+    "faction": "earth",
+    "stars": 4,
+    "cost": 11,
+    "waitTime": 4,
+    "baseHp": 990,
+    "hpPerLevel": 82,
+    "baseAtk": 385,
+    "atkPerLevel": 40,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "counterattack",
+        "value": 165
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "meteor_storm",
+        "value": 175
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "battle_hymn",
+        "value": 120
+      }
+    ],
+    "artPrompt": "Fiery armored forge priest hammering molten gold chains inside a cavernous volcanic temple.",
+    "svgMotif": "Molten chain + anvil",
+    "image": "assets/cards/e4_lavasmith.webp"
+  },
+  {
+    "id": "e4_obsidian",
+    "name": "Basalt Executioner",
+    "faction": "earth",
+    "stars": 4,
+    "cost": 12,
+    "waitTime": 4,
+    "baseHp": 1100,
+    "hpPerLevel": 90,
+    "baseAtk": 445,
+    "atkPerLevel": 43,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "banish",
+        "value": 1
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleave",
+        "value": 52
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "bloodsucker",
+        "value": 48
+      }
+    ],
+    "artPrompt": "Grim volcanic executioner wielding a colossal cracked obsidian cleaver gleaming with ochre fire.",
+    "svgMotif": "Obsidian cleaver + skull",
+    "image": "assets/cards/e4_obsidian.webp"
+  },
+  {
+    "id": "e4_colossus",
+    "name": "Granite Colossus",
+    "faction": "earth",
+    "stars": 4,
+    "cost": 13,
+    "waitTime": 6,
+    "baseHp": 1150,
+    "hpPerLevel": 96,
+    "baseAtk": 385,
+    "atkPerLevel": 39,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 235
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "mass_shield",
+        "value": 220
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "trap",
+        "value": 70
+      }
+    ],
+    "artPrompt": "Immense square-shouldered granite statue animated by glowing amber eyes amidst ruined stone columns.",
+    "svgMotif": "Stone giant + pillar",
+    "image": "assets/cards/e4_colossus.webp"
+  },
+  {
+    "id": "e4_terramage",
+    "name": "Faultline Archon",
+    "faction": "earth",
+    "stars": 4,
+    "cost": 13,
+    "waitTime": 4,
+    "baseHp": 1020,
+    "hpPerLevel": 86,
+    "baseAtk": 405,
+    "atkPerLevel": 41,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "trap",
+        "value": 68
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "meteor_storm",
+        "value": 185
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "immunity",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Crowned stone sorcerer levitating jagged boulders with magma streaks in a shattered canyon.",
+    "svgMotif": "Floating boulders + crown",
+    "image": "assets/cards/e4_terramage.webp"
+  },
+  {
+    "id": "e4_behemoth",
+    "name": "Magma Behemoth",
+    "faction": "earth",
+    "stars": 4,
+    "cost": 14,
+    "waitTime": 6,
+    "baseHp": 1180,
+    "hpPerLevel": 97,
+    "baseAtk": 430,
+    "atkPerLevel": 44,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "craze",
+        "value": 105
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleave",
+        "value": 55
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "desp_blast",
+        "value": 340
+      }
+    ],
+    "artPrompt": "Colossal obsidian-and-lava beast roaring amid volcanic peaks with molten cracks across armored hide.",
+    "svgMotif": "Horned volcanic skull",
+    "image": "assets/cards/e4_behemoth.webp"
+  },
+  {
+    "id": "e5_earthwyrm",
+    "name": "Tectonic Wyrm",
+    "faction": "earth",
+    "stars": 5,
+    "cost": 15,
+    "waitTime": 4,
+    "baseHp": 1420,
+    "hpPerLevel": 120,
+    "baseAtk": 570,
+    "atkPerLevel": 58,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "craze",
+        "value": 130
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleave",
+        "value": 58
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "desp_blast",
+        "value": 420
+      }
+    ],
+    "artPrompt": "Armored subterranean stone dragon bursting out of glowing magma fissures with jagged ochre scales.",
+    "svgMotif": "Stone wyrm jaw + crack",
+    "image": "assets/cards/e5_earthwyrm.webp"
+  },
+  {
+    "id": "e5_magmalord",
+    "name": "Vulcan, Caldera Lord",
+    "faction": "earth",
+    "stars": 5,
+    "cost": 16,
+    "waitTime": 4,
+    "baseHp": 1490,
+    "hpPerLevel": 126,
+    "baseAtk": 610,
+    "atkPerLevel": 60,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "counterattack",
+        "value": 215
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "meteor_storm",
+        "value": 260
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "desp_blast",
+        "value": 450
+      }
+    ],
+    "artPrompt": "Horned volcanic monarch forged of black iron and living magma raising a molten warhammer.",
+    "svgMotif": "Magma crown + hammer",
+    "image": "assets/cards/e5_magmalord.webp"
+  },
+  {
+    "id": "e5_ironemperor",
+    "name": "Durn, Iron Sovereign",
+    "faction": "earth",
+    "stars": 5,
+    "cost": 18,
+    "waitTime": 6,
+    "baseHp": 1590,
+    "hpPerLevel": 135,
+    "baseAtk": 595,
+    "atkPerLevel": 60,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 300
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "battle_hymn",
+        "value": 185
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "mass_shield",
+        "value": 280
+      }
+    ],
+    "artPrompt": "Ancient dwarven emperor enthroned in bronze-and-obsidian plate clutching a blazing runed greatsword.",
+    "svgMotif": "Iron crown + rune blade",
+    "image": "assets/cards/e5_ironemperor.webp"
+  },
+  {
+    "id": "e5_mountain",
+    "name": "Atlas, Peak Warden",
+    "faction": "earth",
+    "stars": 5,
+    "cost": 19,
+    "waitTime": 6,
+    "baseHp": 1640,
+    "hpPerLevel": 139,
+    "baseAtk": 620,
+    "atkPerLevel": 61,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "mass_shield",
+        "value": 310
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "counterattack",
+        "value": 225
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "immunity",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Colossal stone giant bearing glowing golden mountain peaks upon broad obsidian shoulders.",
+    "svgMotif": "Mountain peak + giant",
+    "image": "assets/cards/e5_mountain.webp"
+  },
+  {
+    "id": "e5_titan",
+    "name": "Kronos, Worldbreaker",
+    "faction": "earth",
+    "stars": 5,
+    "cost": 20,
+    "waitTime": 6,
+    "baseHp": 1680,
+    "hpPerLevel": 142,
+    "baseAtk": 640,
+    "atkPerLevel": 66,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "parry",
+        "value": 280
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleave",
+        "value": 60
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "mass_shield",
+        "value": 320
+      }
+    ],
+    "artPrompt": "Mythic mountain-sized stone titan crowned with floating monoliths and molten gold veins.",
+    "svgMotif": "Crowned monolith + tectonic rings",
+    "image": "assets/cards/e5_titan.webp"
+  },
+  {
+    "id": "a1_gustling",
+    "name": "Breeze Gustling",
+    "faction": "air",
+    "stars": 1,
+    "cost": 2,
+    "waitTime": 2,
+    "baseHp": 225,
+    "hpPerLevel": 20,
+    "baseAtk": 105,
+    "atkPerLevel": 13,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "cd_haste",
+        "value": 1
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "dodge",
+        "value": 25
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "air_power",
+        "value": 28
+      }
+    ],
+    "artPrompt": "Playful swirling air spirit sculpted of cyan mist and sparkling silver wind ribbons.",
+    "svgMotif": "Swirling wind ribbon",
+    "image": "assets/cards/a1_gustling.webp"
+  },
+  {
+    "id": "a1_swiftowl",
+    "name": "Nimbus Owl",
+    "faction": "air",
+    "stars": 1,
+    "cost": 2,
+    "waitTime": 2,
+    "baseHp": 235,
+    "hpPerLevel": 21,
+    "baseAtk": 100,
+    "atkPerLevel": 13,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "dodge",
+        "value": 26
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "iceball",
+        "value": 48
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "cd_delay",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Armored silver-feathered owl glowing with sky-cyan eyes soaring past dark storm clouds.",
+    "svgMotif": "Owl wings + frost eye",
+    "image": "assets/cards/a1_swiftowl.webp"
+  },
+  {
+    "id": "a1_sprite",
+    "name": "Zephyr Spark",
+    "faction": "air",
+    "stars": 1,
+    "cost": 3,
+    "waitTime": 2,
+    "baseHp": 230,
+    "hpPerLevel": 20,
+    "baseAtk": 115,
+    "atkPerLevel": 14,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "lightning_chain",
+        "value": 45
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cd_haste",
+        "value": 1
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "dodge",
+        "value": 30
+      }
+    ],
+    "artPrompt": "Luminous sky-blue wind elemental crackling with miniature arcs of lightning above cloud spires.",
+    "svgMotif": "Twin lightning sparks",
+    "image": "assets/cards/a1_sprite.webp"
+  },
+  {
+    "id": "a1_cloudrunner",
+    "name": "Stratus Skirmisher",
+    "faction": "air",
+    "stars": 1,
+    "cost": 3,
+    "waitTime": 2,
+    "baseHp": 250,
+    "hpPerLevel": 22,
+    "baseAtk": 110,
+    "atkPerLevel": 13,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "backstab",
+        "value": 50
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "puncture",
+        "value": 30
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "air_guard",
+        "value": 45
+      }
+    ],
+    "artPrompt": "Agile winged messenger dashing across dusk skies with twin crackling silver short-blades.",
+    "svgMotif": "Winged blade + cloud",
+    "image": "assets/cards/a1_cloudrunner.webp"
+  },
+  {
+    "id": "a1_sparkmage",
+    "name": "Arc Apprentice",
+    "faction": "air",
+    "stars": 1,
+    "cost": 3,
+    "waitTime": 2,
+    "baseHp": 240,
+    "hpPerLevel": 21,
+    "baseAtk": 112,
+    "atkPerLevel": 14,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "fireball",
+        "value": 65
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "curse",
+        "value": 50
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "lightning_chain",
+        "value": 52
+      }
+    ],
+    "artPrompt": "Young storm acolyte in indigo robes lifting a small brass rod sparking with cyan lightning.",
+    "svgMotif": "Spark rod + bolt",
+    "image": "assets/cards/a1_sparkmage.webp"
+  },
+  {
+    "id": "a2_falconer",
+    "name": "Gale Striker",
+    "faction": "air",
+    "stars": 2,
+    "cost": 5,
+    "waitTime": 2,
+    "baseHp": 400,
+    "hpPerLevel": 36,
+    "baseAtk": 190,
+    "atkPerLevel": 21,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "puncture",
+        "value": 40
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "dodge",
+        "value": 30
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "cd_haste",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Winged sky-pirate lancer diving through storm clouds with a crackling azure spear.",
+    "svgMotif": "Winged lance",
+    "image": "assets/cards/a2_falconer.webp"
+  },
+  {
+    "id": "a2_winddancer",
+    "name": "Cyclone Dancer",
+    "faction": "air",
+    "stars": 2,
+    "cost": 5,
+    "waitTime": 2,
+    "baseHp": 395,
+    "hpPerLevel": 35,
+    "baseAtk": 185,
+    "atkPerLevel": 21,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "dodge",
+        "value": 32
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "backstab",
+        "value": 85
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "air_power",
+        "value": 50
+      }
+    ],
+    "artPrompt": "Acrobatic sky duelist spinning silk cyan ribbons and curved silver fans in swirling gale winds.",
+    "svgMotif": "Silver fan + vortex",
+    "image": "assets/cards/a2_winddancer.webp"
+  },
+  {
+    "id": "a2_skyblade",
+    "name": "Tempest Duelist",
+    "faction": "air",
+    "stars": 2,
+    "cost": 6,
+    "waitTime": 2,
+    "baseHp": 430,
+    "hpPerLevel": 38,
+    "baseAtk": 195,
+    "atkPerLevel": 20,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "puncture",
+        "value": 42
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "lightning_chain",
+        "value": 85
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "cd_delay",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Sleek storm-indigo swordsman leaping mid-air as electric cyan sparks trail along his rapier.",
+    "svgMotif": "Electric rapier + wing",
+    "image": "assets/cards/a2_skyblade.webp"
+  },
+  {
+    "id": "a2_frostbird",
+    "name": "Rimefeather Hawk",
+    "faction": "air",
+    "stars": 2,
+    "cost": 6,
+    "waitTime": 4,
+    "baseHp": 470,
+    "hpPerLevel": 42,
+    "baseAtk": 175,
+    "atkPerLevel": 20,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "iceball",
+        "value": 85
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cd_delay",
+        "value": 1
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "air_guard",
+        "value": 95
+      }
+    ],
+    "artPrompt": "Regal frost-winged hawk trailing crystalline cyan ice shards across a dark indigo sky.",
+    "svgMotif": "Ice wing + snowflake",
+    "image": "assets/cards/a2_frostbird.webp"
+  },
+  {
+    "id": "a2_boltweaver",
+    "name": "Voltaic Cantor",
+    "faction": "air",
+    "stars": 2,
+    "cost": 6,
+    "waitTime": 4,
+    "baseHp": 445,
+    "hpPerLevel": 40,
+    "baseAtk": 188,
+    "atkPerLevel": 21,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "fireball",
+        "value": 115
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "curse",
+        "value": 95
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "lightning_chain",
+        "value": 90
+      }
+    ],
+    "artPrompt": "Silver-masked storm mage cupping a crackling sphere of forked cyan lightning and amber flame.",
+    "svgMotif": "Lightning orb + mask",
+    "image": "assets/cards/a2_boltweaver.webp"
+  },
+  {
+    "id": "a3_zephyrassassin",
+    "name": "Gale Phantom",
+    "faction": "air",
+    "stars": 3,
+    "cost": 8,
+    "waitTime": 2,
+    "baseHp": 595,
+    "hpPerLevel": 52,
+    "baseAtk": 300,
+    "atkPerLevel": 30,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "backstab",
+        "value": 125
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "dodge",
+        "value": 36
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "puncture",
+        "value": 52
+      }
+    ],
+    "artPrompt": "Shadowed aerial assassin emerging from swirling silver mist with a shimmering azure stiletto.",
+    "svgMotif": "Azure stiletto + mist",
+    "image": "assets/cards/a3_zephyrassassin.webp"
+  },
+  {
+    "id": "a3_stormmage",
+    "name": "Tempest Caller",
+    "faction": "air",
+    "stars": 3,
+    "cost": 9,
+    "waitTime": 2,
+    "baseHp": 610,
+    "hpPerLevel": 52,
+    "baseAtk": 295,
+    "atkPerLevel": 30,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "lightning_chain",
+        "value": 135
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "iceball",
+        "value": 120
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "cd_delay",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Silver-haired storm sorceress floating amid swirling thunderclouds summoning forked lightning.",
+    "svgMotif": "Storm vortex + bolt",
+    "image": "assets/cards/a3_stormmage.webp"
+  },
+  {
+    "id": "a3_cloudlancer",
+    "name": "Aether Dragoon",
+    "faction": "air",
+    "stars": 3,
+    "cost": 9,
+    "waitTime": 4,
+    "baseHp": 690,
+    "hpPerLevel": 59,
+    "baseAtk": 275,
+    "atkPerLevel": 28,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "puncture",
+        "value": 50
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cd_haste",
+        "value": 1
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "air_power",
+        "value": 95
+      }
+    ],
+    "artPrompt": "Winged silver-armored dragoon plunging downward with a glowing lightning-wreathed halberd lance.",
+    "svgMotif": "Lightning lance + helm",
+    "image": "assets/cards/a3_cloudlancer.webp"
+  },
+  {
+    "id": "a3_galeweaver",
+    "name": "Chrono Zephyr",
+    "faction": "air",
+    "stars": 3,
+    "cost": 10,
+    "waitTime": 4,
+    "baseHp": 670,
+    "hpPerLevel": 57,
+    "baseAtk": 285,
+    "atkPerLevel": 29,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "cd_delay",
+        "value": 1
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "iceball",
+        "value": 130
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "curse",
+        "value": 150
+      }
+    ],
+    "artPrompt": "Ethereal sky-oracle turning a crystalline hourglass amid crackling storm clouds and silver stars.",
+    "svgMotif": "Crystal hourglass + arc",
+    "image": "assets/cards/a3_galeweaver.webp"
+  },
+  {
+    "id": "a3_thunderroc",
+    "name": "Stormcrest Roc",
+    "faction": "air",
+    "stars": 3,
+    "cost": 10,
+    "waitTime": 4,
+    "baseHp": 745,
+    "hpPerLevel": 63,
+    "baseAtk": 270,
+    "atkPerLevel": 28,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "lightning_chain",
+        "value": 140
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "air_guard",
+        "value": 135
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "fireball",
+        "value": 170
+      }
+    ],
+    "artPrompt": "Enormous feathered storm bird spreading luminous cyan wings wreathed in crackling thunderbolts.",
+    "svgMotif": "Thunder wings + beak",
+    "image": "assets/cards/a3_thunderroc.webp"
+  },
+  {
+    "id": "a4_valkyrie",
+    "name": "Skyblade Valkyrie",
+    "faction": "air",
+    "stars": 4,
+    "cost": 13,
+    "waitTime": 4,
+    "baseHp": 920,
+    "hpPerLevel": 78,
+    "baseAtk": 450,
+    "atkPerLevel": 43,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "puncture",
+        "value": 55
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "battle_hymn",
+        "value": 110
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "chain_tempest",
+        "value": 175
+      }
+    ],
+    "artPrompt": "Radiant winged valkyrie in silver-cyan armor cleaving the sky with a plasma-blue greatsword.",
+    "svgMotif": "Winged greatsword",
+    "image": "assets/cards/a4_valkyrie.webp"
+  },
+  {
+    "id": "a4_pyrotempest",
+    "name": "Cinder Gale",
+    "faction": "air",
+    "stars": 4,
+    "cost": 12,
+    "waitTime": 4,
+    "baseHp": 950,
+    "hpPerLevel": 80,
+    "baseAtk": 425,
+    "atkPerLevel": 42,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "meteor_storm",
+        "value": 180
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cd_haste",
+        "value": 2
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "cleave",
+        "value": 50
+      }
+    ],
+    "artPrompt": "Storm-born phoenix knight in charred indigo armor wielding twin spiraling wind-and-ember blades.",
+    "svgMotif": "Ember vortex + blade",
+    "image": "assets/cards/a4_pyrotempest.webp"
+  },
+  {
+    "id": "a4_stormlord",
+    "name": "Tempest Highlord",
+    "faction": "air",
+    "stars": 4,
+    "cost": 13,
+    "waitTime": 4,
+    "baseHp": 990,
+    "hpPerLevel": 84,
+    "baseAtk": 435,
+    "atkPerLevel": 42,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "chain_tempest",
+        "value": 185
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cd_delay",
+        "value": 2
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "curse",
+        "value": 340
+      }
+    ],
+    "artPrompt": "Crowned sky sovereign cloaked in storm lightning holding a trident that draws bolts from thunderheads.",
+    "svgMotif": "Storm trident + crown",
+    "image": "assets/cards/a4_stormlord.webp"
+  },
+  {
+    "id": "a4_frostarchon",
+    "name": "Glacier Archon",
+    "faction": "air",
+    "stars": 4,
+    "cost": 13,
+    "waitTime": 6,
+    "baseHp": 1040,
+    "hpPerLevel": 88,
+    "baseAtk": 405,
+    "atkPerLevel": 40,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "iceball",
+        "value": 215
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleanse",
+        "value": 130
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "immunity",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Serene celestial figure forged of polished silver ice hovering within a blizzard halo.",
+    "svgMotif": "Ice crown + blizzard",
+    "image": "assets/cards/a4_frostarchon.webp"
+  },
+  {
+    "id": "a4_skydragon",
+    "name": "Cirrus Wyvern",
+    "faction": "air",
+    "stars": 4,
+    "cost": 14,
+    "waitTime": 6,
+    "baseHp": 1090,
+    "hpPerLevel": 92,
+    "baseAtk": 445,
+    "atkPerLevel": 43,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "puncture",
+        "value": 55
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "chain_tempest",
+        "value": 180
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "mass_shield",
+        "value": 220
+      }
+    ],
+    "artPrompt": "Sleek sapphire-scaled sky wyvern banking sharply around towering white storm pillars.",
+    "svgMotif": "Wyvern wing + bolt",
+    "image": "assets/cards/a4_skydragon.webp"
+  },
+  {
+    "id": "a5_leviathan",
+    "name": "Astral Thunderbird",
+    "faction": "air",
+    "stars": 5,
+    "cost": 17,
+    "waitTime": 4,
+    "baseHp": 1320,
+    "hpPerLevel": 114,
+    "baseAtk": 610,
+    "atkPerLevel": 59,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "chain_tempest",
+        "value": 250
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cd_delay",
+        "value": 2
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "puncture",
+        "value": 65
+      }
+    ],
+    "artPrompt": "Colossal celestial storm phoenix with wings of living lightning soaring above an aurora night sky.",
+    "svgMotif": "Astral thunderbird wings",
+    "image": "assets/cards/a5_leviathan.webp"
+  },
+  {
+    "id": "a5_zephyrking",
+    "name": "Zephyrus, Sky Monarch",
+    "faction": "air",
+    "stars": 5,
+    "cost": 16,
+    "waitTime": 4,
+    "baseHp": 1380,
+    "hpPerLevel": 118,
+    "baseAtk": 615,
+    "atkPerLevel": 61,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "cd_haste",
+        "value": 2
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "battle_hymn",
+        "value": 175
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "chain_tempest",
+        "value": 240
+      }
+    ],
+    "artPrompt": "Regal winged king draped in silver-and-cyan storm mantles holding a radiant crescent sky-glaive.",
+    "svgMotif": "Sky crown + glaive",
+    "image": "assets/cards/a5_zephyrking.webp"
+  },
+  {
+    "id": "a5_solartempest",
+    "name": "Hyperion, Gale Star",
+    "faction": "air",
+    "stars": 5,
+    "cost": 17,
+    "waitTime": 4,
+    "baseHp": 1440,
+    "hpPerLevel": 122,
+    "baseAtk": 635,
+    "atkPerLevel": 62,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "meteor_storm",
+        "value": 260
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "curse",
+        "value": 460
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "puncture",
+        "value": 62
+      }
+    ],
+    "artPrompt": "Luminous celestial mage framed by orbiting lightning rings unleashing a blazing cyan meteor storm.",
+    "svgMotif": "Lightning ring + star",
+    "image": "assets/cards/a5_solartempest.webp"
+  },
+  {
+    "id": "a5_voidraven",
+    "name": "Noctis, Storm Raven",
+    "faction": "air",
+    "stars": 5,
+    "cost": 17,
+    "waitTime": 4,
+    "baseHp": 1480,
+    "hpPerLevel": 126,
+    "baseAtk": 645,
+    "atkPerLevel": 63,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "backstab",
+        "value": 420
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "cleave",
+        "value": 58
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "snipe",
+        "value": 340
+      }
+    ],
+    "artPrompt": "Ominous mythic raven-winged knight wrapped in midnight indigo feathers and crackling cyan frost.",
+    "svgMotif": "Raven wings + frost blade",
+    "image": "assets/cards/a5_voidraven.webp"
+  },
+  {
+    "id": "a5_celestia",
+    "name": "Celestia, Aurora",
+    "faction": "air",
+    "stars": 5,
+    "cost": 19,
+    "waitTime": 6,
+    "baseHp": 1540,
+    "hpPerLevel": 130,
+    "baseAtk": 605,
+    "atkPerLevel": 60,
+    "skills": [
+      {
+        "unlockLevel": 0,
+        "skillId": "iceball",
+        "value": 275
+      },
+      {
+        "unlockLevel": 5,
+        "skillId": "mass_heal",
+        "value": 240
+      },
+      {
+        "unlockLevel": 10,
+        "skillId": "immunity",
+        "value": 1
+      }
+    ],
+    "artPrompt": "Transcendent aurora goddess with flowing silver hair and shimmering prism wings above frozen peaks.",
+    "svgMotif": "Aurora wings + star crest",
+    "image": "assets/cards/a5_celestia.webp"
+  }
+]

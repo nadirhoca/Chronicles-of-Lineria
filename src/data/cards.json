@@ -56,7 +56,7 @@
       {
         "unlockLevel": 10,
         "skillId": "magic_shield",
-        "value": 135
+        "value": 120
       }
     ],
     "artPrompt": "Humble temple acolyte in ivory robes cradling a warm golden lantern inside a stone chapel.",
@@ -503,8 +503,8 @@
       },
       {
         "unlockLevel": 10,
-        "skillId": "magic_shield",
-        "value": 75
+        "skillId": "immunity",
+        "value": 1
       }
     ],
     "artPrompt": "Blindfolded royal oracle draped in gold silk floating beside a spinning celestial brass astrolabe.",
@@ -526,7 +526,7 @@
       {
         "unlockLevel": 0,
         "skillId": "parry",
-        "value": 155
+        "value": 215
       },
       {
         "unlockLevel": 5,
@@ -558,7 +558,7 @@
       {
         "unlockLevel": 0,
         "skillId": "prayer",
-        "value": 280
+        "value": 360
       },
       {
         "unlockLevel": 5,
@@ -568,7 +568,7 @@
       {
         "unlockLevel": 10,
         "skillId": "resurrection",
-        "value": 65
+        "value": 58
       }
     ],
     "artPrompt": "Winged celestial warrior descending through golden clouds with twin radiant spears.",
@@ -613,7 +613,7 @@
     "faction": "kingdom",
     "stars": 4,
     "cost": 14,
-    "waitTime": 6,
+    "waitTime": 4,
     "baseHp": 1120,
     "hpPerLevel": 92,
     "baseAtk": 395,
@@ -632,7 +632,7 @@
       {
         "unlockLevel": 10,
         "skillId": "resurrection",
-        "value": 65
+        "value": 58
       }
     ],
     "artPrompt": "Venerable cathedral prelate wearing a high golden mitre and elevating a radiant overflowing chalice.",
@@ -644,7 +644,7 @@
     "name": "Valkyrie of Dawn",
     "faction": "kingdom",
     "stars": 5,
-    "cost": 15,
+    "cost": 17,
     "waitTime": 4,
     "baseHp": 1340,
     "hpPerLevel": 112,
@@ -659,12 +659,12 @@
       {
         "unlockLevel": 5,
         "skillId": "cleave",
-        "value": 65
+        "value": 55
       },
       {
         "unlockLevel": 10,
         "skillId": "resurrection",
-        "value": 75
+        "value": 65
       }
     ],
     "artPrompt": "Radiant golden-winged warrior descending like a comet with a gleaming ivory spear and haloed helm.",
@@ -686,12 +686,12 @@
       {
         "unlockLevel": 0,
         "skillId": "parry",
-        "value": 195
+        "value": 280
       },
       {
         "unlockLevel": 5,
         "skillId": "battle_hymn",
-        "value": 165
+        "value": 175
       },
       {
         "unlockLevel": 10,
@@ -709,7 +709,7 @@
     "faction": "kingdom",
     "stars": 5,
     "cost": 18,
-    "waitTime": 4,
+    "waitTime": 6,
     "baseHp": 1520,
     "hpPerLevel": 130,
     "baseAtk": 560,
@@ -718,12 +718,12 @@
       {
         "unlockLevel": 0,
         "skillId": "mass_shield",
-        "value": 300
+        "value": 270
       },
       {
         "unlockLevel": 5,
         "skillId": "battle_hymn",
-        "value": 185
+        "value": 170
       },
       {
         "unlockLevel": 10,
@@ -787,12 +787,12 @@
       {
         "unlockLevel": 5,
         "skillId": "mass_shield",
-        "value": 320
+        "value": 270
       },
       {
         "unlockLevel": 10,
         "skillId": "resurrection",
-        "value": 80
+        "value": 65
       }
     ],
     "artPrompt": "Ancient deity of sunlight wearing a radiant gilded mask surrounded by orbiting golden halos above the clouds.",
@@ -878,7 +878,7 @@
       {
         "unlockLevel": 0,
         "skillId": "poison_cloud",
-        "value": 35
+        "value": 20
       },
       {
         "unlockLevel": 5,
@@ -1299,7 +1299,7 @@
       {
         "unlockLevel": 5,
         "skillId": "cleave",
-        "value": 55
+        "value": 48
       },
       {
         "unlockLevel": 10,
@@ -1368,7 +1368,7 @@
       {
         "unlockLevel": 10,
         "skillId": "resurrection",
-        "value": 62
+        "value": 56
       }
     ],
     "artPrompt": "Enigmatic elf sorceress crowned with venomous amber orchids summoning emerald mist over roots.",
@@ -1413,9 +1413,9 @@
     "faction": "forest",
     "stars": 4,
     "cost": 14,
-    "waitTime": 6,
-    "baseHp": 1170,
-    "hpPerLevel": 97,
+    "waitTime": 4,
+    "baseHp": 1130,
+    "hpPerLevel": 94,
     "baseAtk": 395,
     "atkPerLevel": 40,
     "skills": [
@@ -1427,7 +1427,7 @@
       {
         "unlockLevel": 5,
         "skillId": "mass_shield",
-        "value": 210
+        "value": 200
       },
       {
         "unlockLevel": 10,
@@ -1496,7 +1496,7 @@
       {
         "unlockLevel": 10,
         "skillId": "cleave",
-        "value": 70
+        "value": 58
       }
     ],
     "artPrompt": "Fierce mythic huntress with glowing emerald war-paint drawing a greatbow of tangled jade branches.",
@@ -1528,7 +1528,7 @@
       {
         "unlockLevel": 10,
         "skillId": "resurrection",
-        "value": 72
+        "value": 65
       }
     ],
     "artPrompt": "Jade-scaled emerald forest dragon coiling around glowing crystal trees and breathing luminous emerald mist.",
@@ -1560,7 +1560,7 @@
       {
         "unlockLevel": 10,
         "skillId": "resurrection",
-        "value": 75
+        "value": 65
       }
     ],
     "artPrompt": "Towering nature goddess formed of flowering roots and golden light cradling an orbiting emerald seed.",
@@ -1587,7 +1587,7 @@
       {
         "unlockLevel": 5,
         "skillId": "cleave",
-        "value": 65
+        "value": 55
       },
       {
         "unlockLevel": 10,
@@ -1650,8 +1650,8 @@
       },
       {
         "unlockLevel": 5,
-        "skillId": "trap",
-        "value": 35
+        "skillId": "parry",
+        "value": 38
       },
       {
         "unlockLevel": 10,
@@ -1842,8 +1842,8 @@
       },
       {
         "unlockLevel": 5,
-        "skillId": "counterattack",
-        "value": 80
+        "skillId": "weaken",
+        "value": 45
       },
       {
         "unlockLevel": 10,
@@ -2071,8 +2071,8 @@
       },
       {
         "unlockLevel": 10,
-        "skillId": "trap",
-        "value": 58
+        "skillId": "parry",
+        "value": 105
       }
     ],
     "artPrompt": "Ancient floating obelisk carved from dark volcanic stone pulsing with burning terracotta glyphs.",
@@ -2118,9 +2118,9 @@
     "stars": 4,
     "cost": 12,
     "waitTime": 4,
-    "baseHp": 1060,
-    "hpPerLevel": 88,
-    "baseAtk": 420,
+    "baseHp": 1100,
+    "hpPerLevel": 90,
+    "baseAtk": 445,
     "atkPerLevel": 43,
     "skills": [
       {
@@ -2131,7 +2131,7 @@
       {
         "unlockLevel": 5,
         "skillId": "cleave",
-        "value": 60
+        "value": 52
       },
       {
         "unlockLevel": 10,
@@ -2158,7 +2158,7 @@
       {
         "unlockLevel": 0,
         "skillId": "parry",
-        "value": 170
+        "value": 235
       },
       {
         "unlockLevel": 5,
@@ -2227,7 +2227,7 @@
       {
         "unlockLevel": 5,
         "skillId": "cleave",
-        "value": 60
+        "value": 55
       },
       {
         "unlockLevel": 10,
@@ -2246,10 +2246,10 @@
     "stars": 5,
     "cost": 15,
     "waitTime": 4,
-    "baseHp": 1420,
-    "hpPerLevel": 120,
-    "baseAtk": 570,
-    "atkPerLevel": 58,
+    "baseHp": 1360,
+    "hpPerLevel": 115,
+    "baseAtk": 545,
+    "atkPerLevel": 55,
     "skills": [
       {
         "unlockLevel": 0,
@@ -2259,12 +2259,12 @@
       {
         "unlockLevel": 5,
         "skillId": "cleave",
-        "value": 70
+        "value": 58
       },
       {
         "unlockLevel": 10,
         "skillId": "desp_blast",
-        "value": 420
+        "value": 380
       }
     ],
     "artPrompt": "Armored subterranean stone dragon bursting out of glowing magma fissures with jagged ochre scales.",
@@ -2278,10 +2278,10 @@
     "stars": 5,
     "cost": 16,
     "waitTime": 4,
-    "baseHp": 1490,
-    "hpPerLevel": 126,
-    "baseAtk": 610,
-    "atkPerLevel": 60,
+    "baseHp": 1440,
+    "hpPerLevel": 122,
+    "baseAtk": 590,
+    "atkPerLevel": 58,
     "skills": [
       {
         "unlockLevel": 0,
@@ -2296,7 +2296,7 @@
       {
         "unlockLevel": 10,
         "skillId": "desp_blast",
-        "value": 450
+        "value": 400
       }
     ],
     "artPrompt": "Horned volcanic monarch forged of black iron and living magma raising a molten warhammer.",
@@ -2318,17 +2318,17 @@
       {
         "unlockLevel": 0,
         "skillId": "parry",
-        "value": 200
+        "value": 300
       },
       {
         "unlockLevel": 5,
         "skillId": "battle_hymn",
-        "value": 175
+        "value": 185
       },
       {
         "unlockLevel": 10,
-        "skillId": "banish",
-        "value": 1
+        "skillId": "mass_shield",
+        "value": 280
       }
     ],
     "artPrompt": "Ancient dwarven emperor enthroned in bronze-and-obsidian plate clutching a blazing runed greatsword.",
@@ -2382,12 +2382,12 @@
       {
         "unlockLevel": 0,
         "skillId": "parry",
-        "value": 195
+        "value": 280
       },
       {
         "unlockLevel": 5,
         "skillId": "cleave",
-        "value": 75
+        "value": 60
       },
       {
         "unlockLevel": 10,
@@ -2884,7 +2884,7 @@
     "name": "Skyblade Valkyrie",
     "faction": "air",
     "stars": 4,
-    "cost": 11,
+    "cost": 13,
     "waitTime": 4,
     "baseHp": 920,
     "hpPerLevel": 78,
@@ -2894,17 +2894,17 @@
       {
         "unlockLevel": 0,
         "skillId": "puncture",
-        "value": 65
+        "value": 55
       },
       {
         "unlockLevel": 5,
         "skillId": "battle_hymn",
-        "value": 125
+        "value": 110
       },
       {
         "unlockLevel": 10,
         "skillId": "chain_tempest",
-        "value": 190
+        "value": 175
       }
     ],
     "artPrompt": "Radiant winged valkyrie in silver-cyan armor cleaving the sky with a plasma-blue greatsword.",
@@ -2936,7 +2936,7 @@
       {
         "unlockLevel": 10,
         "skillId": "cleave",
-        "value": 58
+        "value": 50
       }
     ],
     "artPrompt": "Storm-born phoenix knight in charred indigo armor wielding twin spiraling wind-and-ember blades.",
@@ -2968,7 +2968,7 @@
       {
         "unlockLevel": 10,
         "skillId": "curse",
-        "value": 240
+        "value": 340
       }
     ],
     "artPrompt": "Crowned sky sovereign cloaked in storm lightning holding a trident that draws bolts from thunderheads.",
@@ -3022,7 +3022,7 @@
       {
         "unlockLevel": 0,
         "skillId": "puncture",
-        "value": 65
+        "value": 55
       },
       {
         "unlockLevel": 5,
@@ -3044,12 +3044,12 @@
     "name": "Astral Thunderbird",
     "faction": "air",
     "stars": 5,
-    "cost": 15,
+    "cost": 17,
     "waitTime": 4,
     "baseHp": 1320,
     "hpPerLevel": 114,
-    "baseAtk": 650,
-    "atkPerLevel": 65,
+    "baseAtk": 610,
+    "atkPerLevel": 59,
     "skills": [
       {
         "unlockLevel": 0,
@@ -3064,7 +3064,7 @@
       {
         "unlockLevel": 10,
         "skillId": "puncture",
-        "value": 80
+        "value": 65
       }
     ],
     "artPrompt": "Colossal celestial storm phoenix with wings of living lightning soaring above an aurora night sky.",
@@ -3123,12 +3123,12 @@
       {
         "unlockLevel": 5,
         "skillId": "curse",
-        "value": 310
+        "value": 460
       },
       {
         "unlockLevel": 10,
         "skillId": "puncture",
-        "value": 78
+        "value": 62
       }
     ],
     "artPrompt": "Luminous celestial mage framed by orbiting lightning rings unleashing a blazing cyan meteor storm.",
@@ -3140,8 +3140,8 @@
     "name": "Noctis, Storm Raven",
     "faction": "air",
     "stars": 5,
-    "cost": 18,
-    "waitTime": 6,
+    "cost": 17,
+    "waitTime": 4,
     "baseHp": 1480,
     "hpPerLevel": 126,
     "baseAtk": 645,
@@ -3150,17 +3150,17 @@
       {
         "unlockLevel": 0,
         "skillId": "backstab",
-        "value": 260
+        "value": 420
       },
       {
         "unlockLevel": 5,
         "skillId": "cleave",
-        "value": 70
+        "value": 58
       },
       {
         "unlockLevel": 10,
-        "skillId": "banish",
-        "value": 1
+        "skillId": "snipe",
+        "value": 340
       }
     ],
     "artPrompt": "Ominous mythic raven-winged knight wrapped in midnight indigo feathers and crackling cyan frost.",
