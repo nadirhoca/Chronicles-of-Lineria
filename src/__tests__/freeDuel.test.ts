@@ -3,9 +3,12 @@ import {
   autoBuildFreeDuelDeck,
   buildAiFreeDuelDeck,
   buildFreeDuelPlayerConfig,
+  canAddFreeDuelCard,
   computeFreeDuelHeroMaxHp,
   DEFAULT_FREE_DUEL_RULES,
+  FREE_DUEL_ALL_FACTIONS,
   FREE_DUEL_PRESETS,
+  getMinimumValidCostCap,
   validateFreeDuelDeck,
   validateFreeDuelRules,
   type FreeDuelRules,
@@ -76,6 +79,75 @@ describe('Free Duel — Pure Engine, Validation & AI Deck Builder', () => {
     expect(res5.minPossibleCost).toBeGreaterThan(30);
     expect(res5.reason).toContain('5★');
     expect(res5.reason).toContain('Cost');
+    expect(getMinimumValidCostCap(onlyFiveStarCost30)).toEqual({
+      minCost: 46,
+      suggestedCostCap: 60,
+    });
+    expect(
+      getMinimumValidCostCap({ ...onlyFiveStarCost30, allowedFactions: ['kingdom'] })
+    ).toEqual({
+      minCost: 52,
+      suggestedCostCap: 60,
+    });
+    expect(
+      getMinimumValidCostCap({ ...onlyFiveStarCost30, allowedStars: [4] })
+    ).toEqual({
+      minCost: 33,
+      suggestedCostCap: 60,
+    });
+    expect(getMinimumValidCostCap(emptyStars)).toBeNull();
+
+    // minCards > maxCards must be rejected instead of silently clamping maxCards
+    expect(
+      validateFreeDuelRules({ ...DEFAULT_FREE_DUEL_RULES, minCards: 8, maxCards: 5 }).valid
+    ).toBe(false);
+  });
+
+  it('audits all 5 presets across single factions, copy modes, AI styles, and auto-build', () => {
+    for (const preset of FREE_DUEL_PRESETS) {
+      for (const singleton of [true, false]) {
+        const rules = { ...preset.rules, singleton };
+        expect(validateFreeDuelRules(rules).valid).toBe(true);
+
+        for (const style of ['balanced', 'aggressive', 'defensive'] as const) {
+          const deck = buildAiFreeDuelDeck(2027, rules, style);
+          expect(validateFreeDuelDeck(deck, rules).valid).toBe(true);
+        }
+
+        for (const arch of ['balanced', 'aggro', 'control', 'random'] as const) {
+          const deck = autoBuildFreeDuelDeck(4242, rules, arch);
+          expect(validateFreeDuelDeck(deck, rules).valid).toBe(true);
+        }
+      }
+
+      for (const faction of FREE_DUEL_ALL_FACTIONS) {
+        const singleFactionRules = { ...preset.rules, allowedFactions: [faction] };
+        expect(validateFreeDuelRules(singleFactionRules).valid).toBe(true);
+      }
+    }
+  });
+
+  it('prevents 2-pick cost stranding traps in the Deck Builder via canAddFreeDuelCard', () => {
+    const trapRules: FreeDuelRules = {
+      ...DEFAULT_FREE_DUEL_RULES,
+      costCap: 30,
+      starMode: 'custom',
+      allowedStars: [2, 3, 4],
+      minCards: 3,
+      maxCards: 10,
+    };
+    expect(validateFreeDuelRules(trapRules).valid).toBe(true);
+
+    // First 14-cost 4★ card is fine (leaves 16 Cost for 2 cards; cheapest 2 are 5+5=10).
+    expect(canAddFreeDuelCard('k4_highpriest', [], trapRules).allowed).toBe(true);
+
+    // Second 14-cost 4★ card would spend 28/30, leaving 2 Cost with cheapest 3rd card at 5 Cost.
+    const secondPick = canAddFreeDuelCard('f4_rootwarden', ['k4_highpriest'], trapRules);
+    expect(secondPick.allowed).toBe(false);
+    expect(secondPick.reason).toBe('Reserve for 3');
+
+    // A cheaper 2★ card (cost 5) leaves 11 Cost for the 3rd card and is allowed.
+    expect(canAddFreeDuelCard('k2_cleric', ['k4_highpriest'], trapRules).allowed).toBe(true);
   });
 
   it('computes Hero Max HP via the exact formula and scales monotonically', () => {

@@ -32,6 +32,7 @@ import type { CardDefinition, Faction, StarRating } from '../types/game';
 import { CARD_BY_ID, cardImageUrl, getSkill, statsAtLevel } from '../data';
 import {
   autoBuildFreeDuelDeck,
+  canAddFreeDuelCard,
   cloneFreeDuelRules,
   computeFreeDuelHeroMaxHp,
   FREE_DUEL_ALL_FACTIONS,
@@ -42,6 +43,7 @@ import {
   FREE_DUEL_PRESETS,
   FREE_DUEL_TURN_OPTIONS,
   getEligibleFreeDuelCards,
+  getMinimumValidCostCap,
   validateFreeDuelDeck,
   validateFreeDuelRules,
   type FreeDuelAiStyle,
@@ -211,6 +213,7 @@ export function FreeDuelScreen({
   const [renameDraft, setRenameDraft] = useState('');
 
   const rulesCheck = useMemo(() => validateFreeDuelRules(rules), [rules]);
+  const costFloorInfo = useMemo(() => getMinimumValidCostCap(rules), [rules]);
   const heroMaxHp = useMemo(() => computeFreeDuelHeroMaxHp(rules), [rules]);
   const eligibleCards = useMemo(() => getEligibleFreeDuelCards(rules), [rules]);
   const deckCheck = useMemo(() => validateFreeDuelDeck(deckCardIds, rules), [deckCardIds, rules]);
@@ -286,24 +289,11 @@ export function FreeDuelScreen({
 
   // Deck builder card manipulation helpers
   const maxCopies = rules.singleton ? 1 : 2;
-  const remainingCost =
-    rules.costCap === null ? Infinity : rules.costCap - deckCheck.totalCost;
 
   const getAddBlockReason = (card: CardDefinition): string | null => {
     if (localLocked) return 'Locked';
-    if (deckCardIds.length >= rules.maxCards) return `Max ${rules.maxCards}`;
-    const copies = deckCopyCounts[card.id] ?? 0;
-    if (copies >= maxCopies) return rules.singleton ? 'In Deck' : 'Max 2';
-    if (rules.starMode === 'hierarchy') {
-      const cap = FREE_DUEL_HIERARCHY_CAPS[card.stars];
-      if (cap !== undefined && deckCheck.starCounts[card.stars] >= cap) {
-        return `Max ${cap}×${card.stars}★`;
-      }
-    }
-    if (rules.costCap !== null && card.cost > remainingCost) {
-      return 'Over Cost';
-    }
-    return null;
+    const check = canAddFreeDuelCard(card.id, deckCardIds, rules);
+    return check.allowed ? null : (check.reason ?? 'Blocked');
   };
 
   const handleAddCard = (card: CardDefinition) => {
@@ -1656,9 +1646,26 @@ export function FreeDuelScreen({
 
           {/* Inline Impossible Rules Warning */}
           {!rulesCheck.valid && (
-            <div className="rounded-lg border border-rose-500/50 bg-rose-950/35 px-3.5 py-2.5 text-xs text-rose-200 flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-              <span>{rulesCheck.reason}</span>
+            <div className="rounded-lg border border-rose-500/50 bg-rose-950/35 px-3.5 py-2.5 text-xs text-rose-200 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <span>{rulesCheck.reason}</span>
+              </div>
+              {canEditRules &&
+                costFloorInfo &&
+                rules.costCap !== null &&
+                costFloorInfo.minCost > rules.costCap && (
+                  <button
+                    type="button"
+                    onClick={() => patchRules({ costCap: costFloorInfo.suggestedCostCap })}
+                    className="px-3 py-1.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    Raise Cost Limit to{' '}
+                    {costFloorInfo.suggestedCostCap === null
+                      ? 'Unlimited'
+                      : costFloorInfo.suggestedCostCap}
+                  </button>
+                )}
             </div>
           )}
 
@@ -1700,19 +1707,37 @@ export function FreeDuelScreen({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             {/* Cost Limit */}
             <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3.5 space-y-2">
-              <div className="font-semibold text-slate-300">Cost Limit</div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-semibold text-slate-300">Cost Limit</div>
+                {costFloorInfo && costFloorInfo.minCost > 30 && (
+                  <span className="text-[11px] font-mono tabular-nums text-amber-300/90">
+                    Min {costFloorInfo.minCost} for {rules.minCards} cards
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {FREE_DUEL_COST_OPTIONS.map((cap) => {
                   const active = rules.costCap === cap;
+                  const tooLow =
+                    cap !== null && costFloorInfo !== null && cap < costFloorInfo.minCost;
                   return (
                     <button
                       key={String(cap)}
                       type="button"
-                      disabled={!canEditRules}
+                      disabled={!canEditRules || (tooLow && !active)}
+                      title={
+                        tooLow && costFloorInfo
+                          ? `Requires at least ${costFloorInfo.minCost} Cost for ${rules.minCards} cards`
+                          : undefined
+                      }
                       onClick={() => patchRules({ costCap: cap })}
                       className={`px-3 py-1.5 rounded-md font-mono font-semibold tabular-nums transition-colors whitespace-nowrap ${
                         active
-                          ? 'bg-amber-500 text-slate-950'
+                          ? tooLow
+                            ? 'bg-rose-500/90 text-white ring-1 ring-rose-300'
+                            : 'bg-amber-500 text-slate-950'
+                          : tooLow
+                          ? 'bg-slate-900/60 text-slate-600 line-through cursor-not-allowed'
                           : 'bg-slate-900 text-slate-300 hover:text-white disabled:opacity-65'
                       }`}
                     >

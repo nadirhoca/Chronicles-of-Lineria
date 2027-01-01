@@ -281,8 +281,8 @@ export function validateFreeDuelRules(rules: FreeDuelRules): FreeDuelRulesValida
   }
 
   const minCards = Math.max(1, Math.floor(rules.minCards || FREE_DUEL_MIN_CARDS));
-  const maxCards = Math.max(minCards, Math.floor(rules.maxCards || FREE_DUEL_MAX_CARDS));
-  if (minCards > maxCards) {
+  const rawMaxCards = Math.floor(rules.maxCards || FREE_DUEL_MAX_CARDS);
+  if (minCards > rawMaxCards) {
     return {
       valid: false,
       reason: 'Minimum cards cannot exceed maximum cards.',
@@ -333,6 +333,29 @@ export function validateFreeDuelRules(rules: FreeDuelRules): FreeDuelRulesValida
     eligibleCardCount: eligibleCards.length,
     minPossibleCost,
   };
+}
+
+/**
+ * Returns the minimum Cost required to build a legal `minCards` deck under the active
+ * faction, star, and copy rules, plus the smallest Cost Limit option that satisfies it.
+ * Returns `null` when factions/stars are empty or fewer than `minCards` legal slots exist.
+ */
+export function getMinimumValidCostCap(
+  rules: FreeDuelRules
+): { minCost: number; suggestedCostCap: FreeDuelCostCap } | null {
+  const minCards = Math.max(1, Math.floor(rules.minCards || FREE_DUEL_MIN_CARDS));
+  const rawMaxCards = Math.floor(rules.maxCards || FREE_DUEL_MAX_CARDS);
+  if (minCards > rawMaxCards) return null;
+
+  const eligibleCards = getEligibleFreeDuelCards(rules);
+  const legalSlots = buildLegalCardSlots(eligibleCards, rules);
+  if (legalSlots.length < minCards) return null;
+
+  const minCost = legalSlots.slice(0, minCards).reduce((sum, c) => sum + c.cost, 0);
+  const suggestedCostCap =
+    FREE_DUEL_COST_OPTIONS.find((cap) => cap === null || cap >= minCost) ?? null;
+
+  return { minCost, suggestedCostCap };
 }
 
 /**
@@ -609,6 +632,73 @@ function canStillReachMinCards(
   }
 
   return true;
+}
+
+/**
+ * Checks whether adding `cardId` to `currentCardIds` is legal AND still leaves enough
+ * remaining cost and legal slots to reach `rules.minCards`.
+ */
+export function canAddFreeDuelCard(
+  cardId: string,
+  currentCardIds: string[],
+  rules: FreeDuelRules
+): { allowed: boolean; reason?: string } {
+  const card = CARD_BY_ID[cardId];
+  if (!card) return { allowed: false, reason: 'Invalid' };
+
+  const minCards = rules.minCards ?? FREE_DUEL_MIN_CARDS;
+  const maxCards = rules.maxCards ?? FREE_DUEL_MAX_CARDS;
+  if (currentCardIds.length >= maxCards) {
+    return { allowed: false, reason: `Max ${maxCards}` };
+  }
+
+  const maxCopies = rules.singleton ? 1 : 2;
+  const copyCounts: Record<string, number> = {};
+  const starCounts: Record<StarRating, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  let currentCost = 0;
+
+  for (const id of currentCardIds) {
+    const def = CARD_BY_ID[id];
+    if (!def) continue;
+    copyCounts[id] = (copyCounts[id] ?? 0) + 1;
+    starCounts[def.stars] += 1;
+    currentCost += def.cost;
+  }
+
+  if ((copyCounts[card.id] ?? 0) >= maxCopies) {
+    return { allowed: false, reason: rules.singleton ? 'In Deck' : 'Max 2' };
+  }
+
+  if (rules.starMode === 'hierarchy') {
+    const cap = FREE_DUEL_HIERARCHY_CAPS[card.stars];
+    if (cap !== undefined && starCounts[card.stars] >= cap) {
+      return { allowed: false, reason: `Max ${cap}×${card.stars}★` };
+    }
+  }
+
+  if (rules.costCap !== null && currentCost + card.cost > rules.costCap) {
+    return { allowed: false, reason: 'Over Cost' };
+  }
+
+  const eligibleCards = getEligibleFreeDuelCards(rules);
+  if (
+    !canStillReachMinCards(
+      card,
+      eligibleCards,
+      copyCounts,
+      starCounts,
+      currentCardIds.length,
+      currentCost,
+      rules
+    )
+  ) {
+    return {
+      allowed: false,
+      reason: `Reserve for ${minCards}`,
+    };
+  }
+
+  return { allowed: true };
 }
 
 function constructDeterministicDeck(
