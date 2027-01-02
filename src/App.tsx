@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Menu, Music, Settings, Swords, VolumeX, X } from 'lucide-react';
+import { Menu, Music, Settings, VolumeX, X } from 'lucide-react';
 import { CAMPAIGN_STAGES, getCampaignStage } from './data/campaignStages';
 import { getCard } from './data';
 import { HubScreen, type ScreenId } from './screens/HubScreen';
@@ -1621,11 +1621,7 @@ export default function App() {
 
   return (
     <ActiveStoreContext.Provider value={activeMode}>
-      <div
-        className={`min-h-screen bg-[#0b0f1a] text-slate-100 flex flex-col ${
-          isBattleScreen ? 'ml:h-[100dvh] ml:overflow-hidden' : ''
-        }`}
-      >
+      <div className="min-h-screen bg-[#0b0f1a] text-slate-100 flex flex-col">
         {/* Stage 1 Blitz Prep Sticky Bar */}
         {isBlitzPrep && (
           <PvpBlitzTopBar
@@ -1769,7 +1765,7 @@ export default function App() {
         <main
           className={
             isBattleScreen
-              ? 'flex-1 max-w-7xl w-full mx-auto px-2 sm:px-6 py-2.5 sm:py-6 ml:max-w-none ml:p-0 ml:flex ml:flex-col ml:min-h-0 ml:overflow-hidden'
+              ? 'flex-1 max-w-7xl w-full mx-auto px-2 sm:px-6 py-2.5 sm:py-6 ml:max-w-none ml:px-2 ml:py-1.5'
               : 'flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8 safe-x'
           }
         >

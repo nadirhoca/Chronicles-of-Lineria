@@ -234,6 +234,7 @@ export function getDefaultPvpInviteBaseUrl(): string {
     const isPreviewFrameHost =
       hostname.endsWith('.usercontent.goog') ||
       hostname.endsWith('.webcontainer.io') ||
+      hostname.endsWith('.run.app') ||
       (hostname.includes('ai.studio') && hostname !== 'chronicles-of-lineria.ai.studio');
     if ((protocol === 'https:' || protocol === 'http:') && !isLocalHost && !isPreviewFrameHost) {
       return `${origin}${pathname}`;
@@ -358,6 +359,53 @@ function isValidPvpTurnAction(value: unknown): value is PvpTurnAction {
   return true;
 }
 
+const VALID_FREE_DUEL_COST_CAPS = new Set<number>([30, 60, 100, 150]);
+const VALID_FREE_DUEL_CARD_LEVELS = new Set<number>([0, 5, 10]);
+const VALID_FREE_DUEL_STARS = new Set<number>([1, 2, 3, 4, 5]);
+const VALID_FREE_DUEL_FACTIONS = new Set<string>(['kingdom', 'forest', 'earth', 'air']);
+const VALID_FREE_DUEL_HERO_HP_MODES = new Set<string>(['fast', 'auto', 'epic']);
+const VALID_FREE_DUEL_TURN_SECONDS = new Set<number>([20, 30, 45]);
+
+function isValidFreeDuelRules(value: unknown): value is FreeDuelRules {
+  if (!isPlainObject(value)) return false;
+  if (
+    value.costCap !== null &&
+    (typeof value.costCap !== 'number' || !VALID_FREE_DUEL_COST_CAPS.has(value.costCap))
+  ) {
+    return false;
+  }
+  if (typeof value.cardLevel !== 'number' || !VALID_FREE_DUEL_CARD_LEVELS.has(value.cardLevel)) {
+    return false;
+  }
+  if (value.starMode !== 'hierarchy' && value.starMode !== 'custom') return false;
+  if (
+    !Array.isArray(value.allowedStars) ||
+    !value.allowedStars.every((s) => typeof s === 'number' && VALID_FREE_DUEL_STARS.has(s))
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(value.allowedFactions) ||
+    !value.allowedFactions.every((f) => typeof f === 'string' && VALID_FREE_DUEL_FACTIONS.has(f))
+  ) {
+    return false;
+  }
+  if (typeof value.singleton !== 'boolean') return false;
+  if (typeof value.mirrorMatch !== 'boolean') return false;
+  if (!Number.isInteger(value.minCards) || !Number.isInteger(value.maxCards)) return false;
+  if (typeof value.heroHpMode !== 'string' || !VALID_FREE_DUEL_HERO_HP_MODES.has(value.heroHpMode)) {
+    return false;
+  }
+  if (
+    value.duelTurnSeconds !== undefined &&
+    (typeof value.duelTurnSeconds !== 'number' ||
+      !VALID_FREE_DUEL_TURN_SECONDS.has(value.duelTurnSeconds))
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Runtime type guard validating incoming P2P JSON payloads against the `PvpMessage` protocol
  * so malformed or spoofed messages are dropped before reaching React state.
@@ -388,7 +436,7 @@ export function isValidPvpMessage(value: unknown): value is PvpMessage {
         isFiniteNumber(value.config.duelTurnSeconds)
       );
     case 'FREE_DUEL_CONFIG':
-      return isPlainObject(value.rules) && isFiniteNumber(value.duelTurnSeconds);
+      return isValidFreeDuelRules(value.rules) && isFiniteNumber(value.duelTurnSeconds);
     case 'READY_TOGGLE':
       return isPvpRole(value.role) && typeof value.ready === 'boolean';
     case 'START_BLITZ':
@@ -403,7 +451,7 @@ export function isValidPvpMessage(value: unknown): value is PvpMessage {
       );
     case 'START_FREE_DUEL_BUILD':
       return (
-        isPlainObject(value.rules) &&
+        isValidFreeDuelRules(value.rules) &&
         isFiniteNumber(value.duelTurnSeconds) &&
         isFiniteNumber(value.matchSeed)
       );

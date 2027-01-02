@@ -19,6 +19,7 @@ import {
   updatePvpDisconnectState,
 } from '../engine/pvpSync';
 import { buildAiBlitzLoadout, chooseAiPvpTurnAction } from '../engine/pvpAi';
+import { DEFAULT_FREE_DUEL_RULES } from '../engine/freeDuel';
 import { useGameStore } from '../store/useGameStore';
 import {
   buildPvpPlayerConfigFromBlitz,
@@ -879,5 +880,47 @@ describe('Friend PvP (P2P) — Reliability, Validation & Security Protocol', () 
 
     const emptyVersion = checkPvpVersionCompatibility(PVP_GAME_VERSION, '');
     expect(emptyVersion.compatible).toBe(false);
+  });
+
+  it('rejects malformed Free Duel rules payloads in P2P messages while accepting valid rules', () => {
+    expect(
+      isValidPvpMessage({
+        type: 'FREE_DUEL_CONFIG',
+        rules: DEFAULT_FREE_DUEL_RULES,
+        duelTurnSeconds: 30,
+      })
+    ).toBe(true);
+    expect(
+      isValidPvpMessage({
+        type: 'START_FREE_DUEL_BUILD',
+        rules: DEFAULT_FREE_DUEL_RULES,
+        duelTurnSeconds: 30,
+        matchSeed: 12345,
+      })
+    ).toBe(true);
+
+    // Missing allowedStars / allowedFactions would otherwise throw inside cloneFreeDuelRules
+    expect(
+      isValidPvpMessage({
+        type: 'FREE_DUEL_CONFIG',
+        rules: {},
+        duelTurnSeconds: 30,
+      })
+    ).toBe(false);
+    expect(
+      isValidPvpMessage({
+        type: 'START_FREE_DUEL_BUILD',
+        rules: { ...DEFAULT_FREE_DUEL_RULES, allowedFactions: 'kingdom' },
+        duelTurnSeconds: 30,
+        matchSeed: 12345,
+      })
+    ).toBe(false);
+    expect(
+      isValidPvpMessage({
+        type: 'FREE_DUEL_CONFIG',
+        rules: { ...DEFAULT_FREE_DUEL_RULES, allowedStars: [99] },
+        duelTurnSeconds: 30,
+      })
+    ).toBe(false);
   });
 });

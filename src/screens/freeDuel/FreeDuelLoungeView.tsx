@@ -28,7 +28,6 @@ import {
   FREE_DUEL_LEVEL_OPTIONS,
   FREE_DUEL_PRESETS,
   FREE_DUEL_TURN_OPTIONS,
-  getEligibleFreeDuelCards,
   getMinimumValidCostCap,
   validateFreeDuelRules,
   type FreeDuelAiStyle,
@@ -111,7 +110,6 @@ export function FreeDuelLoungeView({
   const rulesCheck = useMemo(() => validateFreeDuelRules(rules), [rules]);
   const costFloorInfo = useMemo(() => getMinimumValidCostCap(rules), [rules]);
   const heroMaxHp = useMemo(() => computeFreeDuelHeroMaxHp(rules), [rules]);
-  const eligibleCards = useMemo(() => getEligibleFreeDuelCards(rules), [rules]);
 
   const inviteUrl = roomCode ? buildPvpInviteUrl(roomCode) : '';
 

@@ -11,7 +11,6 @@ import {
   Download,
   Eye,
   FastForward,
-  Flame,
   Pause,
   Play,
   RotateCcw,
@@ -975,7 +974,7 @@ export function BattleScreen({
 
         {/* RIGHT COLUMN ON MOBILE LANDSCAPE / BOTTOM SECTION ON PORTRAIT & DESKTOP */}
         <section
-          className={`relative overflow-hidden rounded-xl ml:rounded-lg border p-3 sm:p-4 ml:p-1.5 space-y-3 sm:space-y-4 ml:space-y-0 ml:flex ml:flex-col ml:min-h-0 ml:h-full ml:gap-1.5 transition-all ${
+          className={`relative overflow-hidden rounded-xl ml:rounded-lg border p-3 sm:p-4 ml:p-1.5 space-y-3 sm:space-y-4 ml:space-y-0 ml:flex ml:flex-col ml:gap-1.5 transition-all ${
             playerTurnActive
               ? 'border-emerald-500/55 bg-gradient-to-r from-[#0f1b24] via-[#111827] to-[#111827] shadow-[0_0_24px_rgba(16,185,129,0.12)]'
               : 'border-slate-800 bg-[#111827]'
