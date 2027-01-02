@@ -20,7 +20,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import type { BattleCardUnit, BattleState } from '../types/game';
+import type { BattleCardUnit } from '../types/game';
 import { cardImageUrl, getCard } from '../data';
 import { PVP_POWERUP_BY_ID } from '../data/pvpPowerups';
 import {
@@ -564,13 +564,13 @@ export function PvpBattleScreen({
   // Live unit inspection (modal + desktop side-rail live preview)
   const inspectUnit = useMemo(() => {
     if (!inspectUnitId) return null;
-    return findUnitByInstanceId(battle as unknown as BattleState, inspectUnitId) ?? null;
+    return findUnitByInstanceId(battle, inspectUnitId) ?? null;
   }, [battle, inspectUnitId]);
 
   const previewUnit = useMemo(() => {
     const targetId = previewUnitId ?? selectedHandId;
     if (!targetId) return null;
-    return findUnitByInstanceId(battle as unknown as BattleState, targetId) ?? null;
+    return findUnitByInstanceId(battle, targetId) ?? null;
   }, [battle, previewUnitId, selectedHandId]);
 
   const selectedHandUnit = useMemo(() => {

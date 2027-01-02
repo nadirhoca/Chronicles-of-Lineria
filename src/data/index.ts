@@ -5,16 +5,18 @@ import type { CardDefinition, CardSkillSlot, SkillDefinition } from '../types/ga
 export const CARDS: CardDefinition[] = cardsJson as unknown as CardDefinition[];
 export const SKILLS: SkillDefinition[] = skillsJson as unknown as SkillDefinition[];
 
-export const CARD_BY_ID: Record<string, CardDefinition> = Object.fromEntries(
-  CARDS.map((card) => [card.id, card])
+export const CARD_BY_ID: Record<string, CardDefinition> = Object.assign(
+  Object.create(null) as Record<string, CardDefinition>,
+  Object.fromEntries(CARDS.map((card) => [card.id, card]))
 );
 
-export const SKILL_BY_ID: Record<string, SkillDefinition> = Object.fromEntries(
-  SKILLS.map((skill) => [skill.id, skill])
+export const SKILL_BY_ID: Record<string, SkillDefinition> = Object.assign(
+  Object.create(null) as Record<string, SkillDefinition>,
+  Object.fromEntries(SKILLS.map((skill) => [skill.id, skill]))
 );
 
 export function getCard(id: string): CardDefinition {
-  const card = CARD_BY_ID[id];
+  const card = Object.prototype.hasOwnProperty.call(CARD_BY_ID, id) ? CARD_BY_ID[id] : undefined;
   if (!card) {
     throw new Error(`Unknown card id: ${id}`);
   }
@@ -22,7 +24,9 @@ export function getCard(id: string): CardDefinition {
 }
 
 export function getSkill(id: string): SkillDefinition {
-  const skill = SKILL_BY_ID[id];
+  const skill = Object.prototype.hasOwnProperty.call(SKILL_BY_ID, id)
+    ? SKILL_BY_ID[id]
+    : undefined;
   if (!skill) {
     throw new Error(`Unknown skill id: ${id}`);
   }

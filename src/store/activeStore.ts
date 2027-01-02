@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useCallback, useContext, useSyncExternalStore } from 'react';
 import type { HeroProfile } from '../types/game';
 import type { ThiefTier } from '../engine/thiefHunt';
 import type { BattleLogRecord } from '../utils/battleLogExport';
@@ -56,13 +56,20 @@ export function useGameMode(): ActiveStoreMode {
 /**
  * Reads gameplay state from either the permanent Solo Campaign store (`useGameStore`)
  * or the isolated in-memory PvP Blitz store (`usePvpBlitzStore`), depending on context.
- * Calls both Zustand hooks unconditionally to satisfy React's Rules of Hooks.
+ * Subscribes only to the active store so inactive store updates never trigger wasted re-renders.
  */
 export function useActiveGameStore<T>(selector: (state: ActiveGameStoreView) => T): T {
   const mode = useContext(ActiveStoreContext);
-  const soloValue = useGameStore(selector);
-  const blitzValue = usePvpBlitzStore(selector);
-  return mode === 'pvp_blitz' ? blitzValue : soloValue;
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      mode === 'pvp_blitz'
+        ? usePvpBlitzStore.subscribe(listener)
+        : useGameStore.subscribe(listener),
+    [mode]
+  );
+  const getSnapshot = () =>
+    selector(mode === 'pvp_blitz' ? usePvpBlitzStore.getState() : useGameStore.getState());
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
 export function getActiveGameState(mode: ActiveStoreMode): ActiveGameStoreView {

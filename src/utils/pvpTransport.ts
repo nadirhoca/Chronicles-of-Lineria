@@ -219,12 +219,38 @@ export function clearPvpCodeFromUrl(): void {
 }
 
 /**
- * Builds a shareable invite link using the published app URL by default (never an internal
+ * Returns the default base URL for shareable PvP invite links.
+ * Uses the current public origin/path when hosted on GitHub Pages or another public HTTPS origin,
+ * and falls back to `PVP_PUBLISHED_APP_URL` in Node tests, localhost, or AI Studio preview iframes.
+ */
+export function getDefaultPvpInviteBaseUrl(): string {
+  if (typeof window === 'undefined') {
+    return PVP_PUBLISHED_APP_URL;
+  }
+  try {
+    const { protocol, hostname, origin, pathname } = window.location;
+    const isLocalHost =
+      hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+    const isPreviewFrameHost =
+      hostname.endsWith('.usercontent.goog') ||
+      hostname.endsWith('.webcontainer.io') ||
+      (hostname.includes('ai.studio') && hostname !== 'chronicles-of-lineria.ai.studio');
+    if ((protocol === 'https:' || protocol === 'http:') && !isLocalHost && !isPreviewFrameHost) {
+      return `${origin}${pathname}`;
+    }
+  } catch {
+    // Fall through to published app URL
+  }
+  return PVP_PUBLISHED_APP_URL;
+}
+
+/**
+ * Builds a shareable invite link using the active public deployment URL by default (never an internal
  * AI Studio preview/iframe URL), carrying the room code in both `?pvp=CODE` and `#pvp=CODE`.
  */
 export function buildPvpInviteUrl(
   roomCode: string,
-  baseHref: string = PVP_PUBLISHED_APP_URL
+  baseHref: string = getDefaultPvpInviteBaseUrl()
 ): string {
   const cleanCode = normalizeRoomCode(roomCode);
   if (!baseHref) return `?pvp=${cleanCode}#pvp=${cleanCode}`;
@@ -295,9 +321,136 @@ export function buildPvpMailtoUrl(
   return `mailto:?subject=${subject}&body=${body}`;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isPvpRole(value: unknown): value is PvpRole {
+  return value === 'host' || value === 'guest';
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function isValidPvpTurnAction(value: unknown): value is PvpTurnAction {
+  if (!isPlainObject(value)) return false;
+  if (value.actor !== 'player' && value.actor !== 'enemy') return false;
+  if (!Array.isArray(value.deployments)) return false;
+  for (const dep of value.deployments) {
+    if (!isPlainObject(dep)) return false;
+    if (typeof dep.instanceId !== 'string' || !Number.isInteger(dep.slotIndex)) return false;
+  }
+  if (value.powerupUse !== undefined) {
+    if (!isPlainObject(value.powerupUse)) return false;
+    if (typeof value.powerupUse.powerupInstanceId !== 'string') return false;
+    if (
+      value.powerupUse.targetInstanceId !== undefined &&
+      typeof value.powerupUse.targetInstanceId !== 'string'
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
- * Locks onto the very first opponent peer who joins a room and strictly ignores
- * join, message, and leave events from all other peers for the session.
+ * Runtime type guard validating incoming P2P JSON payloads against the `PvpMessage` protocol
+ * so malformed or spoofed messages are dropped before reaching React state.
+ */
+export function isValidPvpMessage(value: unknown): value is PvpMessage {
+  if (!isPlainObject(value) || typeof value.type !== 'string') {
+    return false;
+  }
+  switch (value.type) {
+    case 'JOIN':
+      return (
+        typeof value.name === 'string' &&
+        isPvpRole(value.role) &&
+        typeof value.gameVersion === 'string' &&
+        (value.roomMode === undefined || value.roomMode === 'blitz' || value.roomMode === 'free_duel')
+      );
+    case 'NAME_UPDATE':
+      return isPvpRole(value.role) && typeof value.name === 'string';
+    case 'VERSION_MISMATCH':
+      return typeof value.gameVersion === 'string';
+    case 'LOBBY_CONFIG':
+      return (
+        isPlainObject(value.config) &&
+        isFiniteNumber(value.config.prepSeconds) &&
+        isFiniteNumber(value.config.campaignTokens) &&
+        isFiniteNumber(value.config.startingGold) &&
+        isFiniteNumber(value.config.lockInSeconds) &&
+        isFiniteNumber(value.config.duelTurnSeconds)
+      );
+    case 'FREE_DUEL_CONFIG':
+      return isPlainObject(value.rules) && isFiniteNumber(value.duelTurnSeconds);
+    case 'READY_TOGGLE':
+      return isPvpRole(value.role) && typeof value.ready === 'boolean';
+    case 'START_BLITZ':
+      return (
+        typeof value.gameVersion === 'string' &&
+        isFiniteNumber(value.prepSeconds) &&
+        isFiniteNumber(value.campaignTokens) &&
+        isFiniteNumber(value.startingGold) &&
+        isFiniteNumber(value.lockInSeconds) &&
+        isFiniteNumber(value.duelTurnSeconds) &&
+        isFiniteNumber(value.matchSeed)
+      );
+    case 'START_FREE_DUEL_BUILD':
+      return (
+        isPlainObject(value.rules) &&
+        isFiniteNumber(value.duelTurnSeconds) &&
+        isFiniteNumber(value.matchSeed)
+      );
+    case 'FREE_DUEL_LOCK':
+      return isPvpRole(value.role) && isStringArray(value.cardIds);
+    case 'HEARTBEAT':
+      return (
+        (value.phase === 'prep' || value.phase === 'lockin') &&
+        isFiniteNumber(value.remainingSeconds)
+      );
+    case 'PREP_STATUS':
+      return (
+        isPvpRole(value.role) &&
+        isFiniteNumber(value.heroLevel) &&
+        typeof value.readyEarly === 'boolean'
+      );
+    case 'LEGENDARY_PULL':
+      return isPvpRole(value.role) && typeof value.name === 'string';
+    case 'START_LOCKIN':
+      return isFiniteNumber(value.lockInSeconds);
+    case 'LOCK_IN':
+      return isPvpRole(value.role) && isPlainObject(value.loadout);
+    case 'LOADOUT_REJECTED':
+      return typeof value.reason === 'string';
+    case 'TURN_ACTION':
+      return (
+        Number.isInteger(value.seq) &&
+        Number.isInteger(value.turn) &&
+        typeof value.stateHash === 'string' &&
+        isValidPvpTurnAction(value.action)
+      );
+    case 'TURN_ACK':
+      return Number.isInteger(value.seq) && typeof value.stateHash === 'string';
+    case 'PING':
+    case 'PONG':
+      return Number.isInteger(value.seq);
+    case 'REMATCH':
+      return isPvpRole(value.role) && typeof value.wantsRematch === 'boolean';
+    default:
+      return false;
+  }
+}
+
+/**
+ * Locks onto the active opponent peer and ignores join, message, and leave events from
+ * other peers while connected. Releases the lock when the active opponent disconnects so
+ * a legitimate reconnect with a new WebRTC peer ID is allowed.
  */
 export class PvpPeerLockGate {
   private lockedPeerId: string | null = null;
@@ -333,13 +486,25 @@ export class PvpPeerLockGate {
 
   /**
    * Checks whether a leave event from `peerId` pertains to the locked opponent.
+   * Releases the lock so the opponent can reconnect with a fresh WebRTC peer ID.
    */
   acceptLeave(peerId: string): boolean {
-    return this.lockedPeerId !== null && this.lockedPeerId === peerId;
+    if (this.lockedPeerId !== null && this.lockedPeerId === peerId) {
+      this.lockedPeerId = null;
+      return true;
+    }
+    return false;
   }
 
   reset(): void {
     this.lockedPeerId = null;
+  }
+}
+
+function handlersOnSendError(onError: ((err: unknown) => void) | undefined, err: unknown): void {
+  // Forward unexpected send failures to the caller so P2P issues are visible instead of silently dropped.
+  if (onError) {
+    onError(err);
   }
 }
 
@@ -357,9 +522,11 @@ export class PvpRoomTransport {
   private closed = false;
   private peerLock = new PvpPeerLockGate();
   private lockedConnected = false;
+  private onErrorHandler?: (err: unknown) => void;
 
   constructor(roomCode: string, handlers: PvpRoomHandlers) {
     this.roomCode = normalizeRoomCode(roomCode);
+    this.onErrorHandler = handlers.onError;
 
     if (typeof window === 'undefined') {
       return;
@@ -377,12 +544,12 @@ export class PvpRoomTransport {
         if (!this.peerLock.acceptMessage(ctx.peerId)) return;
         this.lockedConnected = true;
         try {
-          const parsed = JSON.parse(payload) as PvpMessage;
-          if (parsed && typeof parsed.type === 'string') {
+          const parsed: unknown = JSON.parse(payload);
+          if (isValidPvpMessage(parsed)) {
             handlers.onMessage?.(parsed, ctx.peerId);
           }
         } catch {
-          // Ignore malformed payloads
+          // Ignore unparseable JSON payloads from remote peer
         }
       });
 
@@ -426,11 +593,15 @@ export class PvpRoomTransport {
       if (activePeers && !(lockedPeer in activePeers)) {
         return;
       }
-      void Promise.resolve(this.sendRaw(JSON.stringify(msg), lockedPeer)).catch(() => {
-        // Ignore transient disconnect/inactive-peer rejections during P2P send
+      void Promise.resolve(this.sendRaw(JSON.stringify(msg), lockedPeer)).catch((err) => {
+        if (!this.closed) {
+          handlersOnSendError(this.onErrorHandler, err);
+        }
       });
-    } catch {
-      // Best-effort P2P send
+    } catch (err) {
+      if (!this.closed) {
+        handlersOnSendError(this.onErrorHandler, err);
+      }
     }
   }
 
