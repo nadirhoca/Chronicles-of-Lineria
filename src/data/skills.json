@@ -186,7 +186,7 @@
     "condition": "QUICK_STRIKE",
     "damageType": null,
     "valueUnit": "turns",
-    "description": "Reduces currentCD of 1 random card in your Waiting Zone by X (minimum 0)."
+    "description": "Reduces Wait CD of 1 random card in your Waiting Zone by X (minimum 0)."
   },
   {
     "id": "cd_delay",
@@ -195,7 +195,7 @@
     "condition": "QUICK_STRIKE",
     "damageType": null,
     "valueUnit": "turns",
-    "description": "Increases currentCD of 1 random card in the enemy Waiting Zone by X."
+    "description": "Increases Wait CD of 1 random card in the enemy Waiting Zone by X."
   },
   {
     "id": "resurrection",
@@ -204,7 +204,7 @@
     "condition": "DESPERATION",
     "damageType": null,
     "valueUnit": "percent",
-    "description": "X% chance to return to your Waiting Zone with full HP and CD reset to waitTime (once per battle)."
+    "description": "X% chance to return to your Waiting Zone with full HP and CD reset to base CD (once per battle)."
   },
   {
     "id": "desp_blast",
