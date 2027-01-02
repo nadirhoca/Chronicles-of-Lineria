@@ -2,7 +2,6 @@ import type {
   BattleCardStats,
   BattleCardUnit,
   BattleLogEntry,
-  BattleState,
 } from '../types/game';
 import { CARD_BY_ID, getCard } from '../data';
 import { PVP_MAX_POWERUPS, PVP_POWERUP_BY_ID } from '../data/pvpPowerups';
@@ -21,10 +20,15 @@ import {
 } from './battleEngine';
 import { nextInt, shuffle } from './rng';
 import {
-  applyDamageToUnit,
+  cloneBattleStatsMap,
+  cloneBattleUnit,
+  FATIGUE_START_TURN,
+  getFatigueDamage,
+  tickEndOfTurnStatuses,
+} from './battleCore';
+import {
   applyPowerAurasOnEnter,
   damageHero,
-  findUnitByInstanceId,
   getUnitCard,
   opponentOf,
   pushLog,
@@ -110,34 +114,21 @@ export interface StepPvpTurnResult {
   events: BattleVisualEvent[];
 }
 
-function cloneUnit(unit: BattleCardUnit): BattleCardUnit {
-  return {
-    ...unit,
-    statuses: { ...unit.statuses },
-  };
-}
-
 function clonePvpPlayerState(ps: PvpPlayerState): PvpPlayerState {
   return {
     ...ps,
     fatigueTurns: ps.fatigueTurns ?? 0,
-    reserveDeck: ps.reserveDeck.map(cloneUnit),
-    deck: ps.deck.map(cloneUnit),
-    hand: ps.hand.map(cloneUnit),
-    battlefield: ps.battlefield.map((u) => (u ? cloneUnit(u) : null)),
-    cemetery: ps.cemetery.map(cloneUnit),
-    exile: ps.exile.map(cloneUnit),
+    reserveDeck: ps.reserveDeck.map(cloneBattleUnit),
+    deck: ps.deck.map(cloneBattleUnit),
+    hand: ps.hand.map(cloneBattleUnit),
+    battlefield: ps.battlefield.map((u) => (u ? cloneBattleUnit(u) : null)),
+    cemetery: ps.cemetery.map(cloneBattleUnit),
+    exile: ps.exile.map(cloneBattleUnit),
     powerups: ps.powerups.map((p) => ({ ...p })),
   };
 }
 
 export function clonePvpBattleState(state: PvpBattleState): PvpBattleState {
-  const clonedStats: Record<string, BattleCardStats> = {};
-  if (state.stats) {
-    for (const [k, v] of Object.entries(state.stats)) {
-      clonedStats[k] = { ...v };
-    }
-  }
   return {
     ...state,
     players: {
@@ -145,7 +136,7 @@ export function clonePvpBattleState(state: PvpBattleState): PvpBattleState {
       enemy: clonePvpPlayerState(state.players.enemy),
     },
     log: state.log.map((entry) => ({ ...entry })),
-    stats: clonedStats,
+    stats: cloneBattleStatsMap(state.stats),
   };
 }
 
@@ -247,11 +238,20 @@ export function createPvpBattle(
   rngState = coin.nextState;
   const firstPlayer: BattleSide = coin.value === 0 ? 'player' : 'enemy';
 
+  // Never forward statMultiplier in PvP even if called without validatePvpLoadout.
   const rawHostDeck = hostConfig.deck.map((cfg, idx) =>
-    createBattleUnit('player', cfg, idx)
+    createBattleUnit(
+      'player',
+      { instanceId: cfg.instanceId, cardId: cfg.cardId, level: cfg.level },
+      idx
+    )
   );
   const rawGuestDeck = guestConfig.deck.map((cfg, idx) =>
-    createBattleUnit('enemy', cfg, idx)
+    createBattleUnit(
+      'enemy',
+      { instanceId: cfg.instanceId, cardId: cfg.cardId, level: cfg.level },
+      idx
+    )
   );
 
   const hostShuffled = shuffle(rawHostDeck, rngState);
@@ -323,7 +323,7 @@ export function stepPvpTurnDetailed(
   }
 
   const ctx: BattleContext = {
-    state: state as unknown as BattleState,
+    state,
     events,
     banishedIds: new Set<string>(),
     positionalSlots: true,
@@ -430,8 +430,8 @@ export function stepPvpTurnDetailed(
     active.battlefield[slotIdx] = unit;
 
     // Apply auras before Quick Strike
-    applyPowerAurasOnEnter(active as unknown as BattleState['players']['player'], unit);
-    syncGuardAuras(active as unknown as BattleState['players']['player']);
+    applyPowerAurasOnEnter(active, unit);
+    syncGuardAuras(active);
 
     pushLog(ctx, activeSide, `${getUnitCard(unit).name} deploys to Arena Slot ${slotIdx + 1}!`);
     ctx.events.push({
@@ -496,52 +496,7 @@ export function stepPvpTurnDetailed(
   }
 
   // 4. End-of-Turn DOTs & Status Duration Decrement on active player's cards
-  for (let slotIdx = 0; slotIdx < PVP_ARENA_SLOTS; slotIdx++) {
-    const unit = active.battlefield[slotIdx];
-    if (!unit || unit.currentHp <= 0) continue;
-
-    if (unit.statuses.burn && unit.statuses.burn > 0) {
-      const burnDmg = unit.burnDamage ?? PVP_BURN_DAMAGE;
-      const burnCaster = findUnitByInstanceId(state as unknown as BattleState, unit.burnSourceId);
-      applyDamageToUnit(ctx, unit, burnDmg, 'pure', 'system', {
-        caster: burnCaster,
-        sourceLabel: 'Burn',
-      });
-    }
-
-    if (unit.currentHp > 0 && unit.statuses.poison && unit.statuses.poison > 0) {
-      const poisonCaster = findUnitByInstanceId(state as unknown as BattleState, unit.poisonSourceId);
-      applyDamageToUnit(ctx, unit, PVP_POISON_DAMAGE, 'pure', 'system', {
-        caster: poisonCaster,
-        sourceLabel: 'Poison',
-      });
-    }
-
-    const statusKeys: StatusKey[] = [
-      'burn',
-      'poison',
-      'frozen',
-      'trapped',
-      'paralyzed',
-      'silenced',
-    ];
-    for (const key of statusKeys) {
-      const remaining = unit.statuses[key];
-      if (remaining !== undefined) {
-        if (remaining <= 1) {
-          delete unit.statuses[key];
-          if (key === 'burn') {
-            delete unit.burnDamage;
-            delete unit.burnSourceId;
-          } else if (key === 'poison') {
-            delete unit.poisonSourceId;
-          }
-        } else {
-          unit.statuses[key] = remaining - 1;
-        }
-      }
-    }
-  }
+  tickEndOfTurnStatuses(ctx, active.battlefield, PVP_BURN_DAMAGE, PVP_POISON_DAMAGE);
 
   resolveDeaths(ctx);
 
@@ -600,10 +555,10 @@ export function stepPvpTurnDetailed(
       oppSide,
       `${nextActive.name} queues ${getUnitCard(queued).name} into Zone 1 (CD ${queued.currentCD}).`
     );
-  } else if (nextActive.deck.length === 0 && state.turn >= 12) {
+  } else if (nextActive.deck.length === 0 && state.turn >= FATIGUE_START_TURN) {
     // Turn-12+ Fatigue PURE damage when both reserve and Zone 1 queue are exhausted
     const fatigueTurns = nextActive.fatigueTurns ?? 0;
-    const fatigueDmg = 150 + fatigueTurns * 50;
+    const fatigueDmg = getFatigueDamage(fatigueTurns);
     nextActive.fatigueTurns = fatigueTurns + 1;
     damageHero(
       ctx,
@@ -633,7 +588,7 @@ export function stepPvpTurn(
 }
 
 export function getPvpBattleSummary(state: PvpBattleState): BattleSummary {
-  return getBattleSummary(state as unknown as BattleState);
+  return getBattleSummary(state);
 }
 
 export interface PvpLoadoutValidationResult {
@@ -712,7 +667,17 @@ export function validatePvpLoadout(loadout: unknown): PvpLoadoutValidationResult
         seenInstanceIds.add(entry.instanceId);
       }
 
-      const def = typeof entry.cardId === 'string' ? CARD_BY_ID[entry.cardId] : undefined;
+      if ('statMultiplier' in entry && entry.statMultiplier !== undefined) {
+        errors.push(
+          `Deck entry #${i + 1} contains disallowed statMultiplier override.`
+        );
+      }
+
+      const def =
+        typeof entry.cardId === 'string' &&
+        Object.prototype.hasOwnProperty.call(CARD_BY_ID, entry.cardId)
+          ? CARD_BY_ID[entry.cardId]
+          : undefined;
       if (!def) {
         errors.push(`Unknown card ID "${String(entry.cardId)}" in deck.`);
       } else {
@@ -745,7 +710,10 @@ export function validatePvpLoadout(loadout: unknown): PvpLoadoutValidationResult
       );
     }
     for (const pwId of candidate.powerups) {
-      if (typeof pwId !== 'string' || !PVP_POWERUP_BY_ID[pwId]) {
+      if (
+        typeof pwId !== 'string' ||
+        !Object.prototype.hasOwnProperty.call(PVP_POWERUP_BY_ID, pwId)
+      ) {
         errors.push(`Unknown powerup ID "${String(pwId)}".`);
       }
     }

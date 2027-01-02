@@ -7,9 +7,17 @@ import type {
 import { getCard, statsAtLevel } from '../data';
 import { shuffle } from './rng';
 import {
-  applyDamageToUnit,
+  cloneBattleStatsMap,
+  cloneBattleUnit,
+  DEFAULT_BURN_DAMAGE,
+  DEFAULT_POISON_DAMAGE,
+  FATIGUE_START_TURN,
+  getFatigueDamage,
+  tickEndOfTurnStatuses,
+} from './battleCore';
+import {
   applyPowerAurasOnEnter,
-  findUnitByInstanceId,
+  damageHero,
   getUnitCard,
   opponentOf,
   pushLog,
@@ -18,11 +26,10 @@ import {
   resolveNormalAttack,
   resolveQuickStrike,
   syncGuardAuras,
-  damageHero,
   type BattleContext,
   type BattleSide,
   type BattleVisualEvent,
-  type StatusKey,
+  type SimBattleState,
 } from './skillResolver';
 
 export interface BattleDeckCardConfig {
@@ -47,8 +54,6 @@ export interface StepTurnDetailedResult {
 const MAX_HAND_SIZE = 5;
 const MAX_BATTLEFIELD_SLOTS = 5;
 const INITIAL_DRAW_COUNT = 2;
-const BURN_DAMAGE = 50;
-const POISON_DAMAGE = 40;
 
 export function createBattleUnit(
   owner: BattleSide,
@@ -83,32 +88,19 @@ export function createBattleUnit(
   };
 }
 
-function cloneUnit(unit: BattleCardUnit): BattleCardUnit {
-  return {
-    ...unit,
-    statuses: { ...unit.statuses },
-  };
-}
-
 function clonePlayerState(ps: BattlePlayerState): BattlePlayerState {
   return {
     ...ps,
     fatigueTurns: ps.fatigueTurns ?? 0,
-    deck: ps.deck.map(cloneUnit),
-    hand: ps.hand.map(cloneUnit),
-    battlefield: ps.battlefield.map(cloneUnit),
-    cemetery: ps.cemetery.map(cloneUnit),
-    exile: ps.exile.map(cloneUnit),
+    deck: ps.deck.map(cloneBattleUnit),
+    hand: ps.hand.map(cloneBattleUnit),
+    battlefield: ps.battlefield.map(cloneBattleUnit),
+    cemetery: ps.cemetery.map(cloneBattleUnit),
+    exile: ps.exile.map(cloneBattleUnit),
   };
 }
 
 export function cloneBattleState(state: BattleState): BattleState {
-  const clonedStats: Record<string, BattleCardStats> = {};
-  if (state.stats) {
-    for (const [k, v] of Object.entries(state.stats)) {
-      clonedStats[k] = { ...v };
-    }
-  }
   return {
     ...state,
     players: {
@@ -116,7 +108,7 @@ export function cloneBattleState(state: BattleState): BattleState {
       enemy: clonePlayerState(state.players.enemy),
     },
     log: state.log.map((entry) => ({ ...entry })),
-    stats: clonedStats,
+    stats: cloneBattleStatsMap(state.stats),
   };
 }
 
@@ -277,12 +269,12 @@ export function stepTurnDetailed(
         activeSide,
         `${active.name} draws ${getUnitCard(drawn).name} (CD ${drawn.currentCD}).`
       );
-    } else if (state.turn < 12) {
+    } else if (state.turn < FATIGUE_START_TURN) {
       pushLog(ctx, activeSide, `${active.name}: Deck is empty — draw skipped.`);
     } else {
       // Scaling flat Fatigue PURE damage starting Turn 12: 150 + (fatigueTurns * 50)
       const fatigueTurns = active.fatigueTurns ?? 0;
-      const fatigueDmg = 150 + fatigueTurns * 50;
+      const fatigueDmg = getFatigueDamage(fatigueTurns);
       active.fatigueTurns = fatigueTurns + 1;
       damageHero(
         ctx,
@@ -396,53 +388,7 @@ export function stepTurnDetailed(
   }
 
   // 5. End-of-Turn Status & Death Resolution (for active player's cards)
-  const activeUnitsSnapshot = [...active.battlefield];
-  for (const unit of activeUnitsSnapshot) {
-    if (unit.currentHp <= 0) continue;
-
-    if (unit.statuses.burn && unit.statuses.burn > 0) {
-      const burnDmg = unit.burnDamage ?? BURN_DAMAGE;
-      const burnCaster = findUnitByInstanceId(state, unit.burnSourceId);
-      applyDamageToUnit(ctx, unit, burnDmg, 'pure', 'system', {
-        caster: burnCaster,
-        sourceLabel: 'Burn',
-      });
-    }
-
-    if (unit.currentHp > 0 && unit.statuses.poison && unit.statuses.poison > 0) {
-      const poisonCaster = findUnitByInstanceId(state, unit.poisonSourceId);
-      applyDamageToUnit(ctx, unit, POISON_DAMAGE, 'pure', 'system', {
-        caster: poisonCaster,
-        sourceLabel: 'Poison',
-      });
-    }
-
-    // Decrement all active status durations on active player's cards
-    const statusKeys: StatusKey[] = [
-      'burn',
-      'poison',
-      'frozen',
-      'trapped',
-      'paralyzed',
-      'silenced',
-    ];
-    for (const key of statusKeys) {
-      const remaining = unit.statuses[key];
-      if (remaining !== undefined) {
-        if (remaining <= 1) {
-          delete unit.statuses[key];
-          if (key === 'burn') {
-            delete unit.burnDamage;
-            delete unit.burnSourceId;
-          } else if (key === 'poison') {
-            delete unit.poisonSourceId;
-          }
-        } else {
-          unit.statuses[key] = remaining - 1;
-        }
-      }
-    }
-  }
+  tickEndOfTurnStatuses(ctx, [...active.battlefield], DEFAULT_BURN_DAMAGE, DEFAULT_POISON_DAMAGE);
 
   resolveDeaths(ctx);
 
@@ -520,7 +466,7 @@ export interface BattleSummary {
 /**
  * Aggregates per-card damage dealt and healing done for post-battle summary UI.
  */
-export function getBattleSummary(state: BattleState): BattleSummary {
+export function getBattleSummary(state: SimBattleState): BattleSummary {
   const allStats = Object.values(state.stats ?? {});
   const byImpactDesc = (a: BattleCardStats, b: BattleCardStats) =>
     b.damageDealt + b.healingDone - (a.damageDealt + a.healingDone) ||

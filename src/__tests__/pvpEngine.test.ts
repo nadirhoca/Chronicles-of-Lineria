@@ -31,6 +31,7 @@ import {
   checkPvpVersionCompatibility,
   extractPvpCodeFromUrl,
   generateRoomCode,
+  isValidPvpMessage,
   isValidRoomCode,
   normalizeRoomCode,
   PVP_GAME_VERSION,
@@ -690,6 +691,103 @@ describe('Friend PvP (P2P) — Reliability, Validation & Security Protocol', () 
     expect(gate.getLockedPeerId()).toBe('peer-opponent-1');
     expect(gate.acceptMessage('peer-opponent-1')).toBe(true);
     expect(gate.acceptLeave('peer-opponent-1')).toBe(true);
+
+    // After locked opponent disconnects, lock is released so a reconnect with a new peerId succeeds
+    expect(gate.getLockedPeerId()).toBeNull();
+    expect(gate.acceptJoin('peer-opponent-reconnected')).toBe(true);
+    expect(gate.getLockedPeerId()).toBe('peer-opponent-reconnected');
+    expect(gate.acceptJoin('peer-intruder-4')).toBe(false);
+  });
+
+  it('rejects statMultiplier overrides and prototype keys in validatePvpLoadout and strips overrides in createPvpBattle', () => {
+    const baseLoadout: PvpPlayerConfig = {
+      name: 'Honest Player',
+      level: 4,
+      maxHp: 1480,
+      deck: [{ instanceId: 'c1', cardId: 'k1_squire', level: 0 }],
+      powerups: [],
+    };
+
+    const boosted = validatePvpLoadout({
+      ...baseLoadout,
+      deck: [{ instanceId: 'c1', cardId: 'k1_squire', level: 0, statMultiplier: 1000 }],
+    });
+    expect(boosted.valid).toBe(false);
+    expect(boosted.errors.some((e) => e.includes('statMultiplier'))).toBe(true);
+
+    for (const protoKey of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(
+        validatePvpLoadout({
+          ...baseLoadout,
+          deck: [{ instanceId: 'c1', cardId: protoKey, level: 0 }],
+        }).valid
+      ).toBe(false);
+      expect(
+        validatePvpLoadout({
+          ...baseLoadout,
+          powerups: [protoKey],
+        }).valid
+      ).toBe(false);
+    }
+
+    // Even if createPvpBattle is called directly, statMultiplier must never scale PvP stats
+    const baseState = createPvpBattle(101, baseLoadout, baseLoadout);
+    const boostedState = createPvpBattle(
+      101,
+      {
+        ...baseLoadout,
+        deck: [{ instanceId: 'c1', cardId: 'k1_squire', level: 0, statMultiplier: 100 }],
+      },
+      baseLoadout
+    );
+    expect(boostedState.players.player.hand[0].maxHp).toBe(baseState.players.player.hand[0].maxHp);
+    expect(boostedState.players.player.hand[0].baseAtk).toBe(baseState.players.player.hand[0].baseAtk);
+  });
+
+  it('validates incoming P2P message shapes at runtime with isValidPvpMessage', () => {
+    expect(
+      isValidPvpMessage({
+        type: 'JOIN',
+        name: 'Host',
+        role: 'host',
+        gameVersion: PVP_GAME_VERSION,
+        roomMode: 'blitz',
+      })
+    ).toBe(true);
+    expect(
+      isValidPvpMessage({
+        type: 'TURN_ACTION',
+        seq: 1,
+        turn: 1,
+        stateHash: 'abcd1234',
+        action: { actor: 'player', deployments: [{ instanceId: 'c1', slotIndex: 2 }] },
+      })
+    ).toBe(true);
+
+    // Rejects malformed payloads
+    expect(isValidPvpMessage(null)).toBe(false);
+    expect(isValidPvpMessage({ type: 'UNKNOWN_TYPE' })).toBe(false);
+    expect(isValidPvpMessage({ type: 'JOIN', name: 123, role: 'host', gameVersion: '1.0.0' })).toBe(false);
+    expect(isValidPvpMessage({ type: 'JOIN', name: 'X', role: 'admin', gameVersion: '1.0.0' })).toBe(false);
+    expect(
+      isValidPvpMessage({
+        type: 'TURN_ACTION',
+        seq: 1.5,
+        turn: 1,
+        stateHash: 'abc',
+        action: { actor: 'player', deployments: [] },
+      })
+    ).toBe(false);
+    expect(
+      isValidPvpMessage({
+        type: 'TURN_ACTION',
+        seq: 1,
+        turn: 1,
+        stateHash: 'abc',
+        action: { actor: 'player', deployments: [{ instanceId: 'c1', slotIndex: 'two' }] },
+      })
+    ).toBe(false);
+    expect(isValidPvpMessage({ type: 'READY_TOGGLE', role: 'host', ready: 'yes' })).toBe(false);
   });
 
   it('validates rival loadout level, deck slots, cost cap, card levels, max HP, and powerups on lock-in', () => {
