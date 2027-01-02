@@ -7,6 +7,7 @@ import {
   Clock,
   Copy,
   Heart,
+  Layers,
   Link2,
   Mail,
   Radio,

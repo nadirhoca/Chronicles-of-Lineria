@@ -49,6 +49,7 @@ export function FreeDuelScreen(props: FreeDuelScreenProps) {
         peerConnected={props.peerConnected}
         rules={props.rules}
         duelTurnSeconds={props.duelTurnSeconds}
+        aiStyle={props.aiStyle}
         deckCardIds={props.deckCardIds}
         onChangeDeckCardIds={props.onChangeDeckCardIds}
         rivalName={props.rivalName}

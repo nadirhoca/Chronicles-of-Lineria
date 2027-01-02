@@ -16,6 +16,8 @@ import {
   Swords,
   Trash2,
   Wand2,
+  Wifi,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type { CardDefinition, Faction, StarRating } from '../../types/game';
@@ -30,6 +32,7 @@ import {
   getEligibleFreeDuelCards,
   validateFreeDuelDeck,
   validateFreeDuelRules,
+  type FreeDuelAiStyle,
   type FreeDuelAutoArchetype,
   type FreeDuelRules,
   type FreeDuelTurnSeconds,
@@ -45,7 +48,7 @@ import {
 import { CardFace, CardInspectModal, FACTION_META } from '../../components/CardFace';
 import { useGameStore } from '../../store/useGameStore';
 import { playSfx } from '../../utils/sfx';
-import { summarizeRulesLine, type SortKey } from './freeDuelShared';
+import { AI_STYLES, summarizeRulesLine, type SortKey } from './freeDuelShared';
 
 export interface FreeDuelBuilderViewProps {
   inRoom: boolean;
@@ -54,6 +57,7 @@ export interface FreeDuelBuilderViewProps {
   peerConnected: boolean;
   rules: FreeDuelRules;
   duelTurnSeconds: FreeDuelTurnSeconds;
+  aiStyle: FreeDuelAiStyle;
   deckCardIds: string[];
   onChangeDeckCardIds: (nextIds: string[]) => void;
   rivalName: string | null;
@@ -73,6 +77,7 @@ export function FreeDuelBuilderView({
   peerConnected,
   rules,
   duelTurnSeconds,
+  aiStyle,
   deckCardIds,
   onChangeDeckCardIds,
   rivalName,
