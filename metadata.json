@@ -2,5 +2,7 @@
   "name": "Chronicles of Lineria",
   "description": "Tactical fantasy lane card battler with 100 pixel-art cards.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
