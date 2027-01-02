@@ -231,7 +231,7 @@ export function FreeDuelBuilderView({
     if (res.ok) {
       playSfx('upgrade', sfxEnabled);
       setNewDeckName('');
-      setSavedDeckMsg(overwriteId ? 'Deck slot updated.' : Saved "".);
+      setSavedDeckMsg(overwriteId ? 'Deck slot updated.' : `Saved "${res.deck?.name}".`);
     } else {
       setSavedDeckMsg(res.error ?? 'Could not save deck.');
     }
