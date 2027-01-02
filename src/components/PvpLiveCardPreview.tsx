@@ -48,7 +48,7 @@ export function PvpLiveCardPreview({
         title={`Open full card view for ${card.name}`}
         className="group relative w-full shrink-0 bg-slate-950 overflow-hidden border-b border-slate-800/80 text-left"
       >
-        <div className="relative h-[188px] xl:h-[222px] w-full flex items-center justify-center bg-[radial-gradient(ellipse_at_center,_rgba(30,41,59,0.5),_rgba(2,6,23,0.98))]">
+        <div className="relative h-[260px] xl:h-[304px] w-full flex items-center justify-center bg-[radial-gradient(ellipse_at_center,_rgba(30,41,59,0.5),_rgba(2,6,23,0.98))]">
           <img
             src={cardImageUrl(card.id)}
             alt={card.name}

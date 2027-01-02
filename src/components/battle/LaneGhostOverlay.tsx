@@ -128,7 +128,7 @@ export function LaneGhostOverlay({ ghost }: { ghost: LaneGhost }) {
       className="pointer-events-none absolute inset-1 z-20 flex items-center justify-center"
     >
       <div
-        className={`relative w-full max-w-[146px] ml:max-w-none h-full max-h-[192px] ml:max-h-none rounded-lg border overflow-hidden select-none flex flex-col justify-between ${frameClass}`}
+        className={`relative aspect-[5/7] h-full max-h-full max-w-full mx-auto rounded-lg border overflow-hidden select-none flex flex-col justify-between ${frameClass}`}
       >
         <img
           src={cardImageUrl(card.id)}
@@ -137,7 +137,7 @@ export function LaneGhostOverlay({ ghost }: { ghost: LaneGhost }) {
           onError={(e) => {
             e.currentTarget.style.display = 'none';
           }}
-          className={`pixelated absolute inset-0 w-full h-full object-cover object-[50%_18%] ${artFilterClass}`}
+          className={`pixelated absolute inset-0 w-full h-full object-contain ${artFilterClass}`}
         />
 
         {/* Outcome-specific atmospheric tint & SVG FX */}

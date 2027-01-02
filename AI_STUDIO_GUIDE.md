@@ -15,17 +15,13 @@ Google AI Studio's **Build** mode natively supports this project's **React 18 + 
 
 ---
 
-## 2. Developing New Phases (`FEATURE_ROADMAP.md`)
+## 2. Developing New Features
 
-The core game (100 cards, 43 skills, 10-stage Campaign, Card Forge, Summon Altar, Welcome Screen, Background Music, **Phase 1 Battle Readability**, and **Phase 4A Thief Hunt**) is already implemented.
+The core game (100 cards, 43 skills, 10-stage Campaign, Card Forge, Summon Altar, Welcome Screen, Background Music, Battle Readability, Thief Hunt, Friend PvP, and Free Duel) is already implemented.
 
-To build the next feature phase in AI Studio:
-1. Open [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md) and pick the next `PENDING` phase (e.g. **Phase 2: Runes**, **Phase 3: Card evolution and shards**, or **Phase 4B: Demon Invasion**).
-2. Send **one phase at a time** using the prompt template:
-   ```text
-   Read FEATURE_ROADMAP.md and GAME_SPEC.md. Implement Phase 2 only, following the Ground Rules. Stop when its "Done when" list passes and tell me what changed.
-   ```
-3. Test the feature in the live preview, run `npm test` and `npm run build`, and push/commit to GitHub before starting the next phase.
+When building new features in AI Studio:
+1. Reference `GAME_SPEC.md` and keep each change focused and isolated.
+2. Test the feature in the live preview, run `npm test` and `npm run build`, and commit via PR before starting the next feature.
 
 ---
 

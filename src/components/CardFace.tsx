@@ -333,13 +333,13 @@ export function CardInspectModal({ card, level, unit, allies, onClose }: CardIns
           </button>
         </div>
 
-        <div className="mt-4 sm:mt-5 ml:mt-3 grid grid-cols-1 sm:grid-cols-[240px_1fr] ml:grid-cols-[150px_1fr] gap-4 sm:gap-6 ml:gap-4 items-start">
+        <div className="mt-4 sm:mt-5 ml:mt-3 grid grid-cols-1 sm:grid-cols-[300px_1fr] ml:grid-cols-[180px_1fr] gap-4 sm:gap-6 ml:gap-4 items-start">
           <div className="mx-auto sm:mx-0">
             <img
               src={cardImageUrl(card.id)}
               alt={card.name}
               referrerPolicy="no-referrer"
-              className={`pixelated w-[190px] sm:w-[240px] ml:w-[150px] h-auto rounded-lg ${rarityGlowClass(
+              className={`pixelated w-[240px] sm:w-[300px] ml:w-[180px] h-auto rounded-lg ${rarityGlowClass(
                 card.stars
               )}`}
             />
@@ -625,7 +625,7 @@ export function CardFace({
     );
   }
 
-  // HAND / WAITING ZONE COMPACT VIEW (130x182 aspect)
+  // HAND / WAITING ZONE FULL-CARD VIEW (true 5:7 aspect so cards stay legible, never cropped)
   if (variant === 'hand') {
     const cd = unit ? unit.currentCD : card.waitTime;
     const hp = unit ? unit.currentHp : stats.hp;
@@ -636,61 +636,64 @@ export function CardFace({
       <>
         <div
           onClick={handleClick}
-          className={`relative w-[96px] sm:w-[122px] ml:w-[86px] rounded-lg border overflow-hidden bg-slate-900 select-none transition-transform duration-150 ${
+          className={`relative w-[156px] sm:w-[184px] aspect-[5/7] rounded-lg border overflow-hidden bg-slate-950 select-none transition-transform duration-150 ${
             isReady
-              ? 'border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.35)]'
+              ? 'border-amber-400 shadow-[0_0_16px_rgba(245,158,11,0.35)]'
               : 'border-slate-700'
           } ${onClick || enableZoom ? 'cursor-pointer hover:-translate-y-1' : ''} ${
             selected ? 'ring-2 ring-amber-400' : ''
           } ${className}`}
         >
-          {/* Compact top strip */}
-          <div className="flex items-center justify-between px-1.5 py-1 bg-slate-950/90 text-[10px] font-mono tabular-nums">
-            <span className="font-bold text-amber-300">C{card.cost}</span>
-            <span className="text-slate-300 truncate mx-1 font-sans font-semibold text-[10px]">
-              {card.name}
-            </span>
-          </div>
+          {!imgFailed ? (
+            <img
+              src={cardImageUrl(card.id)}
+              alt={card.name}
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="pixelated w-full h-full object-contain block"
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center text-xs text-slate-300 p-2 text-center gap-1">
+              <span className="font-mono text-amber-300">C{card.cost}</span>
+              <span className="font-bold">{card.name}</span>
+            </div>
+          )}
 
-          {/* Pixel card art viewport */}
-          <div className="relative aspect-[5/6] w-full overflow-hidden bg-slate-950">
-            {!imgFailed ? (
-              <img
-                src={cardImageUrl(card.id)}
-                alt={card.name}
-                referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                className="pixelated w-full h-full object-cover object-top"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-[10px] text-slate-400 p-1 text-center">
-                {card.name}
-              </div>
-            )}
+          {card.stars === 5 && (
+            <div
+              aria-hidden="true"
+              className="legendary-foil-sheen pointer-events-none absolute inset-0 rounded-lg"
+            />
+          )}
 
-            {/* Oversized translucent CD hourglass overlay when currentCD > 0 */}
-            {cd > 0 && (
-              <div className="absolute inset-0 bg-slate-950/65 flex flex-col items-center justify-center">
-                <Hourglass className="w-5 h-5 text-amber-300 mb-0.5" />
-                <span className="font-pixel text-lg text-amber-300 drop-shadow tabular-nums">
+          {/* Cooling CD badge (keeps the card artwork & skills visible underneath) */}
+          {cd > 0 && (
+            <div className="absolute inset-x-0 top-[14%] bottom-[13.5%] bg-slate-950/50 backdrop-blur-[1px] flex flex-col items-center justify-center pointer-events-none">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-amber-400/70 shadow-lg">
+                <Hourglass className="w-4 h-4 text-amber-300" />
+                <span className="font-pixel text-base text-amber-300 drop-shadow tabular-nums">
                   {cd}
                 </span>
               </div>
-            )}
+              <span className="mt-1 px-2 py-0.5 rounded bg-slate-950/85 text-[10px] font-mono font-bold text-slate-200 tracking-wide">
+                COOLING
+              </span>
+            </div>
+          )}
 
-            {cd === 0 && (
-              <div className="absolute inset-x-0 bottom-0 bg-amber-500/90 text-slate-950 text-[9px] font-bold text-center py-0.5 tracking-wide">
-                READY
-              </div>
-            )}
-          </div>
+          {cd === 0 && (
+            <div className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-amber-500/95 text-slate-950 text-[9px] font-extrabold tracking-wide shadow">
+              READY
+            </div>
+          )}
 
-          {/* Bottom compact ATK/HP */}
-          <div className="flex items-center justify-between px-1.5 py-1 bg-slate-950/95 text-[10px] font-mono tabular-nums">
+          {/* Slim bottom live ATK/HP bar covering only the static printed bottom strip */}
+          <div className="absolute inset-x-0 bottom-0 h-[13.5%] min-h-[26px] flex items-center justify-between px-2 bg-slate-950/95 border-t border-slate-700/80 text-[11px] font-mono font-bold tabular-nums">
             <span className="inline-flex items-center gap-0.5 text-rose-300">
               <Swords className="w-3 h-3" />
               {atk}
             </span>
+            <span className="text-[9px] text-slate-400 font-semibold">L{effectiveLevel}</span>
             <span className="inline-flex items-center gap-0.5 text-emerald-300">
               <Heart className="w-3 h-3" />
               {hp}
@@ -772,8 +775,8 @@ export function CardFace({
           )}
 
           {/* Live HP & ATK/HP overlay covering only the static printed bottom stat boxes */}
-          <div className="absolute inset-x-0 bottom-0 h-[14.5%] min-h-[26px] ml:min-h-[20px] bg-slate-950/95 border-t border-slate-700/80 px-1.5 sm:px-2 ml:px-1 flex flex-col justify-center gap-0.5 sm:gap-1 ml:gap-0.5">
-            <div className="w-full h-1.5 sm:h-2 ml:h-1 rounded-full bg-slate-800 overflow-hidden">
+          <div className="absolute inset-x-0 bottom-0 h-[13.5%] min-h-[26px] bg-slate-950/95 border-t border-slate-700/80 px-2 flex flex-col justify-center gap-0.5">
+            <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
               <div
                 className={`h-full transition-all duration-200 ${
                   hpPct > 50 ? 'bg-emerald-500' : hpPct > 25 ? 'bg-amber-500' : 'bg-rose-500'
@@ -782,16 +785,16 @@ export function CardFace({
               />
             </div>
 
-            <div className="flex items-center justify-between text-[9px] sm:text-[11px] lg:text-xs ml:text-[8px] font-mono font-bold tabular-nums leading-none tracking-tighter sm:tracking-normal">
+            <div className="flex items-center justify-between text-[11px] font-mono font-bold tabular-nums leading-none">
               <span className="inline-flex items-center gap-0.5 text-rose-300">
-                <Swords className="w-2.5 h-2.5 sm:w-3 sm:h-3 ml:w-2 ml:h-2 shrink-0" />
+                <Swords className="w-3 h-3 shrink-0" />
                 {currentAtk}
               </span>
-              <span className="hidden sm:inline ml:hidden text-[9px] text-slate-400 font-semibold">
+              <span className="text-[9px] text-slate-400 font-semibold">
                 L{effectiveLevel}
               </span>
               <span className="inline-flex items-center gap-0.5 text-emerald-300">
-                <Heart className="w-2.5 h-2.5 sm:w-3 sm:h-3 ml:w-2 ml:h-2 shrink-0" />
+                <Heart className="w-3 h-3 shrink-0" />
                 {currentHp}
               </span>
             </div>

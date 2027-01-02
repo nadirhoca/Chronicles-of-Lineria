@@ -62,7 +62,13 @@
   }
 }
 
+/* Use smooth high-quality filtering so 480x672 cards with baked pixel text stay legible
+   at every viewport size instead of dropping pixels under nearest-neighbor downscaling. */
 .pixelated {
+  image-rendering: auto;
+}
+
+.pixelated-upscale {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }

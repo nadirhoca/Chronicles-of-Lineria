@@ -818,9 +818,9 @@ export function PvpBattleScreen({
   };
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden bg-[#070b14] text-slate-100 flex flex-col">
-      {/* ULTRA-SLIM TOP UTILITY BAR */}
-      <header className="shrink-0 z-30 border-b border-slate-800/90 bg-[#0b1120]/95 backdrop-blur-md px-2.5 sm:px-4 py-1.5 ml:py-1 safe-x">
+    <div className="min-h-[100dvh] w-full bg-[#070b14] text-slate-100 flex flex-col">
+      {/* ULTRA-SLIM STICKY TOP UTILITY BAR */}
+      <header className="sticky top-0 shrink-0 z-30 border-b border-slate-800/90 bg-[#0b1120]/95 backdrop-blur-md px-2.5 sm:px-4 py-1.5 ml:py-1 safe-x">
         <div className="w-full flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <span className="font-display font-bold text-amber-300 whitespace-nowrap ml:text-[11px]">
@@ -885,10 +885,10 @@ export function PvpBattleScreen({
         </div>
       </header>
 
-      {/* FULL-VIEWPORT WORKSPACE: Left Arena Table + Desktop Live Card Preview Rail */}
-      <main className="flex-1 min-h-0 overflow-hidden w-full grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_272px] xl:grid-cols-[minmax(0,1fr)_304px] safe-x safe-b">
+      {/* FULL-SIZE CARD WORKSPACE: Scrollable 5-Lane Arena + Sticky Desktop Live Card Preview Rail */}
+      <main className="flex-1 w-full grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_328px] items-start safe-x safe-b">
         {/* PRIMARY ARENA COLUMN */}
-        <div className="flex flex-col min-h-0 overflow-hidden px-1.5 sm:px-3 lg:px-4 py-1.5 ml:py-1 gap-1.5 ml:gap-1 bg-[radial-gradient(ellipse_at_50%_42%,_rgba(30,41,59,0.52),_rgba(7,11,20,0.98))]">
+        <div className="flex flex-col px-1.5 sm:px-3 lg:px-4 py-2 gap-2 bg-[radial-gradient(ellipse_at_50%_42%,_rgba(30,41,59,0.52),_rgba(7,11,20,0.98))]">
           {/* SLIM RIVAL HERO STRIP */}
           <section className="shrink-0 rounded-lg border border-rose-500/30 bg-[#101624]/90 px-2.5 sm:px-3 py-1 ml:py-0.5 flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -931,10 +931,11 @@ export function PvpBattleScreen({
             </div>
           </section>
 
-          {/* GIANT 5×2 POSITIONAL ARENA */}
-          <section className="flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2 ml:gap-1 py-0.5">
-            {/* Rival 5 Slots */}
-            <div className="flex-1 min-h-0 grid grid-cols-5 gap-1 sm:gap-2 lg:gap-2.5 xl:gap-3 ml:gap-1">
+          {/* FULL-SIZE SYNCHRONIZED 5×2 POSITIONAL ARENA (never squishes cards!) */}
+          <section className="overflow-x-auto thin-scroll pb-1 -mx-1 px-1">
+            <div className="min-w-[960px] lg:min-w-[1040px] xl:min-w-[1120px] flex flex-col gap-2 py-0.5">
+              {/* Rival 5 Slots */}
+              <div className="grid grid-cols-5 gap-2.5 lg:gap-3">
               {Array.from({ length: PVP_ARENA_SLOTS }, (_, slotIdx) => {
                 const unit = rivalState.battlefield[slotIdx];
                 return (
@@ -943,7 +944,7 @@ export function PvpBattleScreen({
                     onMouseEnter={() => {
                       if (unit) setPreviewUnitId(unit.instanceId);
                     }}
-                    className="h-full min-h-0 rounded-lg border border-slate-800/85 bg-slate-950/55 p-0.5 sm:p-1 ml:p-0.5 flex items-center justify-center relative overflow-hidden"
+                    className="aspect-[5/7] w-full rounded-xl border border-slate-800/85 bg-slate-950/55 p-1 flex items-center justify-center relative overflow-hidden"
                   >
                     <span className="absolute top-0.5 left-1 text-[8px] sm:text-[9px] font-mono text-slate-600 pointer-events-none z-10">
                       {slotIdx + 1}
@@ -1001,7 +1002,7 @@ export function PvpBattleScreen({
             </div>
 
             {/* Local Player 5 Slots */}
-            <div className="flex-1 min-h-0 grid grid-cols-5 gap-1 sm:gap-2 lg:gap-2.5 xl:gap-3 ml:gap-1">
+            <div className="grid grid-cols-5 gap-2.5 lg:gap-3">
               {Array.from({ length: PVP_ARENA_SLOTS }, (_, slotIdx) => {
                 const unit = selfState.battlefield[slotIdx];
                 const stagedCmd = stagedBySlot.get(slotIdx);
@@ -1033,7 +1034,7 @@ export function PvpBattleScreen({
                         handleSelectArenaSlot(slotIdx);
                       }
                     }}
-                    className={`h-full min-h-0 rounded-lg border p-0.5 sm:p-1 ml:p-0.5 flex items-center justify-center relative overflow-hidden transition-all ${
+                    className={`aspect-[5/7] w-full rounded-xl border p-1 flex items-center justify-center relative overflow-hidden transition-all ${
                       isShieldTargetable
                         ? 'border-sky-400 bg-sky-500/15 ring-2 ring-sky-400/60 cursor-pointer'
                         : isShieldTargeted
@@ -1133,6 +1134,7 @@ export function PvpBattleScreen({
                 );
               })}
             </div>
+            </div>
           </section>
 
           {/* SLIM SELF HERO STRIP (Desktop + Mobile Portrait) */}
@@ -1174,8 +1176,8 @@ export function PvpBattleScreen({
             </div>
           </section>
 
-          {/* DESKTOP REAL CARD HAND DOCK (lg+) */}
-          <section className="hidden lg:flex shrink-0 items-end justify-center gap-2.5 xl:gap-3 pt-2 pb-0.5 overflow-visible">
+          {/* DESKTOP FULL-SIZE CARD HAND DOCK (lg+) */}
+          <section className="hidden lg:flex shrink-0 items-end justify-start xl:justify-center gap-3 pt-2 pb-2 overflow-x-auto thin-scroll">
             {selfState.hand.length === 0 ? (
               <div className="h-[112px] w-full max-w-md rounded-xl border border-dashed border-slate-800 bg-slate-950/45 flex items-center justify-center text-xs text-slate-500">
                 No ready cards in Wait Zone — check Draw Queue on the right.
@@ -1190,7 +1192,7 @@ export function PvpBattleScreen({
                   <div
                     key={unit.instanceId}
                     onMouseEnter={() => setPreviewUnitId(unit.instanceId)}
-                    className={`group relative w-[98px] xl:w-[112px] shrink-0 rounded-xl border overflow-hidden bg-slate-950 transition-all duration-150 ${
+                    className={`group relative w-[160px] xl:w-[178px] shrink-0 rounded-xl border overflow-hidden bg-slate-950 transition-all duration-150 ${
                       isSelected
                         ? 'border-amber-400 ring-2 ring-amber-400/70 -translate-y-2.5 scale-[1.04] z-20 shadow-[0_12px_28px_rgba(245,158,11,0.3)]'
                         : stagedSlot !== undefined
@@ -1253,8 +1255,8 @@ export function PvpBattleScreen({
             )}
           </section>
 
-          {/* MOBILE PORTRAIT BOTTOM DOCK (Hand / Queue / Powerups / End Turn) */}
-          <section className="lg:hidden ml:hidden shrink-0 rounded-xl border border-slate-800 bg-[#0d1424]/95 p-1.5 flex items-center gap-1.5">
+          {/* MOBILE PORTRAIT BOTTOM DOCK (Sticky — Hand / Queue / Powerups / End Turn) */}
+          <section className="sticky bottom-0 z-20 lg:hidden ml:hidden shrink-0 rounded-xl border border-slate-800 bg-[#0d1424]/95 backdrop-blur-md p-1.5 flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -1363,7 +1365,7 @@ export function PvpBattleScreen({
                   return (
                     <div
                       key={unit.instanceId}
-                      className={`relative aspect-[5/7] h-[64px] shrink-0 rounded-md border overflow-hidden bg-slate-950 transition-all ${
+                      className={`relative aspect-[5/7] h-[112px] shrink-0 rounded-md border overflow-hidden bg-slate-950 transition-all ${
                         isSelected
                           ? 'border-amber-400 ring-2 ring-amber-400/70 -translate-y-0.5'
                           : stagedSlot !== undefined
@@ -1489,8 +1491,8 @@ export function PvpBattleScreen({
           </section>
         </div>
 
-        {/* DESKTOP RIGHT RAIL: Live Card Preview + Collapsible Queue + Powerups + Confirm */}
-        <aside className="hidden lg:flex flex-col min-h-0 border-l border-slate-800/90 bg-[#0b1120]/95 p-3 gap-2.5 overflow-hidden">
+        {/* DESKTOP RIGHT RAIL: Sticky Live Card Preview + Collapsible Queue + Powerups + Confirm */}
+        <aside className="hidden lg:flex lg:sticky lg:top-[44px] lg:h-[calc(100dvh-44px)] flex-col min-h-0 border-l border-slate-800/90 bg-[#0b1120]/95 p-3 gap-2.5 overflow-hidden">
           <PvpLiveCardPreview
             unit={previewUnit}
             onOpenFullInspect={(id) => setInspectUnitId(id)}
