@@ -931,9 +931,9 @@ export function PvpBattleScreen({
             </div>
           </section>
 
-          {/* FULL-SIZE SYNCHRONIZED 5×2 POSITIONAL ARENA (never squishes cards!) */}
+          {/* FULL-SIZE SYNCHRONIZED 5×2 POSITIONAL ARENA (never squishes cards, capped so 1080p fits comfortably!) */}
           <section className="overflow-x-auto thin-scroll pb-1 -mx-1 px-1">
-            <div className="min-w-[960px] lg:min-w-[1040px] xl:min-w-[1120px] flex flex-col gap-2 py-0.5">
+            <div className="min-w-[960px] lg:min-w-[1000px] max-w-[1140px] mx-auto flex flex-col gap-1.5 py-0.5">
               {/* Rival 5 Slots */}
               <div className="grid grid-cols-5 gap-2.5 lg:gap-3">
               {Array.from({ length: PVP_ARENA_SLOTS }, (_, slotIdx) => {
@@ -1192,21 +1192,51 @@ export function PvpBattleScreen({
                   <div
                     key={unit.instanceId}
                     onMouseEnter={() => setPreviewUnitId(unit.instanceId)}
-                    className={`group relative w-[160px] xl:w-[178px] shrink-0 rounded-xl border overflow-hidden bg-slate-950 transition-all duration-150 ${
+                    className={`group relative w-[152px] xl:w-[168px] shrink-0 rounded-xl border overflow-hidden bg-slate-950 transition-all duration-150 ${
                       isSelected
-                        ? 'border-amber-400 ring-2 ring-amber-400/70 -translate-y-2.5 scale-[1.04] z-20 shadow-[0_12px_28px_rgba(245,158,11,0.3)]'
+                        ? 'border-amber-400 ring-2 ring-amber-400/70 -translate-y-2 z-20 shadow-[0_12px_28px_rgba(245,158,11,0.3)]'
                         : stagedSlot !== undefined
                         ? 'border-emerald-400/90 -translate-y-1 z-10'
-                        : `${faction.border} hover:border-amber-400/80 hover:-translate-y-2 hover:scale-[1.03] hover:z-20 ${rarityGlowClass(
+                        : `${faction.border} hover:border-amber-400/80 hover:-translate-y-1.5 hover:z-20 ${rarityGlowClass(
                             def.stars
                           )}`
                     }`}
                   >
+                    {/* Dedicated status + inspect header strip so no badge covers the card's printed CD or L10 stats */}
+                    <div className="flex items-center justify-between gap-1 px-1.5 py-1 bg-slate-950 border-b border-slate-800/90">
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold tracking-wide leading-none ${
+                          stagedSlot !== undefined
+                            ? 'bg-emerald-500 text-slate-950'
+                            : isSelected
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'bg-emerald-950/80 border border-emerald-500/40 text-emerald-300'
+                        }`}
+                      >
+                        {stagedSlot !== undefined
+                          ? `→ SLOT ${stagedSlot + 1}`
+                          : isSelected
+                          ? 'PICK SLOT'
+                          : 'READY'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setInspectUnitId(unit.instanceId);
+                        }}
+                        aria-label={`Inspect ${def.name}`}
+                        title={`Inspect ${def.name}`}
+                        className="p-0.5 rounded text-slate-400 hover:text-amber-300 hover:bg-slate-800 transition-colors"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                     <button
                       type="button"
                       disabled={!isMyTurn}
                       onClick={() => handleSelectHandCard(unit.instanceId)}
-                      className="w-full text-left flex flex-col disabled:opacity-75"
+                      className="w-full text-left block disabled:opacity-75"
                     >
                       <div className="relative aspect-[5/7] w-full overflow-hidden bg-slate-950">
                         <img
@@ -1220,34 +1250,7 @@ export function PvpBattleScreen({
                             className="legendary-foil-sheen pointer-events-none absolute inset-0"
                           />
                         )}
-                        <div
-                          className={`absolute inset-x-0 bottom-0 text-[9px] font-extrabold tracking-wide text-center py-0.5 ${
-                            stagedSlot !== undefined
-                              ? 'bg-emerald-500/95 text-slate-950'
-                              : isSelected
-                              ? 'bg-amber-400 text-slate-950'
-                              : 'bg-slate-950/90 text-emerald-300 border-t border-slate-700/80'
-                          }`}
-                        >
-                          {stagedSlot !== undefined
-                            ? `→ SLOT ${stagedSlot + 1}`
-                            : isSelected
-                            ? 'PICK SLOT'
-                            : 'READY'}
-                        </div>
                       </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setInspectUnitId(unit.instanceId);
-                      }}
-                      aria-label={`Inspect ${def.name}`}
-                      title={`Inspect ${def.name}`}
-                      className="absolute top-1 right-1 p-1 rounded-md bg-slate-950/85 border border-slate-700/80 text-slate-300 hover:text-amber-300 opacity-80 group-hover:opacity-100"
-                    >
-                      <Eye className="w-3 h-3" />
                     </button>
                   </div>
                 );

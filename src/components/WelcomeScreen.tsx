@@ -18,6 +18,7 @@ import { CAMPAIGN_STAGES } from '../data/campaignStages';
 import { useGameStore } from '../store/useGameStore';
 import { CardInspectModal, rarityGlowClass } from './CardFace';
 import { playSfx } from '../utils/sfx';
+import pkg from '../../package.json';
 
 interface WelcomeScreenProps {
   onEnterHub: () => void;
@@ -134,7 +135,7 @@ export function WelcomeScreen({
             Tactical Fantasy Lane Card Battler
           </div>
           <span className="inline-flex items-center px-2.5 py-1 rounded-full border border-sky-400/40 bg-sky-950/35 font-mono text-[11px] font-bold uppercase tracking-wider text-sky-200">
-            v0.8.0 Alpha
+            v{pkg.version} Alpha
           </span>
         </div>
 

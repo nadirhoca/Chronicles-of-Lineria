@@ -739,7 +739,7 @@ export function BattleScreen({
         />
 
         <div className="relative z-10 overflow-x-auto thin-scroll pb-1 -mx-1 px-1">
-          <div className="min-w-[960px] lg:min-w-[1060px] xl:min-w-[1160px] space-y-2.5 sm:space-y-3">
+          <div className="min-w-[960px] lg:min-w-[1000px] max-w-[1140px] mx-auto space-y-2">
           {/* Enemy Battlefield Row */}
           <div>
             <div className="flex items-center justify-between mb-1.5 sm:mb-2 px-0.5">

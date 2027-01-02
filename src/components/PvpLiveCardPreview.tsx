@@ -48,7 +48,7 @@ export function PvpLiveCardPreview({
         title={`Open full card view for ${card.name}`}
         className="group relative w-full shrink-0 bg-slate-950 overflow-hidden border-b border-slate-800/80 text-left"
       >
-        <div className="relative h-[260px] xl:h-[304px] w-full flex items-center justify-center bg-[radial-gradient(ellipse_at_center,_rgba(30,41,59,0.5),_rgba(2,6,23,0.98))]">
+        <div className="relative h-[248px] xl:h-[286px] w-full flex items-center justify-center bg-[radial-gradient(ellipse_at_center,_rgba(30,41,59,0.5),_rgba(2,6,23,0.98))]">
           <img
             src={cardImageUrl(card.id)}
             alt={card.name}
@@ -65,11 +65,6 @@ export function PvpLiveCardPreview({
           )}
         </div>
 
-        <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950/85 border border-slate-700/80 text-[10px] font-semibold text-slate-300 opacity-85 group-hover:opacity-100 group-hover:border-amber-400/60 group-hover:text-amber-200 transition-colors">
-          <Eye className="w-3 h-3" />
-          Zoom
-        </span>
-
         {shield > 0 && (
           <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-950/90 border border-sky-400/60 text-[11px] font-mono font-bold text-sky-200 tabular-nums">
             <Shield className="w-3 h-3 text-sky-300" />
@@ -85,9 +80,20 @@ export function PvpLiveCardPreview({
             <h3 className="font-display text-sm font-bold text-slate-100 leading-tight">
               {card.name}
             </h3>
-            <span className="font-mono text-[10px] font-bold text-amber-300 shrink-0 tabular-nums">
-              Lv {unit.level}
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="font-mono text-[10px] font-bold text-amber-300 tabular-nums">
+                Lv {unit.level}
+              </span>
+              <button
+                type="button"
+                onClick={() => onOpenFullInspect(unit.instanceId)}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 hover:border-amber-400/60 text-[10px] font-semibold text-slate-300 hover:text-amber-200 transition-colors"
+                title={`Zoom ${card.name}`}
+              >
+                <Eye className="w-3 h-3" />
+                Zoom
+              </button>
+            </div>
           </div>
           <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[10px] font-mono tabular-nums">
             <span className={`font-sans font-semibold ${faction.text}`}>{faction.label}</span>
