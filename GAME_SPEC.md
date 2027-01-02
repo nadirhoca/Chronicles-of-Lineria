@@ -511,7 +511,7 @@ export interface BattleState {
 
 ## 12. Automated Verification Checklist
 
-Before shipping any new phase from [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md), verify all of the following:
+Before shipping any new feature or update, verify all of the following:
 1. **Roster & Skill Integrity:** Exactly **100 cards** (`25` per faction, `5` per `(faction, star)` pair) and **43 skills** in `src/data/skills.json`; every card unlocks 3 distinct skills at `[0, 5, 10]`; `e4_behemoth` Lv 10 HP = `2,150`; `immunity` restricted to `4★`/`5★` Lv 10.
 2. **Hero & Deck Bounds:** `getMaxDeckCost`, `getMaxDeckSlots`, `getHeroMaxHp`, and `getXpForNextLevel` follow §4, and every Campaign enemy deck in `src/data/campaignStages.ts` validates within its Enemy Hero Level's cost and slot caps.
 3. **Asset Resolution:** All 100 `.webp` card faces + `_back.webp`, `thief.png`, and `bgmusic01`–`bgmusic05.mp3` resolve via `import.meta.env.BASE_URL` with `base: './'`.

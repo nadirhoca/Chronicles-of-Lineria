@@ -432,7 +432,7 @@ export function BattleScreen({
   );
 
   return (
-    <div className="space-y-3 sm:space-y-4 ml:space-y-0 ml:flex-1 ml:min-h-0 ml:flex ml:flex-col ml:overflow-hidden">
+    <div className="space-y-3 sm:space-y-4">
       {/* Top Arena Command Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-xl ml:rounded-none border border-slate-800 ml:border-x-0 ml:border-t-0 bg-[#101727]/95 backdrop-blur px-3 py-2.5 sm:px-4 sm:py-3 ml:py-1 safe-x shadow-lg ml:shrink-0">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -569,10 +569,10 @@ export function BattleScreen({
         </div>
       </div>
 
-      {/* Main Battle Grid (Stacked on Desktop/Portrait; 2-Column 100dvh Tabletop in Mobile Landscape) */}
-      <div className="space-y-3 sm:space-y-4 ml:space-y-0 ml:flex-1 ml:min-h-0 ml:overflow-hidden ml:grid ml:grid-cols-[minmax(0,1fr)_208px] mlw:grid-cols-[minmax(0,1fr)_242px] ml:gap-2 ml:py-1.5 safe-x safe-b">
-        {/* LEFT COLUMN: Enemy Hero Bar + 5-Lane Arena + (Mobile Landscape) Compact Player Hero Bar */}
-        <div className="space-y-3 sm:space-y-4 ml:space-y-0 ml:flex ml:flex-col ml:min-h-0 ml:gap-1 ml:overflow-hidden">
+      {/* Main Battle Grid (Full-Card Tabletop on all viewports) */}
+      <div className="space-y-3 sm:space-y-4 safe-x safe-b">
+        {/* LEFT COLUMN: Enemy Hero Bar + Full-Card 5-Lane Arena */}
+        <div className="space-y-3 sm:space-y-4">
           {/* Enemy Hero Command Bar + Waiting Zone */}
           <section
             className={`relative overflow-hidden rounded-xl ml:rounded-lg border p-3 sm:p-4 ml:px-2 ml:py-1 space-y-2.5 sm:space-y-3 ml:space-y-0 transition-all ml:shrink-0 ${
@@ -720,9 +720,9 @@ export function BattleScreen({
         </div>
       </section>
 
-      {/* Redesigned Stage-Themed 5-Lane Tactical Battlefield Arena */}
+      {/* Redesigned Stage-Themed Full-Card 5-Lane Tactical Battlefield Arena */}
       <section
-        className={`relative overflow-hidden rounded-2xl ml:rounded-lg border ${arenaTheme.borderAccent} ${arenaTheme.arenaBg} p-2 sm:p-5 ml:p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.55)] space-y-2.5 sm:space-y-4 ml:space-y-0 ml:flex-1 ml:min-h-0 ml:flex ml:flex-col`}
+        className={`relative overflow-hidden rounded-2xl border ${arenaTheme.borderAccent} ${arenaTheme.arenaBg} p-2.5 sm:p-4 shadow-[0_16px_48px_rgba(0,0,0,0.55)]`}
       >
         {/* Subtle Tactical Floor Grid & Ambient Lighting */}
         <div
@@ -738,18 +738,24 @@ export function BattleScreen({
           className={`pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-[520px] h-[220px] rounded-full blur-[90px] ${arenaTheme.bottomGlow}`}
         />
 
-        <div className="relative z-10 space-y-2 sm:space-y-4 ml:space-y-1 ml:flex-1 ml:min-h-0 ml:flex ml:flex-col">
+        <div className="relative z-10 overflow-x-auto thin-scroll pb-1 -mx-1 px-1">
+          <div className="min-w-[960px] lg:min-w-[1060px] xl:min-w-[1160px] space-y-2.5 sm:space-y-3">
           {/* Enemy Battlefield Row */}
-          <div className="ml:flex-1 ml:min-h-0 ml:flex ml:flex-col">
-            <div className="flex ml:hidden items-center justify-between mb-1.5 sm:mb-2">
-              <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-rose-300/85">
+          <div>
+            <div className="flex items-center justify-between mb-1.5 sm:mb-2 px-0.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-300/90">
                 Enemy Frontline
               </span>
-              <span className="text-[10px] font-mono text-slate-400 tabular-nums">
-                {enemyState.battlefield.length} / 5 Deployed
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="xl:hidden text-[10px] font-mono text-slate-400">
+                  ← Scroll lanes →
+                </span>
+                <span className="text-[10px] font-mono text-slate-400 tabular-nums">
+                  {enemyState.battlefield.length} / 5 Deployed
+                </span>
+              </div>
             </div>
-            <div className="grid grid-cols-5 gap-1 sm:gap-3 ml:gap-1 ml:flex-1 ml:min-h-0">
+            <div className="grid grid-cols-5 gap-2.5 sm:gap-3">
               {SLOTS.map((slotIdx) => {
                 const unit = enemyState.battlefield[slotIdx];
                 const ghost = laneGhosts.find(
@@ -758,15 +764,15 @@ export function BattleScreen({
                 return (
                   <div
                     key={`enemy-slot-${slotIdx}`}
-                    className={`min-h-[118px] sm:min-h-[208px] ml:min-h-0 ml:h-full rounded-xl ml:rounded-lg border p-0.5 sm:p-1.5 ml:p-0.5 flex items-center justify-center relative overflow-hidden transition-colors ${
+                    className={`aspect-[5/7] w-full rounded-xl border p-1 flex items-center justify-center relative overflow-hidden transition-colors ${
                       unit
-                        ? 'border-rose-500/35 bg-rose-950/20 shadow-inner'
+                        ? 'border-rose-500/40 bg-rose-950/20 shadow-inner'
                         : 'border-slate-800/80 border-dashed bg-slate-950/45'
                     }`}
                   >
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-0.5 left-1 text-[8px] sm:text-[9px] font-mono text-slate-600 tabular-nums z-10"
+                      className="pointer-events-none absolute top-1 left-1.5 text-[9px] font-mono text-slate-500 tabular-nums z-10"
                     >
                       {slotIdx + 1}
                     </span>
@@ -777,12 +783,13 @@ export function BattleScreen({
                         slotIndex={slotIdx}
                         events={lastEvents}
                         animKey={animKey}
+                        fill
                         onInspect={(u) => setInspectUnitId(u.instanceId)}
                         onInspectStatus={setInspectStatus}
                       />
                     ) : (
-                      <span className="text-[9px] sm:text-[11px] font-mono text-slate-600/80 tabular-nums">
-                        L{slotIdx + 1}
+                      <span className="text-xs font-mono text-slate-600/80 tabular-nums">
+                        Lane {slotIdx + 1}
                       </span>
                     )}
                     {ghost && <LaneGhostOverlay key={ghost.key} ghost={ghost} />}
@@ -793,7 +800,7 @@ export function BattleScreen({
           </div>
 
           {/* Center Tactical Lane Clash & Direct-Strike Conduit */}
-          <div className="grid grid-cols-5 gap-1 sm:gap-3 ml:gap-1 items-center py-0.5 ml:py-0 ml:shrink-0">
+          <div className="grid grid-cols-5 gap-2.5 sm:gap-3 items-center py-0.5">
             {SLOTS.map((slotIdx) => {
               const pUnit = playerState.battlefield[slotIdx];
               const eUnit = enemyState.battlefield[slotIdx];
@@ -820,29 +827,29 @@ export function BattleScreen({
                   {clash ? (
                     <span
                       title={`Lane ${slotIdx + 1}: Opposing units clash`}
-                      className="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 ml:w-4 ml:h-4 rounded-full border border-amber-400/60 bg-amber-950/70 text-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.28)]"
+                      className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-amber-400/60 bg-amber-950/70 text-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.28)]"
                     >
-                      <Swords className="w-3 h-3 sm:w-3.5 sm:h-3.5 ml:w-2.5 ml:h-2.5" />
+                      <Swords className="w-3.5 h-3.5" />
                     </span>
                   ) : playerOpenLane ? (
                     <span
                       title={`Lane ${slotIdx + 1}: Unblocked strike on Enemy Hero`}
-                      className="inline-flex items-center gap-0.5 px-1 sm:px-1.5 py-0.5 ml:py-0 rounded-full border border-emerald-500/50 bg-emerald-950/70 text-emerald-300 text-[8px] sm:text-[9px] font-bold"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-emerald-500/50 bg-emerald-950/70 text-emerald-300 text-[9px] font-bold"
                     >
-                      <ArrowUp className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                      <span className="hidden sm:inline ml:hidden">HERO</span>
+                      <ArrowUp className="w-3 h-3" />
+                      <span>HERO</span>
                     </span>
                   ) : enemyOpenLane ? (
                     <span
                       title={`Lane ${slotIdx + 1}: Enemy threatens your Hero directly`}
-                      className="inline-flex items-center gap-0.5 px-1 sm:px-1.5 py-0.5 ml:py-0 rounded-full border border-rose-500/50 bg-rose-950/70 text-rose-300 text-[8px] sm:text-[9px] font-bold"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-rose-500/50 bg-rose-950/70 text-rose-300 text-[9px] font-bold"
                     >
-                      <ArrowDown className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                      <span className="hidden sm:inline ml:hidden">HERO</span>
+                      <ArrowDown className="w-3 h-3" />
+                      <span>HERO</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center justify-center w-4 h-4 sm:w-5 sm:h-5 ml:w-3.5 ml:h-3.5 rounded-full border border-slate-800 bg-slate-950/70 text-slate-700">
-                      <Swords className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-slate-800 bg-slate-950/70 text-slate-700">
+                      <Swords className="w-3 h-3" />
                     </span>
                   )}
                   <span
@@ -862,16 +869,16 @@ export function BattleScreen({
           </div>
 
           {/* Player Battlefield Row */}
-          <div className="ml:flex-1 ml:min-h-0 ml:flex ml:flex-col">
-            <div className="flex ml:hidden items-center justify-between mb-1.5 sm:mb-2">
-              <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-emerald-300/85">
+          <div>
+            <div className="flex items-center justify-between mb-1.5 sm:mb-2 px-0.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/90">
                 Your Frontline
               </span>
               <span className="text-[10px] font-mono text-slate-400 tabular-nums">
                 {playerState.battlefield.length} / 5 Deployed
               </span>
             </div>
-            <div className="grid grid-cols-5 gap-1 sm:gap-3 ml:gap-1 ml:flex-1 ml:min-h-0">
+            <div className="grid grid-cols-5 gap-2.5 sm:gap-3">
               {SLOTS.map((slotIdx) => {
                 const unit = playerState.battlefield[slotIdx];
                 const ghost = laneGhosts.find(
@@ -880,15 +887,15 @@ export function BattleScreen({
                 return (
                   <div
                     key={`player-slot-${slotIdx}`}
-                    className={`min-h-[118px] sm:min-h-[208px] ml:min-h-0 ml:h-full rounded-xl ml:rounded-lg border p-0.5 sm:p-1.5 ml:p-0.5 flex items-center justify-center relative overflow-hidden transition-colors ${
+                    className={`aspect-[5/7] w-full rounded-xl border p-1 flex items-center justify-center relative overflow-hidden transition-colors ${
                       unit
-                        ? 'border-emerald-500/35 bg-emerald-950/20 shadow-inner'
+                        ? 'border-emerald-500/40 bg-emerald-950/20 shadow-inner'
                         : 'border-slate-800/80 border-dashed bg-slate-950/45'
                     }`}
                   >
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-0.5 left-1 text-[8px] sm:text-[9px] font-mono text-slate-600 tabular-nums z-10"
+                      className="pointer-events-none absolute top-1 left-1.5 text-[9px] font-mono text-slate-500 tabular-nums z-10"
                     >
                       {slotIdx + 1}
                     </span>
@@ -899,12 +906,13 @@ export function BattleScreen({
                         slotIndex={slotIdx}
                         events={lastEvents}
                         animKey={animKey}
+                        fill
                         onInspect={(u) => setInspectUnitId(u.instanceId)}
                         onInspectStatus={setInspectStatus}
                       />
                     ) : (
-                      <span className="text-[9px] sm:text-[11px] font-mono text-slate-600/80 tabular-nums">
-                        L{slotIdx + 1}
+                      <span className="text-xs font-mono text-slate-600/80 tabular-nums">
+                        Lane {slotIdx + 1}
                       </span>
                     )}
                     {ghost && <LaneGhostOverlay key={ghost.key} ghost={ghost} />}
@@ -912,6 +920,7 @@ export function BattleScreen({
                 );
               })}
             </div>
+          </div>
           </div>
         </div>
       </section>

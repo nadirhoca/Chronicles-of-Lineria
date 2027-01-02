@@ -80,7 +80,6 @@ npm test         # Run the Vitest automated test suite
 │   ├── utils/                  # bgMusic.ts, sfx.ts (Web Audio), battleLogExport.ts, pvpTransport.ts (trystero WebRTC), freeDuelDecksStorage.ts
 │   └── __tests__/              # Vitest suites for data schema, battle rules, Thief Hunt, Friend PvP, Free Duel engine/storage, and audio/migrations
 ├── GAME_SPEC.md                # Complete authoritative game design & combat specification
-├── FEATURE_ROADMAP.md          # Phased roadmap & Ground Rules for future expansions
 ├── AI_STUDIO_GUIDE.md          # Workflow guide for Google AI Studio + GitHub syncing
 └── PROMPTS.md                  # Standing rules & reference prompts for AI Studio Build mode
 ```
@@ -96,6 +95,5 @@ npm test         # Run the Vitest automated test suite
 ## Documentation
 
 - **[GAME_SPEC.md](GAME_SPEC.md)** — Authoritative rules, formulas, 43-skill reference, economy tables, campaign roster, Thief Hunt mechanics, and TypeScript schemas.
-- **[FEATURE_ROADMAP.md](FEATURE_ROADMAP.md)** — Phased feature roadmap (Phase 1 & Phase 4A completed; Runes, Card Evolution, Boss Invasion, Elemental Towers, and Draft Trial planned).
 - **[AI_STUDIO_GUIDE.md](AI_STUDIO_GUIDE.md)** — Guide for importing, iterating, and syncing between Google AI Studio and GitHub.
 - **[PROMPTS.md](PROMPTS.md)** — Standing engineering rules and phase prompts for AI-assisted iteration.

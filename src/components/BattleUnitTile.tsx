@@ -176,8 +176,8 @@ export function BattleUnitTile({
       key={`${unit.instanceId}-${animKey}`}
       className={`relative ${
         fill
-          ? 'aspect-[5/7] h-full max-h-full max-w-full mx-auto'
-          : 'w-full max-w-[146px] ml:max-w-none ml:h-full'
+          ? 'aspect-[5/7] w-full max-w-full mx-auto'
+          : 'w-full max-w-[200px]'
       } flex flex-col items-center justify-center ${animClass}`}
     >
       {/* Combat feedback ring */}
